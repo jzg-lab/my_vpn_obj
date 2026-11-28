@@ -440,7 +440,7 @@
   "admin_console_group_lines": "这个组包含的线路",
   "admin_console_group_lines_help": "线路按配置档案分组显示，勾选即可添加。技术 ID 保留在详情中供核对。",
   "admin_console_draft_group_open": "编辑线路",
-  "admin_console_draft_host_open": "编辑线路",
+  "admin_console_draft_host_open": "编辑线路入口",
   "admin_console_draft_reload": "重读目录并重置草稿",
   "admin_console_draft_unavailable": "资源目录或目标信息不完整，暂不能审阅确认草稿。",
   "admin_console_draft_empty_inbounds": "此草稿会移除该组的全部入站。",
