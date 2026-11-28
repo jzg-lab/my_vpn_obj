@@ -51,7 +51,7 @@ describe("resource catalog presentation", () => {
       is_disabled: value,
     }));
     const html = render(ConsoleResourceCatalogTable, {
-      props: { rows, kind: "host", at, onOpen: () => {}, onEditGroup: () => {} },
+      props: { rows, kind: "host", at, onOpen: () => {} },
     }).body;
     for (const row of rows) expect(html).toContain(row.name);
     for (const text of ["yes", "no", "console_unknown", "hk.example.test", "443", "host-2"])
