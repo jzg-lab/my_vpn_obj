@@ -9120,6 +9120,32 @@
             ],
             "title": "Oldest Usage Sync At"
           },
+          "remaining_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "有确认用量的有效或耗尽服务中最小的剩余额度。",
+            "title": "Remaining Bytes"
+          },
+          "remaining_plan": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Remaining Plan"
+          },
           "scope": {
             "const": "current_owner_excludes_archived",
             "default": "current_owner_excludes_archived",
@@ -9161,6 +9187,20 @@
             "minimum": 0,
             "title": "Usage Unobserved",
             "type": "integer"
+          },
+          "weekly_bytes": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "含今天的七个 UTC 自然日的面板观测合计。缺失、过期或不完整时为空。",
+            "title": "Weekly Bytes"
           }
         },
         "required": [
@@ -13151,6 +13191,19 @@
             ],
             "default": null,
             "title": "Error"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expires At"
           },
           "identity_matches": {
             "anyOf": [

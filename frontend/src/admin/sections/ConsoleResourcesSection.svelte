@@ -21,6 +21,7 @@
   import ConsoleResourceCatalogStatus from "./nodes/ConsoleResourceCatalogStatus.svelte";
   import ConsoleResourceCatalogTable from "./nodes/ConsoleResourceCatalogTable.svelte";
   import ConsoleResourceCards from "./nodes/ConsoleResourceCards.svelte";
+  import ConsoleResourceDraftPreview from "./nodes/ConsoleResourceDraftPreview.svelte";
   import ConsoleResourceDetail from "./nodes/ConsoleResourceDetail.svelte";
   import ResourceCreateDialog from "./nodes/ResourceCreateDialog.svelte";
   import { resourceOperationsUrl } from "$lib/admin/resourceOperations";
@@ -48,6 +49,14 @@
   let failed = $state(false);
   let table = $state(false);
   let createKind = $state<"group" | "host" | null>(null);
+  let editingGroup = $state("");
+  async function closeGroupEditor() {
+    const id = editingGroup;
+    editingGroup = "";
+    await load();
+    await tick();
+    content?.querySelector<HTMLButtonElement>(`[data-edit-group="${CSS.escape(id)}"]`)?.focus();
+  }
   let createTrigger: HTMLElement | null = null;
   async function closeCreate() {
     createKind = null;
@@ -100,6 +109,7 @@
   onMount(() => {
     void load();
     const restore = () => {
+      editingGroup = "";
       route = readResourcesRoute(window.location.search);
       query = route.query;
       currentUrl = window.location.href;
@@ -179,6 +189,7 @@
           {at}
           onOpen={(resourceId) => navigate({ resourceId })}
         />{:else}<ConsoleResourceCards
+          onEditGroup={(id) => (editingGroup = id)}
           {rows}
           {catalog}
           kind={route.kind}
@@ -207,6 +218,16 @@
       {onOpenUserCard}
       onclose={closeDetail}
     />{/key}{/if}
+
+{#if editingGroup}<ConsoleResourceDraftPreview
+    {api}
+    {at}
+    {currentUrl}
+    {routePrefix}
+    {onOpenUserCard}
+    target={{ kind: "group", id: editingGroup }}
+    onclose={closeGroupEditor}
+  />{/if}
 
 {#if createKind}<ResourceCreateDialog
     {api}

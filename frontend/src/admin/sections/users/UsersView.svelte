@@ -20,6 +20,7 @@
   import type { AdminUser } from "$lib/admin/stores/usersStore";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
   import UserMobileCard from "./UserMobileCard.svelte";
+  import CustomerWeeklyUsage from "./CustomerWeeklyUsage.svelte";
   import CustomerServiceSummary from "./CustomerServiceSummary.svelte";
 
   const serviceModel = getAdminServiceModel();
@@ -153,6 +154,10 @@
     rowBalance: (user: AdminUser, source: "user" | "partner") => string;
     fmtDateShort: (value: string | null | undefined) => string;
   } = $props();
+  const maximum = $derived(
+    Math.max(0, ...usersTable.rows.map((u) => u.independent_services?.weekly_bytes ?? 0))
+  );
+  const weeklyColumn = $derived(userTableColumns().find((col) => col.key === "weekly"));
 </script>
 
 {#snippet renderUserFilterControls()}
@@ -338,7 +343,20 @@
 </Dialog>
 
 {#if serviceModel.independent}
-  <p class="customer-summary-scope">{at("console_customers_scope")}</p>
+  <div class="customer-summary-scope">
+    {at("console_weekly_scope")}
+    <details>
+      <summary>{at("console_ops_chart_evidence")}</summary>{at("console_customers_scope")}
+    </details>
+  </div>
+  {#if weeklyColumn?.sort}<div class="weekly-mobile-sort">
+      <AdminSortHeader
+        label={at("console_weekly_usage")}
+        state={sortState(weeklyColumn.sort)}
+        title={sortTitle(weeklyColumn.sort)}
+        onclick={() => weeklyColumn && toggleUsersSortForColumn(weeklyColumn)}
+      />
+    </div>{/if}
 {/if}
 
 <div
@@ -424,6 +442,9 @@
               />
             </td>
             {#if serviceModel.independent}
+              <td data-label={at("console_weekly_usage")}
+                ><CustomerWeeklyUsage {at} {maximum} summary={user.independent_services} /></td
+              >
               <td data-label={at("console_customers_services")}>
                 <CustomerServiceSummary {at} summary={user.independent_services} />
               </td>
@@ -526,6 +547,7 @@
           {userSecondaryName}
           {premiumTrafficBadgeVariant}
           {premiumTrafficBadgeText}
+          {maximum}
           {rowPaymentsTotal}
           {rowBalance}
           {userBalanceEnabled}
@@ -556,6 +578,14 @@
 />
 
 <style>
+  .weekly-mobile-sort {
+    display: none;
+  }
+  @media (max-width: 720px) {
+    .weekly-mobile-sort {
+      display: block;
+    }
+  }
   .customer-summary-scope {
     margin: 10px 0;
     color: var(--admin-muted);

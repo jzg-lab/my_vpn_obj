@@ -65,6 +65,7 @@ class ConsoleServiceRemoteObservationOut(HttpResponseModel):
     ]
     attempted_at: datetime | None = None
     observed_at: datetime | None = None
+    expires_at: datetime | None = None
     identity_matches: bool | None = None
     terms_match: bool | None = None
     status: Literal["ACTIVE", "DISABLED", "EXPIRED", "LIMITED"] | None = None

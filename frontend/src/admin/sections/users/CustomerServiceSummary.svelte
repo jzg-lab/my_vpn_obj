@@ -1,7 +1,7 @@
 <script lang="ts">
   import { AdminBadge } from "$components/patterns/admin/index.js";
   import type { components } from "$lib/api/openapi.generated";
-  import type { ServiceTranslate } from "$lib/admin/servicePlans";
+  import { serviceBytes, type ServiceTranslate } from "$lib/admin/servicePlans";
   import { serviceDate } from "$lib/webapp/independentServices";
 
   let {
@@ -56,22 +56,26 @@
         </AdminBadge>
       {/if}
     </div>
+    {#if summary.remaining_plan && summary.remaining_bytes != null}<span
+        >{at("console_weekly_remaining", {
+          name: summary.remaining_plan,
+          amount: serviceBytes(summary.remaining_bytes),
+        })}</span
+      >{/if}
     {#if summary.total > 0}
-      <div class="summary-badges" aria-label={at("console_customers_business_states")}>
-        {#each states as state (state)}
-          {#if summary.by_status[state] > 0}
-            <span class:restricted={state !== "active"} data-service-state={state}>
-              {at(`services_status_${state}`)}: {summary.by_status[state]}
-            </span>
-          {/if}
-        {/each}
-      </div>
-    {/if}
-    <!-- Keep keyboard events after text selection inside the disclosure, not the customer row. -->
-    <details tabindex="-1">
-      <summary>{at("console_customers_details")}</summary>
-      <div class="summary-detail">
-        {#if summary.total > 0}
+      <!-- Keep keyboard events after text selection inside the disclosure, not the customer row. -->
+      <details tabindex="-1">
+        <summary>{at("console_customers_details")}</summary>
+        <div class="summary-detail">
+          <div class="summary-badges" aria-label={at("console_customers_business_states")}>
+            {#each states as state (state)}
+              {#if summary.by_status[state] > 0}
+                <span class:restricted={state !== "active"} data-service-state={state}>
+                  {at(`services_status_${state}`)}: {summary.by_status[state]}
+                </span>
+              {/if}
+            {/each}
+          </div>
           <div class="summary-badges" aria-label={at("console_customers_sync_counts")}>
             {#each health as field (field)}
               <AdminBadge
@@ -108,19 +112,19 @@
               </div>
             {/each}
           </dl>
-        {/if}
-        <span class="summary-meta">
-          {at("console_customers_observed_at")}:
-          <time datetime={summary.observed_at}>{serviceDate(summary.observed_at)}</time>
-        </span>
-      </div>
-    </details>
+          <span class="summary-meta">
+            {at("console_customers_observed_at")}:
+            <time datetime={summary.observed_at}>{serviceDate(summary.observed_at)}</time>
+            · {at("console_customers_activity_uncollected")}
+          </span>
+        </div>
+      </details>
+    {/if}
   {:else}
     <span class="summary-meta" data-customer-summary-unknown
       >{at("console_customers_summary_unknown")}</span
     >
   {/if}
-  <span class="summary-meta">{at("console_customers_activity_uncollected")}</span>
 </div>
 
 <style>

@@ -27,12 +27,14 @@
     api,
     at,
     userId,
+    customerName = "",
     onclose,
     oncreated,
   }: {
     api: ApiClient["api"];
     at: ServiceTranslate;
     userId: number;
+    customerName?: string;
     onclose: () => void;
     oncreated: () => void;
   } = $props();
@@ -171,7 +173,7 @@
 <Dialog
   open
   portal
-  title={at("services_activate")}
+  title={customerName ? `${at("services_activate")} · ${customerName}` : at("services_activate")}
   description={at("services_activation_hint")}
   closeLabel={at("close")}
   focusKey={error}

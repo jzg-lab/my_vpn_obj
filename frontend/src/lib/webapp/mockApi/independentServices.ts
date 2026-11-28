@@ -1,3 +1,4 @@
+import type { DemoAdminUser } from "./dataset";
 import type { components } from "$lib/api/openapi.generated.js";
 import { jsonBody } from "../demoMockRuntime.js";
 import type { ServicePlan, DedicatedExit, UserService } from "$lib/admin/servicePlans.js";
@@ -174,6 +175,16 @@ export function seedIndependentServicesDemo(owner: number, empty = false) {
       replacement_order_id: null,
     });
   }
+}
+
+export function sortDemoWeeklyCustomers(users: DemoAdminUser[]): void {
+  // The demo Panel has no daily observations. Only customers without services have a known zero.
+  const owners = new Set(services.map((service) => service.user_id));
+  users.sort(
+    (a, b) =>
+      Number(owners.has(Number(a.user_id))) - Number(owners.has(Number(b.user_id))) ||
+      Number(a.user_id ?? 0) - Number(b.user_id ?? 0)
+  );
 }
 
 export function independentServicesCustomerSummaries(response: unknown): unknown {

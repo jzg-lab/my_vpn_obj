@@ -9797,6 +9797,17 @@ export interface components {
       /** Oldest Usage Sync At */
       oldest_usage_sync_at: string | null;
       /**
+       * Remaining Bytes
+       * @description 有确认用量的有效或耗尽服务中最小的剩余额度。
+       * @default null
+       */
+      remaining_bytes: number | null;
+      /**
+       * Remaining Plan
+       * @default null
+       */
+      remaining_plan: string | null;
+      /**
        * Scope
        * @default current_owner_excludes_archived
        * @constant
@@ -9833,6 +9844,12 @@ export interface components {
        * @description 本地尚无成功用量采样记录的服务数。
        */
       usage_unobserved: number;
+      /**
+       * Weekly Bytes
+       * @description 含今天的七个 UTC 自然日的面板观测合计。缺失、过期或不完整时为空。
+       * @default null
+       */
+      weekly_bytes: number | null;
     };
     /** ConsoleCustomersMetric */
     ConsoleCustomersMetric: {
@@ -11329,6 +11346,11 @@ export interface components {
        * @default null
        */
       error: string | null;
+      /**
+       * Expires At
+       * @default null
+       */
+      expires_at: string | null;
       /**
        * Identity Matches
        * @default null

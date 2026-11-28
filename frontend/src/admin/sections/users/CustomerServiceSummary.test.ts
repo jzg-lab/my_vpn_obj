@@ -12,6 +12,9 @@ vi.mock("$lib/admin/context", () => ({ getAdminServiceModel: () => model }));
 const at = (key: string, params?: Record<string, unknown>) =>
   key + (params ? JSON.stringify(params) : "");
 const summary: components["schemas"]["ConsoleCustomerServicesOut"] = {
+  weekly_bytes: 1024,
+  remaining_plan: "HK",
+  remaining_bytes: 100,
   total: 7,
   by_status: {
     active: 1,
@@ -100,11 +103,11 @@ describe("customer service summary", () => {
   beforeEach(() => {
     model.independent = true;
   });
-  it("keeps all nonzero business states and failures visible, with counts and times collapsed", () => {
+  it("shows alerts up front and keeps the full state breakdown and times in the disclosure", () => {
     const html = renderSummary();
     const collapsed = html.slice(0, html.indexOf("<details"));
     for (const state of Object.keys(summary.by_status))
-      expect(collapsed).toContain(`data-service-state="${state}"`);
+      expect(html.slice(html.indexOf("<details"))).toContain(`data-service-state="${state}"`);
     expect(collapsed).toContain('data-service-alert="sync_error"');
     expect(collapsed).toContain('data-service-alert="pending"');
     expect(collapsed).toContain('data-service-alert="unobserved"');
@@ -135,7 +138,7 @@ describe("customer service summary", () => {
     expect(zero).toContain('data-customer-service-total="0"');
     expect(zero).not.toContain("data-service-state");
     expect(zero).not.toContain("data-service-alert");
-    expect(zero).toContain("console_customers_activity_uncollected");
+    expect(zero).not.toContain("<details");
   });
   it("renders the shared summary in actual desktop rows and mobile cards", () => {
     const html = render(UsersView, { props: viewProps() }).body;

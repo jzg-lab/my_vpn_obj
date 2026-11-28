@@ -33,7 +33,8 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         await trigger.focus();
         await trigger.press("Enter");
         const target = dialog(page, `resource_ops_action_${kind}_create`);
-        await expect(target.locator(".resource-create-form")).toBeVisible();
+        if (kind === "node") await button(target, "console_node_new_server").click();
+        else await expect(target.locator(".resource-create-form")).toBeVisible();
         return { target, trigger };
       }
       async function groupReview(page: Page) {
@@ -87,6 +88,13 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         await expect(root.locator("[data-resource-card]")).toHaveCount(0);
         await expect(root.locator("[data-resource-id]")).toHaveCount(2);
         await button(root, "console_catalog_view_cards").click();
+        const edit = root.locator(`[data-edit-group="${fixture.catalog.groups[0].id}"]`);
+        await edit.click();
+        await expect(dialog(page, "console_draft_title")).toContainText(
+          label("console_group_edit_help")
+        );
+        await page.keyboard.press("Escape");
+        await expect(edit).toBeFocused();
         await capture(page, root, info, "relationship-cards");
         const trigger = root.locator(`[data-resource-id="${fixture.catalog.groups[0].id}"] button`);
         await trigger.focus();
@@ -356,6 +364,7 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         await expect(trigger).toBeFocused();
         await trigger.click();
         target = dialog(page, "resource_ops_action_node_create");
+        await button(target, "console_node_installed").click();
         await expect(target.locator(".resource-create-form")).toBeVisible();
         await expect(field(target, "resource_ops_deployment_config")).toHaveCount(0);
         const form = target.locator(".resource-create-form");

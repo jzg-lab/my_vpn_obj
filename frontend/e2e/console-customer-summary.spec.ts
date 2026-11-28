@@ -76,9 +76,6 @@ for (const width of [1440, 390]) {
       const list = rows(page, width);
       await expect(list).toHaveCount(25);
       expect(await list.first().locator("[data-customer-service-total]").count()).toBe(1);
-      await expect(
-        list.first().getByText(label("console_customers_activity_uncollected"))
-      ).toBeVisible();
       const firstId = await list
         .first()
         .getAttribute(width > 720 ? "data-user-id" : "data-mobile-user-id");
@@ -100,7 +97,6 @@ for (const width of [1440, 390]) {
       await expect(list).toHaveCount(1);
       const row = list.first();
       await expect(row.locator('[data-customer-service-total="12"]')).toBeVisible();
-      await expect(row.locator('[data-service-state="exhausted"]')).toBeVisible();
       await expect(row.locator('[data-service-alert="sync_error"]')).toContainText("1");
       await expect(row.locator('[data-service-alert="pending"]')).toBeVisible();
       await expect(row.locator('[data-service-alert="unobserved"]')).toBeVisible();
@@ -116,6 +112,10 @@ for (const width of [1440, 390]) {
       const trigger = row.locator("summary");
       await trigger.focus();
       await page.keyboard.press("Enter");
+      await expect(
+        row.getByText(label("console_customers_activity_uncollected"), { exact: false })
+      ).toBeVisible();
+      await expect(row.locator('[data-service-state="exhausted"]')).toBeVisible();
       await expect(row.locator("details")).toHaveAttribute("open", "");
       await expect(page).toHaveURL(listUrl);
       await expect(row.locator('[data-service-health="sync_error"]')).toContainText("1");
@@ -197,7 +197,7 @@ for (const width of [1440, 390]) {
       await expect(list).toHaveCount(25);
       const initialListUrl = page.url();
       await expect(list.first().locator('[data-customer-service-total="0"]')).toBeVisible();
-      await list.first().click();
+      await list.first().locator(".admin-user-cell").click();
       await expect(page).toHaveURL(/\/admin\/users\/ms_/);
       await expect(page.locator(".admin-user-hero")).toBeVisible();
       await page.getByRole("button", { name: label("user_back"), exact: true }).click();

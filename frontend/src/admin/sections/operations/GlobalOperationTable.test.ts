@@ -90,9 +90,8 @@ describe("global operation evidence and existing shared entity components", () =
       props: { at, api: vi.fn() as ApiClient["api"], onOpenUserCard: () => {} },
     }).body;
     expect(section).toContain('aria-busy="true"');
-    expect(section).toContain(at("console_global_customer_id"));
-    expect(section).toContain(at("console_global_service_id"));
-    expect(section).toContain(at("console_global_attention"));
+    expect(section).toContain(at("console_visual_todos"));
+    expect(section).not.toContain(at("console_global_customer_id"));
     expect(section).not.toContain("admin-pagination-summary");
     for (const [key, value] of Object.entries(dictionary)) {
       if (key.startsWith("admin_console_global_")) expect(value, key).toBeTruthy();

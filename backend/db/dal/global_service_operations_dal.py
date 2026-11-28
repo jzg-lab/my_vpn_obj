@@ -17,7 +17,7 @@ from sqlalchemy import (
     union_all,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import load_only
+from sqlalchemy.orm import aliased, load_only
 
 from db.models import User
 from db.service_models import (
@@ -36,6 +36,7 @@ class OperationFilters:
     service_id: str | None = None
     archived: str = "all"
     needs_attention: bool = False
+    queue: Literal["history", "current", "recovered"] = "history"
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,97 @@ def global_operations_statement(
         )
     if filters.needs_attention:
         filtered_query = filtered_query.where(records.c.needs_attention.is_(True))
+    if filters.queue != "history":
+        filtered_query = filtered_query.join(
+            execution, and_(records.c.record_type == "execution", records.c.id == execution.id)
+        )
+        if filters.queue == "recovered":
+            previous = aliased(ServiceOperationExecution)
+            intervening = aliased(ServiceOperationExecution)
+            fault_at = func.coalesce(previous.attempted_at, previous.created_at)
+            already_recovered = (
+                select(intervening.id)
+                .where(
+                    intervening.service_id == previous.service_id,
+                    intervening.phase == previous.phase,
+                    intervening.request_owner_id == previous.request_owner_id,
+                    intervening.target_revision == previous.target_revision,
+                    intervening.status == "succeeded",
+                    intervening.completed_at > fault_at,
+                    intervening.completed_at < execution.completed_at,
+                )
+                .correlate(execution, previous)
+                .exists()
+            )
+            prior_fault = (
+                select(previous.id)
+                .where(
+                    previous.service_id == execution.service_id,
+                    previous.phase == execution.phase,
+                    previous.request_owner_id == execution.request_owner_id,
+                    previous.target_revision == execution.target_revision,
+                    previous.source == "worker",
+                    previous.status.in_(("failed", "unknown")),
+                    fault_at < execution.completed_at,
+                    ~already_recovered,
+                )
+                .correlate(execution)
+                .exists()
+            )
+            filtered_query = filtered_query.where(
+                execution.status == "succeeded",
+                or_(execution.first_failed_at.is_not(None), prior_fault),
+            )
+
+        else:
+            later = aliased(ServiceOperationExecution)
+            later_sync = (
+                select(later.id)
+                .where(
+                    later.service_id == execution.service_id,
+                    later.phase == execution.phase,
+                    later.request_owner_id == execution.request_owner_id,
+                    later.target_revision == execution.target_revision,
+                    later.status == "succeeded",
+                    later.completed_at
+                    > func.coalesce(execution.attempted_at, execution.created_at),
+                )
+                .correlate(execution)
+                .exists()
+            )
+            filtered_query = filtered_query.where(
+                records.c.needs_attention.is_(True),
+                execution.request_owner_id == UserService.user_id,
+                or_(
+                    and_(
+                        execution.phase != "exit_replace",
+                        execution.target_revision == UserService.revision,
+                    ),
+                    and_(
+                        execution.phase == "exit_replace",
+                        select(ServiceConnection.service_id)
+                        .where(
+                            ServiceConnection.service_id == execution.service_id,
+                            ServiceConnection.replacement_order_id == execution.order_id,
+                        )
+                        .exists(),
+                    ),
+                ),
+                ~and_(execution.source == "worker", later_sync),
+            )
+            ranked = filtered_query.add_columns(
+                func.row_number()
+                .over(
+                    partition_by=execution.service_id,
+                    order_by=(
+                        func.coalesce(execution.attempted_at, execution.created_at).desc(),
+                        execution.created_at.desc(),
+                        execution.id,
+                    ),
+                )
+                .label("position")
+            ).subquery()
+            filtered_query = select(ranked).where(ranked.c.position == 1)
     filtered = filtered_query.cte("filtered_operations")
     totals = select(func.count().label("total")).select_from(filtered).cte("operation_total")
     page_query = select(filtered)

@@ -1,3 +1,4 @@
+import { sortDemoWeeklyCustomers } from "./independentServices";
 import { demoAdminUserById } from "./users.js";
 import type { components } from "$lib/api/openapi.generated";
 import { adminBroadcastDemoResponse } from "./adminBroadcasts";
@@ -224,6 +225,8 @@ export function demoApiResponse(
 
   if (cleanPath === "/admin/users") {
     const filtered = filterDemoUsers(params);
+    if (["weekly_desc", "weekly_asc"].includes(params.get("sort") ?? ""))
+      sortDemoWeeklyCustomers(filtered);
     const page = paged(filtered, params, 25);
     return {
       ok: true,

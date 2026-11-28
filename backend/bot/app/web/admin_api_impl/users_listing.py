@@ -97,7 +97,7 @@ async def _load_admin_users_list_payload(
         balance_enabled=balance_enabled,
         partner_balance_enabled=partner_balance_enabled,
         balance_currency=balance_currency,
-        customer_summary_version=1,
+        customer_summary_version=2,
     )
     if cache is None:
         return await _load_admin_users_list_payload_uncached(

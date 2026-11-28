@@ -100,6 +100,7 @@ async function install(page: Page, language: string, scenario = "normal") {
                         id: "todo-fixture",
                         record_type: "execution",
                         service_id: "a".repeat(32),
+                        customer: { user_id: 42, first_name: "QA" },
                         service_name: "Review this service",
                         phase: "delivery",
                         status: "failed",
@@ -126,6 +127,27 @@ async function install(page: Page, language: string, scenario = "normal") {
                     total: 1,
                   };
                 const result = await props.api(path, options);
+                if (
+                  scenario === "weekly" &&
+                  url.pathname === "/admin/users" &&
+                  Array.isArray(result.users)
+                ) {
+                  const samples = [68, 31, null];
+                  const users = result.users.slice(0, 3).map((user, index) => ({
+                    ...user,
+                    first_name: ["林晓", "周宁", "陈佳"][index],
+                    last_name: "",
+                    independent_services: {
+                      ...user.independent_services,
+                      total: 2,
+                      weekly_bytes:
+                        samples[index] === null ? null : Number(samples[index]) * 2 ** 30,
+                      remaining_plan: "香港月包",
+                      remaining_bytes: (index + 1) * 4 * 2 ** 30,
+                    },
+                  }));
+                  return { ...result, users, total: users.length };
+                }
                 if (url.pathname === "/admin/console/summary") harness.summaryReturned = true;
                 return result;
               },
@@ -253,3 +275,52 @@ test("a denied overview read clears earlier panels and ignores late responses", 
   await expect(page.locator("[data-node-card-id]")).toHaveCount(0);
   await expect(page.locator("[data-summary-observed-at]")).toHaveCount(0);
 });
+
+for (const width of [1440, 390]) {
+  test(`customer comparison and overview shortcuts at ${width}px`, async ({ page }, info) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setViewportSize({ width, height: 950 });
+    await install(page, "zh-hans", "weekly");
+    const base = "/demo/runtime/admin/";
+    const query = "?mock=services&theme_preview=dark";
+    await page.goto(base + "users" + query);
+    const usage = page.getByRole("meter", { name: "相对于本页最高用量" });
+    await expect(usage).toHaveCount(2);
+    await expect(usage.first()).toHaveAttribute("aria-valuenow", "100");
+    await expect(usage.last()).toHaveAttribute("aria-valuenow", "46");
+    await expect(page.getByText("数据不全", { exact: true }).filter({ visible: true })).toHaveCount(
+      1
+    );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true
+    );
+    await page.screenshot({ path: info.outputPath("customers.png"), animations: "disabled" });
+    await page.goto(base + "console-overview" + query);
+    await page.getByRole("button", { name: "给客户开通", exact: true }).click();
+    const picker = page.getByRole("dialog", { name: "选择要开通服务的客户" });
+    await picker.getByRole("button", { name: /林晓/ }).click();
+    await expect(page.getByRole("dialog", { name: /开通服务.*林晓/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "新建套餐", exact: true }).click();
+    const plan = page.getByRole("dialog", { name: "新建套餐" });
+    await expect(plan).toBeVisible();
+    await plan.getByLabel("套餐名称", { exact: true }).fill("香港共享");
+    await plan.getByRole("spinbutton").first().fill("100");
+    await plan.getByRole("spinbutton").last().fill("90");
+    await plan.getByLabel("价格", { exact: true }).fill("20");
+    await expect(plan.locator(".plan-preview")).toContainText("100 GiB");
+    await plan.locator(".extra-options summary").click();
+    await expect(plan.getByText("币种（ISO 代码）", { exact: true })).toBeVisible();
+    await plan.locator(".extra-options summary").click();
+    await page.screenshot({ path: info.outputPath("plan.png"), animations: "disabled" });
+    await page.keyboard.press("Escape");
+    await page.goBack();
+    await page.getByRole("button", { name: "开始接入节点", exact: true }).click();
+    const wizard = page.getByRole("dialog", { name: "登记节点" });
+    await expect(wizard.getByRole("button", { name: "新服务器，需要安装" })).toBeVisible();
+    await expect(wizard.getByRole("button", { name: "已安装，登记节点" })).toBeVisible();
+    await page.screenshot({ path: info.outputPath("onboarding.png") });
+    expect(errors).toEqual([]);
+  });
+}

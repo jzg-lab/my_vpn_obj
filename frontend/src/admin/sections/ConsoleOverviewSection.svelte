@@ -16,9 +16,10 @@
     servicesRouteUrl,
     type ConsoleSummary,
   } from "$lib/admin/consoleServices";
-  import { consoleServiceErrorKey, consoleServiceLabel } from "$lib/admin/consoleServiceOperations";
+  import ServiceTodo from "./operations/ServiceTodo.svelte";
   import {
     nodesRouteUrl,
+    nodeRelatedUrl,
     readNodesRoute,
     type NodesRoute,
   } from "$lib/admin/consoleNodesNavigation";
@@ -73,12 +74,13 @@
     "unverified_total",
   ] as const;
 
-  function openSection(section: string, status = "") {
+  let pickingCustomer = $state(false);
+  function openSection(section: string, status = "", action = "") {
     let url: URL;
     if (section === "console-operations")
       url = operationsRouteUrl(
         window.location.href,
-        { ...readOperationsRoute(""), needsAttention: true },
+        { ...readOperationsRoute(""), needsAttention: true, queue: "current" },
         routePrefix
       );
     else if (section === "services")
@@ -93,6 +95,7 @@
       for (const key of ["service_id", "node_id", "q", "status", "sort", "page", "user_id"])
         url.searchParams.delete(key);
       url.searchParams.set("section", section);
+      if (action) url.searchParams.set("action", action);
       if (section === "nodes") url.searchParams.delete("nodes_view");
     }
     window.history.pushState(null, "", url);
@@ -111,7 +114,13 @@
   function openTodo(serviceId: string) {
     const url = operationsRouteUrl(
       window.location.href,
-      { ...readOperationsRoute(""), needsAttention: true, serviceId, detailServiceId: serviceId },
+      {
+        ...readOperationsRoute(""),
+        needsAttention: true,
+        queue: "current",
+        serviceId,
+        detailServiceId: serviceId,
+      },
       routePrefix
     );
     window.history.pushState(null, "", url);
@@ -224,7 +233,7 @@
       read(
         api(
           builtApiPath<"/api/admin/console/operations">(
-            "/admin/console/operations?needs_attention=true&limit=4"
+            "/admin/console/operations?needs_attention=true&limit=4&queue=current"
           ),
           { signal }
         ).then(unwrap),
@@ -258,18 +267,38 @@
     </div>
     <AdminButton disabled={loading} onclick={() => load()}>{at("refresh")}</AdminButton>
   </header>
-  <ConsoleOverviewSignals
-    {nodes}
-    stale={nodesFailed}
-    stats={supportStats}
-    {at}
-    onNodes={openNodes}
-    onFeedback={() => openSection("support")}
-  />
-  <details class="overview-provenance">
-    <summary>{at("console_ops_chart_evidence")}</summary>
-    <p class="admin-muted">{at("console_local_scope")}</p>
-  </details>
+  <div class="overview-actions">
+    <AdminButton variant="primary" onclick={() => openSection("service-plans", "", "create-plan")}
+      >{at("services_new_plan")}</AdminButton
+    >
+    <AdminButton onclick={() => (pickingCustomer = true)}
+      >{at("console_activate_customer")}</AdminButton
+    >
+    <AdminButton onclick={() => openSection("nodes", "", "add-node")}
+      >{at("console_node_assets_start")}</AdminButton
+    >
+  </div>
+  {#if pickingCustomer}
+    {#await import("./overview/OverviewActivation.svelte") then { default: Activation }}
+      <Activation
+        {api}
+        {at}
+        onclose={() => (pickingCustomer = false)}
+        oncreated={(userId) => {
+          pickingCustomer = false;
+          window.history.pushState(
+            null,
+            "",
+            nodeRelatedUrl(window.location.href, { userId }, routePrefix)
+          );
+          window.dispatchEvent(new PopStateEvent("popstate"));
+        }}
+      />
+    {:catch}<p role="alert">
+        {at("services_request_failed")}
+        <AdminButton onclick={() => (pickingCustomer = false)}>{at("close")}</AdminButton>
+      </p>{/await}
+  {/if}
   {#if loading}<p role="status">{at("loading")}</p>{/if}
   {#if localFailed}<p role="alert">
       {at(summary ? "console_refresh_failed" : "console_local_failed")}
@@ -284,33 +313,21 @@
     {#if !todos && !loading}<p role="status">{at("console_todos_unavailable")}</p>{/if}
     {#if todos?.total === 0}<p class="admin-muted">{at("console_todos_empty")}</p>{/if}
     {#each todos?.operations ?? [] as operation (operation.record_type + ":" + operation.id)}
-      <article class="overview-todo">
-        <div>
-          <strong>{operation.service_name}</strong> · {at(
-            consoleServiceLabel("phase", operation.phase)
-          )}
-          <AdminBadge variant={operation.status === "failed" ? "danger" : "warning"}
-            >{at(consoleServiceLabel("operation", operation.status))}</AdminBadge
-          >
-          <p>
-            {operation.error_code
-              ? at(consoleServiceErrorKey(operation.error_code))
-              : at("console_ops_next_inspect_operation_results")}
-          </p>
-          <small
-            >{at(
-              operation.first_failed_at ? "console_ops_first_failed_at" : "services_recorded_at"
-            )}: {operation.first_failed_at || operation.created_at
-              ? serviceDate(operation.first_failed_at || operation.created_at)
-              : at("console_unknown")}</small
-          >
-        </div>
-        <AdminButton size="sm" onclick={() => openTodo(operation.service_id)}
-          >{at("console_global_open_service")}</AdminButton
-        >
-      </article>
+      <ServiceTodo {operation} {at} onopen={() => openTodo(operation.service_id)} />
     {/each}
   </section>
+  <ConsoleOverviewSignals
+    {nodes}
+    stale={nodesFailed}
+    stats={supportStats}
+    {at}
+    onNodes={openNodes}
+    onFeedback={() => openSection("support")}
+  />
+  <details class="overview-provenance">
+    <summary>{at("console_ops_chart_evidence")}</summary>
+    <p class="admin-muted">{at("console_local_scope")}</p>
+  </details>
   <div class="operations-priority">
     <section class="metric-section" data-console-metric="nodes">
       <h3>{at("console_nodes")}</h3>
@@ -507,30 +524,18 @@
 </section>
 
 <style>
-  .todo-heading,
-  .overview-todo {
+  .overview-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .todo-heading {
     display: flex;
     justify-content: space-between;
     gap: 12px;
     align-items: center;
     flex-wrap: wrap;
   }
-  .overview-todo {
-    padding: 12px 0;
-    border-top: 1px solid var(--admin-border);
-  }
-  .overview-todo > div {
-    min-width: 0;
-    flex: 1 1 260px;
-    overflow-wrap: anywhere;
-  }
-  .overview-todo p {
-    margin: 6px 0;
-  }
-  .overview-todo small {
-    color: var(--admin-muted);
-  }
-
   .overview-details > summary {
     cursor: pointer;
     padding: 12px 0;

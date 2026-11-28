@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from "svelte";
+  import { onMount, tick } from "svelte";
   import { AdminButton } from "$components/patterns/admin";
   import { serviceChangeActions } from "$lib/admin/serviceChanges";
   import type { ServiceTranslate, UserService } from "$lib/admin/servicePlans";
@@ -23,6 +23,7 @@
     dialogOpen = $bindable(false),
     onrefresh,
     onOpenDetail,
+    onInitialDiagnosticsClose,
   }: {
     api: ApiClient["api"];
     at: ServiceTranslate;
@@ -34,6 +35,7 @@
     dialogOpen?: boolean;
     onrefresh: () => void | Promise<void>;
     onOpenDetail?: () => void;
+    onInitialDiagnosticsClose?: () => void;
   } = $props();
   type Action = "history" | "change" | "deliver" | "revoke" | "diagnostics" | "replacement";
   let action = $state<Action | null>(null);
@@ -53,7 +55,14 @@
     action = next;
     dialogOpen = true;
   }
+  onMount(() => {
+    if (onInitialDiagnosticsClose) open("diagnostics");
+  });
   async function close() {
+    if (action === "diagnostics" && onInitialDiagnosticsClose) {
+      onInitialDiagnosticsClose();
+      return;
+    }
     const returnFocusId =
       action === "replacement" ? `service-exit-replacement-${service.id}` : null;
     const refresh = action !== "history";

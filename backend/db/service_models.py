@@ -131,6 +131,10 @@ class ServiceConnection(Base):
         String(32), ForeignKey("service_orders.id", ondelete="RESTRICT"), unique=True
     )
 
+    weekly_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    weekly_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    weekly_identity: Mapped[str | None] = mapped_column(String(36))
+
     usage_total_bytes: Mapped[int | None] = mapped_column(BigInteger)
     usage_attempted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     usage_error: Mapped[str | None] = mapped_column(String(128))

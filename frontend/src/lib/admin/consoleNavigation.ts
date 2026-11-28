@@ -19,3 +19,12 @@ export function navigateConsoleLink(event: MouseEvent): void {
   window.history.pushState(null, "", url);
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
+
+/** Open a requested form once, including after navigation from the overview. */
+export function consumeConsoleAction(action: string): boolean {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get("action") !== action) return false;
+  url.searchParams.delete("action");
+  window.history.replaceState(window.history.state, "", url);
+  return true;
+}

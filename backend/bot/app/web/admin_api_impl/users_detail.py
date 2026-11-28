@@ -31,6 +31,7 @@ from bot.utils.install_links import ensure_user_install_guide_share_url
 from bot.utils.traffic_reset import panel_traffic_limit_strategy
 from config.settings import Settings
 from db.dal import (
+    admin_console_customers_dal,
     message_log_dal,
     partner_dal,
     payment_dal,
@@ -38,6 +39,7 @@ from db.dal import (
     user_dal,
     user_reads_dal,
 )
+from db.dal.admin_console_services_dal import service_query
 from db.dal.user_subscription_segments import (
     active_subscription_exists_for_user,
     active_subscription_segment_flags_sq,
@@ -45,6 +47,7 @@ from db.dal.user_subscription_segments import (
     subscription_segment_condition,
 )
 from db.models import Payment, Subscription, User, UserTelegramAvatar
+from db.service_models import UserService
 
 from .auth import _require_admin_user_id
 from .common import (
@@ -520,7 +523,21 @@ async def _filter_and_sort_users(
 
     # Keep the historical wire values for bookmarked admin URLs, but the
     # Premium traffic column sorts by the absolute consumed bytes it displays.
-    if needs_premium_sq and pu_expr is not None and sort_key == "premium_ratio_asc":
+    if sort_key in {"weekly_desc", "weekly_asc"}:
+        weekly = (
+            service_query()
+            .with_only_columns(
+                UserService.user_id, admin_console_customers_dal.weekly_bytes(now).label("amount")
+            )
+            .group_by(UserService.user_id)
+            .subquery()
+        )
+        amount = case((weekly.c.user_id.is_(None), 0), else_=weekly.c.amount)
+        direction = amount.desc() if sort_key == "weekly_desc" else amount.asc()
+        stmt = stmt.outerjoin(weekly, weekly.c.user_id == User.user_id).order_by(
+            direction.nullslast(), User.user_id
+        )
+    elif needs_premium_sq and pu_expr is not None and sort_key == "premium_ratio_asc":
         stmt = stmt.order_by(pu_expr.asc(), User.user_id.asc())
     elif needs_premium_sq and pu_expr is not None and sort_key == "premium_ratio_desc":
         stmt = stmt.order_by(pu_expr.desc(), User.user_id.desc())

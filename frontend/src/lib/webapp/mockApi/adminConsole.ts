@@ -52,6 +52,9 @@ export function withCustomerServiceSummaries(
     if (user && typeof user === "object" && "is_banned" in user && user.is_banned === true)
       banned.add(userId);
     summaries.set(userId, {
+      weekly_bytes: 0,
+      remaining_bytes: null,
+      remaining_plan: null,
       total: 0,
       by_status: {
         active: 0,
@@ -82,7 +85,21 @@ export function withCustomerServiceSummaries(
     const summary = summaries.get(service.user_id);
     if (!summary) continue;
     summary.total++;
+    // The default demo has no Panel day samples.
+    summary.weekly_bytes = null;
     const status = banned.has(service.user_id) ? "account_banned" : service.status;
+    if (
+      (status === "active" || status === "exhausted") &&
+      service.last_usage_sync_at &&
+      !service.usage_error &&
+      !service.cycle_pending
+    ) {
+      const remaining = Math.max(0, service.quota_bytes - service.used_bytes);
+      if (summary.remaining_bytes === null || remaining < summary.remaining_bytes) {
+        summary.remaining_bytes = remaining;
+        summary.remaining_plan = service.name;
+      }
+    }
     summary.by_status[status] = (summary.by_status[status] ?? 0) + 1;
     if (service.connection_state === "error" || service.sync_error || service.usage_error)
       summary.sync_error++;

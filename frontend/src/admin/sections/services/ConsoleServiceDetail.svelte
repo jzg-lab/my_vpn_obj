@@ -16,6 +16,7 @@
     api,
     at,
     serviceId,
+    diagnosticsOnly = false,
     routePrefix = "",
     onOpenUserCard,
     onclose,
@@ -23,6 +24,7 @@
     api: ApiClient["api"];
     at: ServiceTranslate;
     serviceId: string;
+    diagnosticsOnly?: boolean;
     routePrefix?: string;
     onOpenUserCard: (id: unknown) => void;
     onclose: () => void;
@@ -268,6 +270,7 @@
           readonly={ownerId === null}
           banned={customer.is_banned === true}
           disabled={loading || failed || activationOpen}
+          onInitialDiagnosticsClose={diagnosticsOnly ? onclose : undefined}
           bind:dialogOpen={actionOpen}
           onrefresh={() => load(serviceId)}
         />

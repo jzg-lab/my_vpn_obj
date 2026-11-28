@@ -8,6 +8,7 @@ from sqlalchemy import delete, event, insert, select, text
 from sqlalchemy.dialects import postgresql
 
 from bot.app.web.admin_console_global_operations_schemas import ConsoleGlobalOperationOut
+from config.service_exit_replacement import ReplacementProgress
 from config.service_periods import as_utc
 from db.dal.global_service_operations_dal import (
     GlobalOperationRow,
@@ -94,6 +95,9 @@ class GlobalOperationDatabaseCase(ServiceDatabaseTestCase):
                         attempt_count=0 if status == "pending" else 1,
                         created_at=created_at,
                         error_code=error,
+                        replacement_progress=ReplacementProgress().model_dump(mode="json")
+                        if phase == "exit_replace"
+                        else None,
                         completed_at=completed_at,
                         attempted_at=None if status == "pending" else STAMP,
                         first_failed_at=STAMP if status == "failed" else None,
@@ -116,6 +120,28 @@ class GlobalOperationDatabaseCase(ServiceDatabaseTestCase):
 
 
 class GlobalServiceOperationsTests(GlobalOperationDatabaseCase):
+    async def test_queue_counts_services_before_paging_and_keeps_unrelated_failures(self) -> None:
+        await self.add_record(1, status="failed", phase="entitlement")
+        await self.add_record(2, status="failed", phase="entitlement")
+        await self.add_record(3, service=self.second, status="unknown", phase="usage")
+        await self.add_record(4, service=self.archived, status="failed")
+        rows, total, more = await self.listing(OperationFilters(queue="current"), limit=1)
+        assert len(rows) == 1 and total == 2 and more
+        await self.add_record(
+            5, status="succeeded", phase="entitlement", completed_at=STAMP + timedelta(minutes=1)
+        )
+        rows, total, _ = await self.listing(OperationFilters(queue="current"))
+        assert total == 1 and rows[0].service.id == self.second.id
+        await self.add_record(
+            6, status="succeeded", phase="entitlement", completed_at=STAMP + timedelta(minutes=2)
+        )
+        order = await self.add_record(8, record_type="order", kind="exit_replace")
+        await self.add_record(7, status="failed", phase="exit_replace", order_id=order)
+        assert (await self.listing(OperationFilters(queue="current")))[1] == 1
+        recovered, total, _ = await self.listing(OperationFilters(queue="recovered"))
+        assert total == 1 and recovered[0].position.id == f"{5:032x}"
+        assert (await self.listing())[1] == 7
+
     async def test_cross_table_equal_ids_tied_times_and_empty_page_total(self) -> None:
         await self.add_record(1)
         await self.add_record(2)

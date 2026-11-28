@@ -8,6 +8,7 @@
     percent?: number;
     warning?: boolean;
     premium?: boolean;
+    comparison?: boolean;
     label?: string;
   };
 
@@ -18,6 +19,7 @@
     percent = 0,
     warning = false,
     premium = false,
+    comparison = false,
     label = "",
   }: Props = $props();
 
@@ -39,15 +41,16 @@
   <div
     class={cn("admin-traffic-bar", premium && "admin-traffic-bar-premium")}
     aria-label={label || title}
-    role="progressbar"
+    role={comparison ? "meter" : "progressbar"}
+    aria-valuetext={comparison ? value : undefined}
     aria-valuemin="0"
     aria-valuemax="100"
     aria-valuenow={Math.round(clamped)}
   >
     <span style={`width: ${clamped}%`}></span>
   </div>
-  <div class="admin-traffic-meta">
-    <span>{left}</span>
-    <span>{percentLabel}%</span>
-  </div>
+  {#if !comparison}<div class="admin-traffic-meta">
+      <span>{left}</span>
+      <span>{percentLabel}%</span>
+    </div>{/if}
 </div>

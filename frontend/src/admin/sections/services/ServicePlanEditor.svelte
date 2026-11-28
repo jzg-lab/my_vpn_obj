@@ -95,6 +95,7 @@
 </script>
 
 <Dialog
+  portal
   open
   title={at(plan ? "services_edit_plan" : "services_new_plan")}
   description={at("services_snapshot_hint")}
@@ -163,28 +164,7 @@
             pattern={String.raw`[0-9]{1,12}(\.[0-9]{1,2})?`}
           /></AdminField
         >
-        <AdminField label={at("services_currency")}
-          ><Input
-            bind:value={draft.currency}
-            required
-            minlength={3}
-            maxlength={3}
-            pattern={"[A-Za-z]{3}"}
-          /></AdminField
-        >
-        <label class="enabled"
-          ><Checkbox bind:checked={draft.enabled} ariaLabel={at("services_enabled")} />{at(
-            "services_enabled"
-          )}</label
-        >
       </div>
-      <AdminField label={at("description")}
-        ><Textarea
-          bind:value={draft.description}
-          maxlength={2000}
-          ariaLabel={at("description")}
-        /></AdminField
-      >
       {#if plan}
         <AdminField label={at("services_quota_reason")} hint={at("services_quota_scope_hint")}>
           <Textarea
@@ -224,8 +204,47 @@
             </p>{/if}
         </fieldset>
       {/if}
+      <details class="extra-options" open={Boolean(plan)}>
+        <summary>{at("console_plan_options")}</summary>
+        <div class="fields">
+          <AdminField label={at("services_currency")}
+            ><Input
+              bind:value={draft.currency}
+              required
+              minlength={3}
+              maxlength={3}
+              pattern={"[A-Za-z]{3}"}
+            /></AdminField
+          >
+          <label class="enabled"
+            ><Checkbox bind:checked={draft.enabled} ariaLabel={at("services_enabled")} />{at(
+              "services_enabled"
+            )}</label
+          >
+
+          <AdminField label={at("description")}
+            ><Textarea
+              bind:value={draft.description}
+              maxlength={2000}
+              ariaLabel={at("description")}
+            /></AdminField
+          >
+        </div>
+      </details>
     </fieldset>
     {#if error}<p role="alert" class="error">{at(error)}</p>{/if}
+    {#if draft.name.trim() && draft.quotaGiB && draft.validityDays}
+      <output class="plan-preview"
+        ><strong>{draft.name}</strong> · {at("console_plan_preview", {
+          type: at(`services_${draft.resourceType}`),
+          rule: at(`services_${draft.trafficRule}`),
+          quota: draft.quotaGiB,
+          days: draft.validityDays,
+          price: draft.price,
+          currency: draft.currency,
+        })}</output
+      >
+    {/if}
     <div class="admin-dialog-actions">
       <AdminButton disabled={busy} onclick={onclose}>{at("cancel")}</AdminButton><AdminButton
         type="submit"
@@ -237,6 +256,19 @@
 </Dialog>
 
 <style>
+  .extra-options summary {
+    cursor: pointer;
+    color: var(--admin-muted);
+  }
+  .extra-options .fields {
+    margin-top: 12px;
+  }
+  .plan-preview {
+    padding: 12px 16px;
+    background: var(--admin-surface);
+    border-inline-start: 3px solid var(--accent);
+    overflow-wrap: anywhere;
+  }
   :global(.service-plan-editor) {
     width: min(760px, 100%);
   }

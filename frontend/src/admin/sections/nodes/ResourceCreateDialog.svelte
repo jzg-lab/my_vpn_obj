@@ -37,6 +37,7 @@
   let catalog = $state<ResourceCatalog | null>(null);
   let change = $state<ResourceChange | null>(null);
   let operation = $state<ResourceOperation | null>(null);
+  let nodePath = $state<"new" | "installed" | null>(null);
   let serviceId = $state("");
   let busy = $state(false);
   let error = $state("");
@@ -88,10 +89,10 @@
   {onclose}
 >
   <div class="resource-create" bind:this={content}>
-    {#if kind === "node"}<ol>
-        <li>{at("resource_ops_onboarding_registration")}</li>
-        <li>{at("resource_ops_onboarding_management")}</li>
-        <li>{at("resource_ops_onboarding_subscription")}</li>
+    {#if kind === "node"}<ol class="path-stages">
+        <li>{at("console_node_stage_register")}</li>
+        <li>{at("console_node_stage_manage")}</li>
+        <li>{at("console_node_stage_client")}</li>
       </ol>{/if}
     {#if error}<p role="alert">{at(error)}</p>{/if}
     {#if busy}<p role="status">{at("loading")}</p>{/if}
@@ -122,21 +123,45 @@
           }}
         />{/if}
       <div hidden={Boolean(change)}>
-        <div><AdminButton disabled={busy} onclick={load}>{at("refresh")}</AdminButton></div>
-        {#if catalog}<ConsoleResourceCatalogStatus {catalog} {at} />
-          {#if kind === "node" && !change}<NodeDeployment
+        {#if kind !== "node" || !catalog}<div>
+            <AdminButton disabled={busy} onclick={load}>{at("refresh")}</AdminButton>
+          </div>{/if}
+        {#if catalog}
+          {#if kind === "node"}
+            <div class="node-path">
+              <AdminButton
+                aria-pressed={nodePath === "new"}
+                variant={nodePath === "new" ? "primary" : "default"}
+                onclick={() => (nodePath = "new")}>{at("console_node_new_server")}</AdminButton
+              >
+              <AdminButton
+                aria-pressed={nodePath === "installed"}
+                variant={nodePath === "installed" ? "primary" : "default"}
+                onclick={() => (nodePath = "installed")}>{at("console_node_installed")}</AdminButton
+              >
+            </div>
+            <details>
+              <summary>{at("console_ops_chart_evidence")}</summary><ConsoleResourceCatalogStatus
+                {catalog}
+                {at}
+              /><AdminButton disabled={busy} onclick={load}>{at("refresh")}</AdminButton>
+            </details>
+          {:else}<ConsoleResourceCatalogStatus {catalog} {at} />{/if}
+          {#if kind === "node" && nodePath === "new" && !change}<NodeDeployment
               {api}
               {at}
               available={catalog.execution_available && catalogAvailable(catalog)}
             />{/if}
-          {#if catalogAvailable(catalog)}<ResourceCreateForm
+          {#if catalogAvailable(catalog) && (kind !== "node" || nodePath === "installed")}<ResourceCreateForm
               {kind}
               {catalog}
               {at}
               onReview={(value) => {
                 change = value;
               }}
-            />{:else}<p role="alert">{at("console_draft_unavailable")}</p>{/if}
+            />{:else if !catalogAvailable(catalog)}<p role="alert">
+              {at("console_draft_unavailable")}
+            </p>{/if}
         {/if}
       </div>
     {/if}
@@ -152,6 +177,24 @@
   />{/if}
 
 <style>
+  .path-stages {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 32px;
+    padding: 12px 28px;
+    color: var(--admin-muted);
+    background: var(--admin-surface);
+    border-radius: 10px;
+  }
+  .node-path :global(button) {
+    flex: 1 1 12rem;
+    min-height: 48px;
+  }
+  .node-path {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
   .resource-create {
     display: grid;
     gap: 16px;

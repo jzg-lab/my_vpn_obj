@@ -66,6 +66,7 @@ from bot.services.rollypay_reconciliation_worker import RollyPayReconciliationWo
 from bot.services.service_change_sync import ServiceChangeWorker
 from bot.services.service_provisioning import ServiceProvisioningWorker
 from bot.services.service_usage_sync import ServiceUsageWorker
+from bot.services.service_weekly_traffic import WeeklyTrafficWorker
 from bot.services.settings_override_service import (
     outbound_runtime_setting_keys,
     refresh_overrides_from_db,
@@ -563,6 +564,10 @@ async def _service_usage_task(ctx: PluginContext) -> None:
     await ServiceUsageWorker(ctx.require_session_factory(), ctx.require_panel_service()).run()
 
 
+async def _weekly_traffic_task(ctx: PluginContext) -> None:
+    await WeeklyTrafficWorker(ctx.require_session_factory(), ctx.require_panel_service()).run()
+
+
 async def _node_speed_history_task(ctx: PluginContext) -> None:
     await NodeSpeedHistoryWorker(ctx.require_session_factory(), ctx.require_panel_service()).run()
 
@@ -583,6 +588,11 @@ def _core_worker_tasks() -> list[WorkerTaskSpec]:
         WorkerTaskSpec(
             name="ServiceUsage",
             factory=_service_usage_task,
+            enabled=lambda settings: not settings.panel_dry_run_enabled,
+        ),
+        WorkerTaskSpec(
+            name="WeeklyTraffic",
+            factory=_weekly_traffic_task,
             enabled=lambda settings: not settings.panel_dry_run_enabled,
         ),
         WorkerTaskSpec(name="NodeSpeedHistory", factory=_node_speed_history_task),
