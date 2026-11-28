@@ -14,6 +14,15 @@ class ConsoleCustomerServicesOut(HttpResponseModel):
         description="当前归属此账号的独立服务总数，包含已取消服务，不包含已解除归属的归档服务。"
         "同一套餐多次开通的服务分别计数。",
     )
+    weekly_bytes: int | None = Field(
+        default=None,
+        ge=0,
+        description="含今天的七个 UTC 自然日的面板观测合计。缺失、过期或不完整时为空。",
+    )
+    remaining_plan: str | None = None
+    remaining_bytes: int | None = Field(
+        default=None, ge=0, description="有确认用量的有效或耗尽服务中最小的剩余额度。"
+    )
     by_status: dict[
         Literal[
             "active", "pending", "paused", "cancelled", "expired", "exhausted", "account_banned"

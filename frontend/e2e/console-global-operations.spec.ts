@@ -172,7 +172,8 @@ async function installFixture(page: Page, language: OperationsLanguage) {
   };
 }
 
-const base = "/demo/runtime/admin/console-operations?mock=services&theme_preview=dark";
+const base =
+  "/demo/runtime/admin/console-operations?mock=services&theme_preview=dark&queue=history";
 for (const width of [1440, 390]) {
   for (const language of ["zh-hans", "en", "ru"] as const) {
     test(`global operations filters, cursor totals, detail returns and archives ${language} ${width}px`, async ({
@@ -294,7 +295,7 @@ for (const width of [1440, 390]) {
   }
   test(`loading, stale responses, failure recovery and attention overview at ${width}px`, async ({
     page,
-  }) => {
+  }, info) => {
     const at = operationLabels("zh-hans");
     const fixture = await installFixture(page, "zh-hans");
     await page.setViewportSize({ width, height: 1000 });
@@ -304,7 +305,23 @@ for (const width of [1440, 390]) {
       .click();
     await expect(page).toHaveURL(/console-operations.*needs_attention=true/);
     const host = page.getByRole("region", { name: at("console_global_title"), exact: true });
-    await expect(host.locator("tbody tr")).toHaveCount(25);
+    await expect(host.locator(".service-todo")).toHaveCount(1);
+    await page.screenshot({ path: info.outputPath("queue.png"), animations: "disabled" });
+    const queueUrl = page.url();
+    await host.locator(".service-todo").getByRole("button").click();
+    const diagnostics = page.getByRole("dialog", { name: at("console_ops_title"), exact: true });
+    await expect(diagnostics.locator(".expiry-comparison")).toContainText(
+      at("console_local_expiry")
+    );
+    await expect(diagnostics.locator(".expiry-comparison")).toContainText(
+      at("console_panel_expiry")
+    );
+    await page.keyboard.press("Escape");
+    await expect(diagnostics).toHaveCount(0);
+    await expect(page).toHaveURL(queueUrl);
+    await expect(host.locator(".service-todo")).toHaveCount(1);
+    await page.getByRole("button", { name: at("resource_ops_view"), exact: true }).click();
+    await page.getByRole("option", { name: at("resource_ops_service_view"), exact: true }).click();
     await host.getByRole("button", { name: at("console_global_reset"), exact: true }).click();
     await expect(host.locator(".admin-pagination-summary")).toContainText("29");
     fixture.holdNext();

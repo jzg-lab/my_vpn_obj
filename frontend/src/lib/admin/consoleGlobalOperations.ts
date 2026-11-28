@@ -23,6 +23,7 @@ export const operationPhases = [
 ] as const;
 export const operationArchives = ["all", "only", "exclude"] as const;
 export type OperationsRoute = {
+  queue?: "current" | "recovered" | "history";
   status: "all" | GlobalOperation["status"];
   phase: "all" | NonNullable<GlobalOperation["phase"]>;
   archived: (typeof operationArchives)[number];
@@ -35,7 +36,9 @@ export type OperationsRoute = {
 
 export function readOperationsRoute(search: string): OperationsRoute {
   const params = new URLSearchParams(search);
+  const queue = params.get("queue");
   return {
+    ...(queue === "current" || queue === "recovered" || queue === "history" ? { queue } : {}),
     status: operationStatuses.find((value) => value === params.get("status")) ?? "all",
     phase: operationPhases.find((value) => value === params.get("phase")) ?? "all",
     archived: operationArchives.find((value) => value === params.get("archived")) ?? "all",
@@ -63,6 +66,7 @@ export function operationQuery(route: OperationsRoute): URLSearchParams {
     archived: route.archived,
     needs_attention: String(route.needsAttention),
   });
+  if (route.queue) query.set("queue", route.queue);
   if (route.userId) query.set("user_id", route.userId);
   if (route.serviceId) query.set("service_id", route.serviceId);
   if (route.cursor) query.set("cursor", route.cursor);
@@ -81,6 +85,7 @@ export function operationsRouteUrl(current: string, route: OperationsRoute, rout
     "service_id",
     "cursor",
     "detail_service_id",
+    "queue",
   ])
     url.searchParams.delete(key);
   url.searchParams.set("section", "console-operations");

@@ -22,11 +22,13 @@
     at,
     excludedId,
     disabled = false,
+    excludeBanned = false,
     onselect,
     onquerychange = () => {},
   }: {
     at: TranslateFn;
-    excludedId: number;
+    excludedId?: number;
+    excludeBanned?: boolean;
     disabled?: boolean;
     onselect: (user: AdminUser) => void;
     onquerychange?: () => void;
@@ -86,7 +88,9 @@
           <AdminButton
             class="picker-user"
             variant="ghost"
-            disabled={disabled || Number(user.user_id) === excludedId}
+            disabled={disabled ||
+              Number(user.user_id) === excludedId ||
+              (excludeBanned && Boolean(user.is_banned))}
             aria-label={at("user_merge_select_user", { name: userDisplayName(user) })}
             onclick={() => onselect(user)}
           >

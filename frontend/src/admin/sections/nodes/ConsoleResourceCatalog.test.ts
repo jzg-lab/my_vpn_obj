@@ -51,7 +51,7 @@ describe("resource catalog presentation", () => {
       is_disabled: value,
     }));
     const html = render(ConsoleResourceCatalogTable, {
-      props: { rows, kind: "host", at, onOpen: () => {} },
+      props: { rows, kind: "host", at, onOpen: () => {}, onEditGroup: () => {} },
     }).body;
     for (const row of rows) expect(html).toContain(row.name);
     for (const text of ["yes", "no", "console_unknown", "hk.example.test", "443", "host-2"])
@@ -83,7 +83,7 @@ describe("resource catalog presentation", () => {
       is_disabled: flag,
     }));
     const html = render(ConsoleResourceCards, {
-      props: { catalog, rows, kind: "host", at, onOpen: () => {} },
+      props: { catalog, rows, kind: "host", at, onOpen: () => {}, onEditGroup: () => {} },
     }).body;
     for (const key of [
       "disabled",

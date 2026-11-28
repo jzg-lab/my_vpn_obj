@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
+  import { serviceDate } from "$lib/webapp/independentServices";
   import Dialog from "$components/ui/dialog.svelte";
   import { AdminButton } from "$components/patterns/admin";
   import type { ApiClient } from "$lib/webapp/publicApi";
@@ -154,6 +155,20 @@
       {:else if diagnostics.user_id !== service.user_id}<p role="alert">
           {at("services_idempotency_owner_changed")}
         </p>{/if}
+      <dl class="expiry-comparison">
+        <div>
+          <dt>{at("console_local_expiry")}</dt>
+          <dd>{serviceDate(service.expires_at)}</dd>
+        </div>
+        <div>
+          <dt>{at("console_panel_expiry")}</dt>
+          <dd>
+            {diagnostics.remote.expires_at
+              ? serviceDate(diagnostics.remote.expires_at)
+              : at("console_unknown")}
+          </dd>
+        </div>
+      </dl>
       <ServiceDiagnostics {at} data={diagnostics} />
       <ServiceOperationList
         {at}
@@ -177,6 +192,15 @@
 </Dialog>
 
 <style>
+  .expiry-comparison {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    margin: 0;
+  }
+  .expiry-comparison dd {
+    margin: 4px 0;
+  }
   .service-diagnostics {
     display: grid;
     gap: 16px;

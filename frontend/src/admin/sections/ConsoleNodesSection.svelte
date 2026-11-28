@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { navigateConsoleLink } from "$lib/admin/consoleNavigation";
+  import { consumeConsoleAction, navigateConsoleLink } from "$lib/admin/consoleNavigation";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import Input from "$components/ui/input.svelte";
   import {
@@ -205,6 +205,7 @@
     });
   });
   onMount(() => {
+    if (consumeConsoleAction("add-node")) void startPendingOnboarding();
     const restore = () => {
       route = readNodesRoute(window.location.search);
       inputQuery = route.query;

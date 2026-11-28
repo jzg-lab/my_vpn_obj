@@ -53,6 +53,7 @@ class ConsoleGlobalOperationsQuery(BaseModel):
     service_id: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
     archived: Literal["all", "only", "exclude"] = "all"
     needs_attention: bool = False
+    queue: Literal["history", "current", "recovered"] = "history"
     limit: int = Field(default=25, ge=1, le=200)
     cursor: str | None = Field(default=None, min_length=1, max_length=1024)
 
@@ -82,10 +83,13 @@ class ConsoleGlobalOperationsQuery(BaseModel):
             service_id=self.service_id,
             archived=self.archived,
             needs_attention=self.needs_attention,
+            queue=self.queue,
         )
 
     def _filter_digest(self) -> str:
         normalized = self.model_dump(exclude={"cursor", "limit"})
+        if self.queue == "history":
+            normalized.pop("queue")
         return hashlib.sha256(json.dumps(normalized, sort_keys=True).encode()).hexdigest()
 
     def position(self) -> OperationPosition | None:

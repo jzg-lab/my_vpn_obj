@@ -4,6 +4,7 @@
   import { AdminBadge, AdminUserCell } from "$components/patterns/admin/index.js";
   import type { AdminUser } from "$lib/admin/stores/usersStore";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
+  import CustomerWeeklyUsage from "./CustomerWeeklyUsage.svelte";
   import CustomerServiceSummary from "./CustomerServiceSummary.svelte";
 
   const serviceModel = getAdminServiceModel();
@@ -29,6 +30,7 @@
     userSecondaryName,
     premiumTrafficBadgeVariant,
     premiumTrafficBadgeText,
+    maximum = 0,
     rowPaymentsTotal,
     rowBalance,
     userBalanceEnabled,
@@ -45,6 +47,7 @@
     userSecondaryName: (user: AdminUser) => string;
     premiumTrafficBadgeVariant: (pt: TrafficBadge) => AdminBadgeVariant;
     premiumTrafficBadgeText: (pt: TrafficBadge) => string;
+    maximum?: number;
     rowPaymentsTotal: (user: AdminUser) => string;
     rowBalance: (user: AdminUser, source: "user" | "partner") => string;
     userBalanceEnabled: boolean;
@@ -87,6 +90,7 @@
     </div>
 
     {#if serviceModel.independent}
+      <CustomerWeeklyUsage {at} {maximum} summary={user.independent_services} />
       <CustomerServiceSummary {at} summary={user.independent_services} />
     {:else}<dl class="admin-user-mobile-metrics">
         {#if userBalanceEnabled}

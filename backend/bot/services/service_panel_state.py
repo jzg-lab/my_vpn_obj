@@ -117,12 +117,9 @@ def matches_service_terms(
     actual = [item.get("uuid") if isinstance(item, dict) else item for item in groups]
     if any(not isinstance(item, str) for item in actual) or set(actual) != set(squads):
         return False
-    try:
-        expiry = datetime.fromisoformat(str(remote.get("expireAt")).replace("Z", "+00:00"))
-    except ValueError:
-        return False
+    expiry = panel_expiry(remote)
     return (
-        expiry.tzinfo is not None
+        expiry is not None
         and as_utc(expiry).isoformat(timespec="milliseconds")
         == as_utc(service.expires_at).isoformat(timespec="milliseconds")
         and type(remote.get("trafficLimitBytes")) is int
@@ -130,3 +127,11 @@ def matches_service_terms(
         and remote.get("trafficLimitStrategy") == "NO_RESET"
         and remote.get("externalSquadUuid") in (None, "")
     )
+
+
+def panel_expiry(remote: dict[str, Any]) -> datetime | None:
+    try:
+        value = datetime.fromisoformat(str(remote.get("expireAt")).replace("Z", "+00:00"))
+        return as_utc(value) if value.tzinfo is not None else None
+    except (ValueError, OverflowError):
+        return None

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+  import { consumeConsoleAction } from "$lib/admin/consoleNavigation";
   import {
     AdminBadge,
     AdminButton,
@@ -23,6 +25,9 @@
   let failed = $state(false);
   let editing = $state<ServicePlan | null>(null);
   let editorOpen = $state(false);
+  onMount(() => {
+    if (consumeConsoleAction("create-plan")) editorOpen = true;
+  });
   let request = 0;
   async function load(currentPage: number) {
     const id = ++request;

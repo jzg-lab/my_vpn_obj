@@ -128,6 +128,7 @@ export function createConsoleServiceOperationsDemo() {
         local_observed_at: now,
         data_plane_verified: false,
         remote: {
+          expires_at: null,
           availability: "unconfigured",
           attempted_at: null,
           observed_at: null,

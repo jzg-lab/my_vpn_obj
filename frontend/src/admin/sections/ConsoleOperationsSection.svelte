@@ -27,6 +27,7 @@
     type GlobalOperations,
     type OperationsRoute,
   } from "$lib/admin/consoleGlobalOperations";
+  import ServiceTodo from "./operations/ServiceTodo.svelte";
   import GlobalOperationTable from "./operations/GlobalOperationTable.svelte";
   import ConsoleServiceDetail from "./services/ConsoleServiceDetail.svelte";
   import ResourceOperationList from "./nodes/ResourceOperationList.svelte";
@@ -44,7 +45,26 @@
     routePrefix?: string;
     onOpenUserCard: (id: unknown) => void;
   } = $props();
-  const initial = readOperationsRoute(typeof window === "undefined" ? "" : window.location.search);
+  function pageRoute(search: string): OperationsRoute {
+    const current = readOperationsRoute(search);
+    const params = new URLSearchParams(search);
+    if (
+      !current.queue &&
+      ![
+        "status",
+        "phase",
+        "user_id",
+        "service_id",
+        "archived",
+        "cursor",
+        "needs_attention",
+        "operations_view",
+      ].some((key) => params.has(key))
+    )
+      current.queue = "current";
+    return current;
+  }
+  const initial = pageRoute(typeof window === "undefined" ? "" : window.location.search);
   let route = $state(initial);
   let userInput = $state(initial.userId);
   let serviceInput = $state(initial.serviceId);
@@ -57,6 +77,28 @@
   let invalid = $state(false);
   let view = $state(readOperationView(typeof window === "undefined" ? "" : window.location.search));
   function changeView(value: string) {
+    if (["services", "current", "recovered"].includes(value)) {
+      const previous = view;
+      view = "services";
+      const queue = value === "current" || value === "recovered" ? value : "history";
+      const existing =
+        previous !== "services" && queue === "history" ? route : readOperationsRoute("");
+      const next = {
+        ...existing,
+        queue,
+        cursor: "",
+        detailServiceId: "",
+      } satisfies OperationsRoute;
+      userInput = next.userId;
+      serviceInput = next.serviceId;
+      route = next;
+      invalid = false;
+      trail = [];
+      const url = operationsRouteUrl(window.location.href, next, routePrefix);
+      url.searchParams.set("operations_view", "services");
+      window.history.pushState(null, "", url);
+      return;
+    }
     view = operationViews.find((item) => item === value) ?? "services";
     const url = new URL(window.location.href);
     url.searchParams.set("operations_view", view);
@@ -140,7 +182,7 @@
   onMount(() => {
     const restore = () => {
       view = readOperationView(window.location.search);
-      route = readOperationsRoute(window.location.search);
+      route = pageRoute(window.location.search);
       trail = readOperationTrail(window.history.state, route);
       userInput = route.userId;
       serviceInput = route.serviceId;
@@ -157,10 +199,12 @@
 
 <AdminField label={at("resource_ops_view")}
   ><AdminSelect
-    value={view}
+    value={view === "services" && route.queue && route.queue !== "history" ? route.queue : view}
     wrapLabels
     ariaLabel={at("resource_ops_view")}
     items={[
+      { value: "current", label: at("console_visual_todos") },
+      { value: "recovered", label: at("console_queue_recovered") },
       { value: "services", label: at("resource_ops_service_view") },
       { value: "resources", label: at("resource_ops_title") },
       { value: "accounts", label: at("account_ops_title") },
@@ -176,83 +220,92 @@
     {onOpenUserCard}
   />{:else}
   <section class="console-operations" aria-label={at("console_global_title")} aria-busy={loading}>
-    <AdminListToolbar
-      total={data?.total}
-      totalLabel={at("console_global_count")}
-      columns={3}
-      mobileColumns={1}
-      onsubmit={applyIds}
-    >
-      {#snippet filters()}
-        <AdminField label={at("status")}
-          ><AdminSelect
-            value={route.status}
-            items={statuses}
-            ariaLabel={at("status")}
-            onValueChange={(value) =>
-              filter({ status: operationStatuses.find((item) => item === value) ?? "all" })}
-          /></AdminField
-        >
-        <AdminField label={at("console_global_phase")}
-          ><AdminSelect
-            value={route.phase}
-            items={phases}
-            ariaLabel={at("console_global_phase")}
-            onValueChange={(value) =>
-              filter({ phase: operationPhases.find((item) => item === value) ?? "all" })}
-          /></AdminField
-        >
-        <AdminField label={at("console_global_archived")}
-          ><AdminSelect
-            value={route.archived}
-            items={archives}
-            ariaLabel={at("console_global_archived")}
-            onValueChange={(value) =>
-              filter({ archived: operationArchives.find((item) => item === value) ?? "all" })}
-          /></AdminField
-        >
-        <AdminField label={at("console_global_customer_id")}
-          ><Input
-            value={userInput}
-            oninput={(event) => (userInput = event.currentTarget.value)}
-            aria-label={at("console_global_customer_id")}
-            maxlength={17}
-          /></AdminField
-        >
-        <AdminField label={at("console_global_service_id")}
-          ><Input
-            value={serviceInput}
-            oninput={(event) => (serviceInput = event.currentTarget.value)}
-            aria-label={at("console_global_service_id")}
-            maxlength={32}
-          /></AdminField
-        >
-        <label class="attention"
-          ><Checkbox
-            checked={route.needsAttention}
-            onCheckedChange={(needsAttention) => filter({ needsAttention })}
-            ariaLabel={at("console_global_attention")}
-          /><span>{at("console_global_attention")}</span></label
-        >
-      {/snippet}
-      {#snippet actions()}
-        <AdminButton type="submit">{at("search")}</AdminButton>
+    {#if !route.queue || route.queue === "history"}<AdminListToolbar
+        total={data?.total}
+        totalLabel={at("console_global_count")}
+        columns={3}
+        mobileColumns={1}
+        onsubmit={applyIds}
+      >
+        {#snippet filters()}
+          <AdminField label={at("status")}
+            ><AdminSelect
+              value={route.status}
+              items={statuses}
+              ariaLabel={at("status")}
+              onValueChange={(value) =>
+                filter({ status: operationStatuses.find((item) => item === value) ?? "all" })}
+            /></AdminField
+          >
+          <AdminField label={at("console_global_phase")}
+            ><AdminSelect
+              value={route.phase}
+              items={phases}
+              ariaLabel={at("console_global_phase")}
+              onValueChange={(value) =>
+                filter({ phase: operationPhases.find((item) => item === value) ?? "all" })}
+            /></AdminField
+          >
+          <AdminField label={at("console_global_archived")}
+            ><AdminSelect
+              value={route.archived}
+              items={archives}
+              ariaLabel={at("console_global_archived")}
+              onValueChange={(value) =>
+                filter({ archived: operationArchives.find((item) => item === value) ?? "all" })}
+            /></AdminField
+          >
+          <AdminField label={at("console_global_customer_id")}
+            ><Input
+              value={userInput}
+              oninput={(event) => (userInput = event.currentTarget.value)}
+              aria-label={at("console_global_customer_id")}
+              maxlength={17}
+            /></AdminField
+          >
+          <AdminField label={at("console_global_service_id")}
+            ><Input
+              value={serviceInput}
+              oninput={(event) => (serviceInput = event.currentTarget.value)}
+              aria-label={at("console_global_service_id")}
+              maxlength={32}
+            /></AdminField
+          >
+          <label class="attention"
+            ><Checkbox
+              checked={route.needsAttention}
+              onCheckedChange={(needsAttention) => filter({ needsAttention })}
+              ariaLabel={at("console_global_attention")}
+            /><span>{at("console_global_attention")}</span></label
+          >
+        {/snippet}
+        {#snippet actions()}
+          <AdminButton type="submit">{at("search")}</AdminButton>
+          <AdminButton disabled={loading} onclick={() => load(query)}>{at("refresh")}</AdminButton>
+          <AdminButton
+            onclick={() => {
+              userInput = "";
+              serviceInput = "";
+              filter(readOperationsRoute(""));
+            }}>{at("console_global_reset")}</AdminButton
+          >
+        {/snippet}
+      </AdminListToolbar>
+      <p class="admin-muted">{at("console_global_attention_scope")}</p>
+    {:else}<div>
         <AdminButton disabled={loading} onclick={() => load(query)}>{at("refresh")}</AdminButton>
-        <AdminButton
-          onclick={() => {
-            userInput = "";
-            serviceInput = "";
-            filter(readOperationsRoute(""));
-          }}>{at("console_global_reset")}</AdminButton
-        >
-      {/snippet}
-    </AdminListToolbar>
-    <p class="admin-muted">{at("console_global_attention_scope")}</p>
+      </div>{/if}
     {#if invalid}<p role="alert">{at("console_global_invalid_ids")}</p>{/if}
     {#if failed}<p role="alert">{at("console_ops_load_failed")}</p>
     {:else if loading}<p role="status">{at("loading")}</p>
     {:else if data}
-      {#if data.operations.length}
+      {#if data.operations.length && (route.queue === "current" || route.queue === "recovered")}
+        {#each data.operations as operation (operation.id)}<ServiceTodo
+            {at}
+            {operation}
+            onopen={() => navigate({ ...route, detailServiceId: operation.service_id })}
+          />{/each}
+      {:else if data.operations.length}
         <GlobalOperationTable
           {at}
           operations={data.operations}
@@ -282,9 +335,13 @@
         {api}
         {at}
         {routePrefix}
+        diagnosticsOnly={route.queue === "current" || route.queue === "recovered"}
         serviceId={route.detailServiceId}
         {onOpenUserCard}
-        onclose={() => navigate({ ...route, detailServiceId: "" })}
+        onclose={() => {
+          navigate({ ...route, detailServiceId: "" });
+          if (route.queue === "current" || route.queue === "recovered") void load(query);
+        }}
       />{/key}{/if}
 {/if}
 

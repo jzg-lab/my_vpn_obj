@@ -12,6 +12,7 @@ from bot.services.service_panel_state import (
     ServiceEntitlementPanel,
     matches_service_terms,
     owns_identity,
+    panel_expiry,
 )
 from bot.services.service_usage_sync import RECONCILIATION_ERRORS, usage_counters
 from bot.services.user_service_access import service_status
@@ -78,6 +79,7 @@ async def service_diagnostics(
                 else:
                     observation.availability = "available"
                     observation.error = None
+                    observation.expires_at = panel_expiry(remote)
                     observation.terms_match = (
                         matches_service_terms(remote, service, groups, connection=connection)
                         if groups

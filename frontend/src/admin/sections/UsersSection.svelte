@@ -132,6 +132,7 @@
 
   const SORT_COLUMNS = {
     user: { asc: "name_asc", desc: "name_desc", defaultDirection: "asc" },
+    weekly: { asc: "weekly_asc", desc: "weekly_desc", defaultDirection: "desc" },
     premium: { asc: "premium_ratio_asc", desc: "premium_ratio_desc", defaultDirection: "desc" },
     paymentsTotal: {
       asc: "payments_total_asc",
@@ -242,6 +243,7 @@
     if (serviceModel.independent)
       return [
         { key: "user", label: at("user", {}, "User"), sort: SORT_COLUMNS.user },
+        { key: "weekly", label: at("console_weekly_usage"), sort: SORT_COLUMNS.weekly },
         { key: "services", label: at("console_customers_services") },
         { key: "status", label: at("console_customers_account_status") },
         {
@@ -311,7 +313,7 @@
     if (usersSort === defaultValue) {
       return column.defaultDirection === "asc" ? column.desc : column.asc;
     }
-    return "";
+    return serviceModel.independent ? "weekly_desc" : "";
   }
 
   function toggleUsersSort(column: SortColumn): void {
@@ -378,7 +380,7 @@
   const userTableHeaders = $derived(userTableColumns().map((column) => column.label));
   const userTableWidths = $derived(
     serviceModel.independent
-      ? ["24%", "46%", "15%", "15%"]
+      ? ["22%", "21%", "33%", "12%", "12%"]
       : [
           "220px",
           ...(userBalanceEnabled ? ["118px"] : []),
@@ -395,6 +397,8 @@
   const userTableColumnCount = $derived(userTableHeaders.length);
 
   onMount(() => {
+    if (serviceModel.independent && !usersStore.usersSort)
+      usersStore.updateState({ usersSort: "weekly_desc" });
     usersStore.loadUsers();
   });
 </script>

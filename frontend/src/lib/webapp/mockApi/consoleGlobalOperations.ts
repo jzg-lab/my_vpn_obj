@@ -32,6 +32,7 @@ export function consoleGlobalOperationsDemoResponse(
   const allowed = new Set([
     "status",
     "phase",
+    "queue",
     "user_id",
     "service_id",
     "archived",
@@ -44,6 +45,7 @@ export function consoleGlobalOperationsDemoResponse(
   for (const [key, values] of [
     ["status", operationStatuses],
     ["phase", operationPhases],
+    ["queue", ["history", "current", "recovered"]],
     ["archived", operationArchives],
     ["needs_attention", ["true", "false"]],
   ] as const)
@@ -148,6 +150,48 @@ export function consoleGlobalOperationsDemoResponse(
               item.completed_at !== null
           );
     successes.sort((a, b) => Date.parse(b.completed_at!) - Date.parse(a.completed_at!));
+    if (
+      route.queue === "current" &&
+      (!needsAttention ||
+        archived ||
+        (operation.phase === "exit_replace"
+          ? !service.replacement_order_id || service.replacement_order_id !== operation.order_id
+          : operation.target_revision !== service.revision) ||
+        (operation.source === "worker" &&
+          successes.some(
+            (s) =>
+              s.target_revision === operation.target_revision &&
+              Date.parse(s.completed_at!) >
+                Date.parse(operation.attempted_at ?? operation.created_at)
+          )))
+    )
+      continue;
+    if (
+      route.queue === "recovered" &&
+      !(
+        operation.status === "succeeded" &&
+        (operation.first_failed_at ||
+          executions.some(
+            (prev) =>
+              prev.source === "worker" &&
+              ["failed", "unknown"].includes(prev.status) &&
+              prev.phase === operation.phase &&
+              prev.service_id === service.id &&
+              prev.target_revision === operation.target_revision &&
+              operation.completed_at &&
+              Date.parse(prev.attempted_at ?? prev.created_at) <
+                Date.parse(operation.completed_at) &&
+              !successes.some(
+                (other) =>
+                  other.target_revision === prev.target_revision &&
+                  Date.parse(other.completed_at!) >
+                    Date.parse(prev.attempted_at ?? prev.created_at) &&
+                  Date.parse(other.completed_at!) < Date.parse(operation.completed_at!)
+              )
+          ))
+      )
+    )
+      continue;
     rows.push({
       id: operation.id,
       service_id: service.id,
@@ -188,6 +232,16 @@ export function consoleGlobalOperationsDemoResponse(
       },
       last_success_at: successes[0]?.completed_at ?? null,
     });
+  }
+  if (route.queue === "current") {
+    rows.sort(
+      (a, b) =>
+        Date.parse(b.attempted_at ?? b.created_at) - Date.parse(a.attempted_at ?? a.created_at) ||
+        compare(a, b)
+    );
+    const unique = new Map<string, GlobalOperation>();
+    for (const row of rows) if (!unique.has(row.service_id)) unique.set(row.service_id, row);
+    rows.splice(0, rows.length, ...unique.values());
   }
   rows.sort(compare);
   const remaining = after ? rows.filter((row) => compare(row, after) > 0) : rows;

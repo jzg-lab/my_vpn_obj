@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy } from "svelte";
-  import { AdminButton } from "$components/patterns/admin";
+  import { AdminBadge, AdminButton } from "$components/patterns/admin";
   import { builtApiPath, unwrap, type ApiClient } from "$lib/webapp/publicApi";
   import type { ConsoleNodeDetail, ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
   import type { ResourceOperation } from "$lib/admin/resourceOperations";
@@ -54,21 +54,39 @@
     active = false;
     controller?.abort();
   });
+  const status = $derived(
+    detail
+      ? nodeControlStatus(
+          detail.node,
+          detail.sources.find((s) => s.source === "nodes")
+        )
+      : "unknown"
+  );
 </script>
 
 <section class="onboarding-progress" aria-label={at("resource_ops_onboarding_title")}>
   <h4>{at("resource_ops_onboarding_title")}</h4>
-  <p>{at("resource_ops_onboarding_registration")}</p>
-  <p>
-    {at("resource_ops_onboarding_management")}: {detail
-      ? at(
-          `console_nodes_status_${nodeControlStatus(
-            detail.node,
-            detail.sources.find((source) => source.source === "nodes")
-          )}`
-        )
-      : at("console_unknown")}
-  </p>
+  <ol class="onboarding-steps">
+    <li>
+      <strong>{at("console_node_stage_register")}</strong><AdminBadge
+        wrap
+        variant={operation.status === "succeeded" ? "success" : "warning"}
+        >{at(`resource_ops_status_${operation.status}`)}</AdminBadge
+      >
+    </li>
+    <li>
+      <strong>{at("console_node_stage_manage")}</strong>
+
+      <AdminBadge variant={status === "online" ? "success" : "warning"}
+        >{at(`console_nodes_status_${status}`)}</AdminBadge
+      >
+    </li>
+    <li>
+      <strong>{at("console_node_stage_client")}</strong><AdminBadge variant="muted"
+        >{at("console_node_verify_client")}</AdminBadge
+      >
+    </li>
+  </ol>
   {#if failed}<p role="alert">{at("console_nodes_load_failed")}</p>{/if}
   {#if target}<div>
       <AdminButton disabled={busy} onclick={refresh}>{at("refresh")}</AdminButton>
@@ -84,6 +102,23 @@
 </section>
 
 <style>
+  .onboarding-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+    gap: 8px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .onboarding-steps li {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 8px;
+    padding: 12px;
+    border: 1px solid var(--admin-border);
+    border-radius: 10px;
+  }
   .onboarding-progress {
     display: grid;
     gap: 12px;

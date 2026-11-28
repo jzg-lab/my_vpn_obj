@@ -39,6 +39,7 @@ export const diagnosticsFixture: ServiceDiagnostics = {
   sync_confirmed_at: null,
   local_observed_at: "2026-10-24T01:02:00Z",
   remote: {
+    expires_at: null,
     availability: "unavailable",
     attempted_at: "2026-10-24T01:02:00Z",
     observed_at: null,

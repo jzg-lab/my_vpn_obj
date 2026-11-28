@@ -59,6 +59,19 @@ function trackErrors(page: Page, phase: () => string): string[] {
   return errors;
 }
 
+async function mockDemoAvatars(page: Page) {
+  await page.route(
+    /^https:\/\/(?:www\.)?gravatar\.com\/avatar\/|^https:\/\/i\.pravatar\.cc\//,
+    (route) =>
+      route.request().resourceType() === "image"
+        ? route.fulfill({
+            contentType: "image/svg+xml",
+            body: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#64748b" /></svg>',
+          })
+        : route.fallback()
+  );
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -1251,6 +1264,7 @@ test("a theme can collapse the referral bonus list", async ({ page }) => {
 });
 
 test("Telegram fullscreen fallback protects webapp actions and admin chrome", async ({ page }) => {
+  await mockDemoAvatars(page);
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.addInitScript(() => {
     Object.assign(window, {
@@ -2395,15 +2409,9 @@ test("admin deep links do not pin the first opened record", async ({ page }) => 
 test("webapp and admin sections, dialogs, tabs stay interactive without console errors", async ({
   page,
 }) => {
-  await page.route(
-    /^https:\/\/(?:www\.)?gravatar\.com\/avatar\/|^https:\/\/i\.pravatar\.cc\//,
-    (route) =>
-      route.request().resourceType() === "image"
-        ? route.fulfill({
-            contentType: "image/svg+xml",
-            body: '<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96"><rect width="96" height="96" fill="#64748b" /></svg>',
-          })
-        : route.fallback()
+  await mockDemoAvatars(page);
+  await page.route("https://fonts.googleapis.com/css2?family=Press+Start+2P&**", (route) =>
+    route.fulfill({ contentType: "text/css", body: "" })
   );
   let phase = "boot";
   const setPhase = (value: string) => {
