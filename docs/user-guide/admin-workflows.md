@@ -110,6 +110,8 @@
 
 ## 9. 查询记录或进入高级维护
 
+服务操作页默认显示按服务合并的运维待办。点击“打开服务与诊断”核对影响、到期时间与逐次记录；切换“已恢复的操作”查看恢复证据，或选择“服务操作”按原条件查询历史。
+
 | 要回答的问题 | 入口 |
 | --- | --- |
 | 这份服务当时按什么条款开通、后来改了什么？ | 服务内“查看历史”。 |
@@ -126,5 +128,3 @@
 本手册对应[统一管理台实施指南](../admin-console-guide.md)的 F01～F07、UC-01～UC-09 与 UA-01～UA-20：客户开通与生命周期对应 F01／F02／F04，节点与共享资源对应 F03／F06／F07，专用出口对应 F05。这些编号用于对应规格，不表示本文执行过验收。
 
 路由及文案核对入口为 `frontend/src/admin/sections/registry.ts`、`backend/bot/app/web/webapp/routes.py`、`frontend/src/admin/sections/services/`、`frontend/src/admin/sections/nodes/`、`frontend/src/admin/sections/ConsoleOperationsSection.svelte` 与 `locales/zh-hans.json`。界面更新时同时核对这些消费者；状态和证据只更新实施计划。
-
-服务操作页默认显示按服务合并的运维待办。点击“打开服务与诊断”核对影响、到期时间与逐次记录；切换“已恢复的操作”查看恢复证据，或选择“服务操作”按原条件查询历史。
