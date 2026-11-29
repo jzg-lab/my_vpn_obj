@@ -26,6 +26,7 @@
     paymentsVisible?: boolean;
     servicesVisible?: boolean;
     onServices?: Action;
+    onConnect?: Action;
     extensionNavigation?: UserNavigationItem[];
     activeTab?: string;
     brand?: Record<string, unknown>;
@@ -58,6 +59,7 @@
     paymentsVisible = true,
     servicesVisible = false,
     onServices = () => {},
+    onConnect = () => {},
     extensionNavigation = [],
     activeTab = "home",
     brand = {},
@@ -89,7 +91,7 @@
   const visibleNavItems = $derived(
     2 +
       extensionNavigation.length +
-      (servicesVisible ? 1 : 0) +
+      (servicesVisible ? 2 : 0) +
       (bonusesNavigationVisible ? 1 : 0) +
       (partnerNavigationVisible ? 1 : 0) +
       (devicesEnabled ? 1 : 0) +
@@ -154,6 +156,16 @@
       <WalletCards size={21} />
       <span class="bottom-nav-label">{t("wa_services_nav")}</span>
     </button>
+    <button
+      data-nav-level="primary"
+      class:active={activeTab === "install"}
+      type="button"
+      title={t("wa_services_connect")}
+      aria-label={t("wa_services_connect")}
+      onclick={onConnect}
+      ><Smartphone size={21} /><span class="bottom-nav-label">{t("wa_services_connect")}</span
+      ></button
+    >
   {/if}
   {#if bonusesNavigationVisible}
     <button

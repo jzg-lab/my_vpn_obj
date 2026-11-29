@@ -21,7 +21,17 @@ from config.service_periods import SERVICE_TIMEZONE, as_utc, month_boundary, mon
 from config.service_plans import ServicePlanTerms
 from config.settings import Settings
 from db.auth_models import AccountRole
-from db.dal.user_services_dal import ServiceConflict, activate_service, list_services, save_plan
+from db.dal.service_plan_impact import impact_signature, quota_impact
+from db.dal.user_services_dal import (
+    ServiceConflict,
+    activate_service,
+    change_plan_lifecycle,
+    current_plan_service,
+    list_plans,
+    list_services,
+    save_plan,
+    service_counts,
+)
 from db.models import Base, User
 from db.service_models import (
     DedicatedExit,
@@ -216,6 +226,7 @@ class UserServicesTests(ServiceDatabaseTestCase):
             old.expires_at = datetime.now(UTC) - timedelta(days=2)
             connection.state = "ready"
             await session.flush()
+            assert await service_counts(session, 1, datetime.now(UTC)) == (1, 0)
             for connectable in (False, True):
                 rows, total = await list_services(
                     session,
@@ -319,6 +330,135 @@ class UserServicesTests(ServiceDatabaseTestCase):
             )
         with pytest.raises(ServiceConflict, match="plan_disabled"):
             await self.activate()
+
+    async def test_expiry_reminder_tracks_current_owner_and_service_term(self) -> None:
+        service, _, _ = await self.activate()
+        now = datetime.now(UTC)
+        async with self.sessions.begin() as session:
+            row = await session.get(UserService, service.id)
+            assert row
+            for delta, status, expected in [
+                (timedelta(days=7), "active", 1),
+                (timedelta(days=8), "active", 0),
+                (timedelta(days=1), "cancelled", 0),
+                (timedelta(0), "active", 0),
+            ]:
+                row.expires_at = now + delta
+                row.desired_status = status
+                await session.flush()
+                assert await service_counts(session, 1, now) == (1, expected)
+                assert await service_counts(session, 2, now) == (0, 0)
+
+    async def test_plan_retirement_and_confirmed_reopening(self) -> None:
+        original, _, _ = await self.activate()
+        async with self.sessions.begin() as session:
+
+            async def book(key: str, revision: int):
+                return await activate_service(
+                    session,
+                    plan_id=self.plan.id,
+                    user_id=1,
+                    actor_id=1,
+                    expected_revision=revision,
+                    idempotency_key=key,
+                )
+
+            await change_plan_lifecycle(
+                session, plan_id=self.plan.id, action="restore", expected_revision=1, actor_id=1
+            )
+            active_plan = await session.get(type(self.plan), self.plan.id)
+            assert active_plan and active_plan.enabled and active_plan.revision == 1
+            await save_plan(
+                session,
+                plan_id=self.plan.id,
+                expected_revision=1,
+                actor_id=1,
+                terms=sample_terms(),
+                enabled=False,
+            )
+            renewed, order, _ = await book("renew-off-sale", 2)
+            assert renewed.id == original.id and order.kind == "renew"
+            with pytest.raises(ServiceConflict, match="plan_has_history"):
+                await change_plan_lifecycle(
+                    session, plan_id=self.plan.id, action="delete", expected_revision=2, actor_id=1
+                )
+            await change_plan_lifecycle(
+                session, plan_id=self.plan.id, action="archive", expected_revision=2, actor_id=1
+            )
+            assert (await list_plans(session, limit=5, offset=0))[1] == 0
+            assert (await list_plans(session, limit=5, offset=0, archived=True))[1] == 1
+            with pytest.raises(ServiceConflict, match="plan_archived"):
+                await book("blocked", 3)
+            await change_plan_lifecycle(
+                session, plan_id=self.plan.id, action="restore", expected_revision=3, actor_id=1
+            )
+            await save_plan(
+                session,
+                plan_id=self.plan.id,
+                expected_revision=4,
+                actor_id=1,
+                terms=sample_terms(),
+                enabled=True,
+            )
+            connection = await session.get(ServiceConnection, original.id)
+            assert connection
+            renewed.desired_status = "cancelled"
+            await session.flush()
+            with pytest.raises(ServiceConflict, match="service_not_editable"):
+                await book("pending-revoke", 5)
+            connection.state = "revoked"
+            await session.flush()
+            assert await current_plan_service(session, 1, self.plan.id, datetime.now(UTC)) is None
+            fresh, opened, _ = await book("new-agreement", 5)
+            assert fresh.id != original.id and opened.kind == "activate"
+            replay, _, duplicate = await book("new-agreement", 5)
+            assert duplicate and replay.id == fresh.id
+            # Replaying the original request still returns the original service.
+            replay, _, duplicate = await book("open", 1)
+            assert duplicate and replay.id == original.id
+
+    async def test_delete_unused_template_and_preserve_reviewed_quota_history(self) -> None:
+        async with self.sessions.begin() as session:
+            spare = await save_plan(session, terms=sample_terms(), enabled=True, actor_id=1)
+            await change_plan_lifecycle(
+                session, plan_id=spare.id, action="delete", expected_revision=1, actor_id=1
+            )
+            assert (await list_plans(session, limit=100, offset=0))[1] == 1
+            rows = await quota_impact(session, self.plan.id)
+            assert not rows
+            signature = impact_signature(rows, 2000)
+            await activate_service(
+                session,
+                plan_id=self.plan.id,
+                user_id=1,
+                actor_id=1,
+                expected_revision=1,
+                idempotency_key="new-impact",
+            )
+            with pytest.raises(ServiceConflict, match="quota_impact_changed"):
+                await save_plan(
+                    session,
+                    plan_id=self.plan.id,
+                    expected_revision=1,
+                    actor_id=1,
+                    terms=sample_terms(quota_bytes=2000),
+                    enabled=True,
+                    quota_change_reason="reduce",
+                    expected_impact=signature,
+                )
+            rows = await quota_impact(session, self.plan.id)
+            assert len(rows) == 1 and rows[0].confirmed_used_bytes is None
+            changed = await save_plan(
+                session,
+                plan_id=self.plan.id,
+                expected_revision=1,
+                actor_id=1,
+                terms=sample_terms(quota_bytes=2000),
+                enabled=True,
+                quota_change_reason="reduce",
+                expected_impact=impact_signature(rows, 2000),
+            )
+            assert changed.revision == 2
 
     async def test_monthly_activation_has_distinct_period_and_expiry(self) -> None:
         anchor = datetime(2024, 1, 31, 0, 30, tzinfo=SERVICE_TIMEZONE)
@@ -554,6 +694,7 @@ class UserServicesTests(ServiceDatabaseTestCase):
                 "ok": True,
                 "services": [],
                 "total": 1,
+                "expiring_count": 0,
             }
             assert (
                 await (await client.get(count_path + "&user_id=1", headers=user_headers)).json()

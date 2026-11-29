@@ -18,7 +18,9 @@ from bot.app.web.admin_console_resource_schemas import (
     ConsoleResourcePreviewOut,
     ResourceChange,
     ResourceGroupChange,
+    ResourceGroupDelete,
     ResourceHostChange,
+    ResourceHostDelete,
     ResourceNodeChange,
 )
 from bot.services.panel_api_service import PanelApiService
@@ -191,7 +193,16 @@ async def start_resource_operation(
         idempotency_key=body.idempotency_key,
         operation=body.change.operation,
         target_id=str(body.change.target_id)
-        if isinstance(body.change, (ResourceGroupChange, ResourceHostChange, ResourceNodeChange))
+        if isinstance(
+            body.change,
+            (
+                ResourceGroupChange,
+                ResourceGroupDelete,
+                ResourceHostChange,
+                ResourceHostDelete,
+                ResourceNodeChange,
+            ),
+        )
         else None,
         recovery_of=body.recovery_of,
         request=change,

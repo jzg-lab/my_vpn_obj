@@ -33,7 +33,12 @@ class PreviewNode(ResourceRef):
     note: str | None = None
 
 
+class PreviewGroupInfo(BaseModel):
+    membersCount: int = Field(strict=True, ge=0)
+
+
 class PreviewGroup(ResourceRef):
+    info: PreviewGroupInfo | None = None
     name: str
     inbounds: list[ResourceRef]
 

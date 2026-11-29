@@ -13,6 +13,7 @@ from sqlalchemy import (
     Integer,
     String,
     UniqueConstraint,
+    false,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -35,6 +36,10 @@ class AccountAccessSync(Base):
 
 class ServicePlan(Base):
     __tablename__ = "service_plans"
+
+    archived: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
     __table_args__ = (CheckConstraint("revision > 0", name="ck_service_plan_revision"),)
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True)

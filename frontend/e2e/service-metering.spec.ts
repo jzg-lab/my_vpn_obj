@@ -13,11 +13,13 @@ for (const width of [1440, 390]) {
       .click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel(/^Лимит \(ГиБ\)/).fill("75");
-    await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await dialog.getByRole("button", { name: "Проверить влияние квоты", exact: true }).click();
     await expect(dialog.getByRole("alert")).toContainText("Укажите причину");
     await dialog
       .getByLabel("Причина изменения квоты", { exact: true })
       .fill("Verified allowance change");
+    await dialog.getByRole("button", { name: "Проверить влияние квоты", exact: true }).click();
+    await expect(dialog.getByRole("heading", { name: "Проверить влияние квоты" })).toBeVisible();
     await dialog.screenshot({
       path: testInfo.outputPath(`quota-${width}.png`),
       animations: "disabled",

@@ -27,7 +27,7 @@ from bot.services.resource_preview import build_resource_preview
 from bot.services.resource_preview_authorizations import read_preview_authorizations
 from bot.services.resource_preview_catalog import build_resource_catalog
 from bot.services.resource_preview_panel import read_preview_inventory
-from bot.services.resource_preview_read import unconfirmed_resource_archive
+from bot.services.resource_preview_read import read_resource_preview, unconfirmed_resource_archive
 from db.dal.admin_console_nodes_dal import ServiceResourceRow, read_service_resources
 
 
@@ -38,6 +38,10 @@ async def _read_services(request: web.Request) -> tuple[list[ServiceResourceRow]
 
 
 async def _read_preview(request: web.Request, change: ResourceChange) -> ConsoleResourcePreviewOut:
+    if change.operation == "group_delete":
+        async with get_session_factory(request)() as session:
+            result, _ = await read_resource_preview(session, get_panel_service(request), change)
+            return result
     inventory = await read_preview_inventory(get_panel_service(request))
     local_available = True
     archived_scope_unconfirmed = False

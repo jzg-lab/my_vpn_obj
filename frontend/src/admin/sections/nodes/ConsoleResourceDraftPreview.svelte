@@ -41,6 +41,11 @@
   const catalog = $derived($draft.catalog);
   const change = $derived($draft.change);
   const host = $derived(change?.operation === "host_update" ? change.patch : null);
+  const confirmationKey = $derived(
+    change?.operation === "group_delete" && $draft.preview?.current?.inbound_ids.length
+      ? "resource_confirm_group_restart"
+      : "console_resource_confirm"
+  );
   const editable = $derived(catalogAvailable(catalog) && Boolean(change));
   const reviewable = $derived(
     editable &&
@@ -77,7 +82,9 @@
       ?.focus();
   }
   onMount(() => {
-    void draft.loadCatalog();
+    void draft.loadCatalog().then(() => {
+      if (target.remove) void draft.load();
+    });
   });
   onDestroy(() => draft.destroy());
 </script>
@@ -87,7 +94,7 @@
   portal
   size="wide"
   class="admin-dialog resource-draft-dialog"
-  title={at("console_draft_title")}
+  title={at(target.remove ? `resource_ops_action_${target.kind}_delete` : "console_draft_title")}
   description={at("resource_ops_review_scope")}
   closeLabel={at("close")}
   {onclose}
@@ -297,9 +304,9 @@
           checked={$draft.confirmed}
           disabled={!reviewable}
           onCheckedChange={(value) => draft.confirm(value)}
-          ariaLabel={at("console_resource_confirm")}
+          ariaLabel={at(confirmationKey)}
         />
-        <span>{at("console_resource_confirm")}</span></label
+        <span>{at(confirmationKey)}</span></label
       >
       <div>
         <AdminButton disabled={!reviewable} onclick={() => draft.revalidate()}

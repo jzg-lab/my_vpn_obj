@@ -106,6 +106,9 @@ export function serviceErrorKey(failure: unknown): string {
   if (code === "resource_operation_in_progress") return "resource_ops_error_busy";
   const codes = [
     "plan_changed",
+    "plan_has_history",
+    "quota_impact_changed",
+    "plan_archived",
     "plan_unavailable",
     "exit_unavailable",
     "exit_already_exists",

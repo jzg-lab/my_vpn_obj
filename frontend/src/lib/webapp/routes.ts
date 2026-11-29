@@ -96,6 +96,7 @@ export function sectionFromPath(pathname: unknown, routePrefix: unknown = ""): W
   if (routePath === "/settings/notifications") return "notifications";
   if (routePath === "/settings/payments") return "payment-history";
   if (routePath === "/settings/security") return "security";
+  if (routePath === "/services/connect") return "install";
   const section = routePath.startsWith("/") ? routePath.slice(1) : routePath;
   return normalizeSection(section);
 }

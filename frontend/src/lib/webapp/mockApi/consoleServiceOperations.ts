@@ -44,6 +44,13 @@ export function createConsoleServiceOperationsDemo() {
       const plan = state.plans.find((item) => item.id === body.plan_id);
       const exit = state.exits.find((item) => item.id === body.exit_id);
       const accountAllowed = body.user_id === state.owner && !state.banned;
+      const existing = state.services.find(
+        (item) =>
+          item.user_id === body.user_id &&
+          item.plan_id === body.plan_id &&
+          !(item.desired_status === "cancelled" && item.connection_state === "revoked")
+      );
+      const planAllowed = plan && (plan.enabled || existing);
       const checks: ServicePreflight["checks"] = [
         {
           code: "account",
@@ -52,8 +59,8 @@ export function createConsoleServiceOperationsDemo() {
         },
         {
           code: "plan",
-          status: plan?.enabled ? "passed" : "blocked",
-          reason: plan?.enabled ? null : "plan_unavailable",
+          status: planAllowed ? "passed" : "blocked",
+          reason: planAllowed ? null : "plan_unavailable",
         },
         {
           code: "plan_revision",
@@ -61,9 +68,6 @@ export function createConsoleServiceOperationsDemo() {
           reason: plan?.revision === body.expected_revision ? null : "plan_revision_changed",
         },
       ];
-      const existing = state.services.find(
-        (item) => item.user_id === body.user_id && item.plan_id === body.plan_id
-      );
       const exitAllowed = existing
         ? existing.desired_status !== "cancelled" && body.exit_id === null
         : plan?.terms.resource_type === "dedicated"

@@ -5,7 +5,10 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "zh-hans"));
     await page.goto("/demo/runtime/services?mock=services&delivery=single&theme_preview=dark");
-    await page.getByRole("button", { name: "安装与连接", exact: true }).click();
+    await page
+      .locator(".services-toolbar")
+      .getByRole("button", { name: "安装与连接", exact: true })
+      .click();
     await expect(page).toHaveURL(/\/install\?/);
     await page.reload();
     await expect(page.locator(".install-platform-trigger")).toBeVisible();

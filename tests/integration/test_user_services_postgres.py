@@ -40,6 +40,7 @@ from db.migrator.chain_0117_exit_replacement import _upgrade as upgrade_exit_rep
 from db.migrator.chain_0118_resource_operations import _upgrade as upgrade_resource_operations
 from db.migrator.chain_0119_account_operations import _upgrade as upgrade_account_operations
 from db.migrator.chain_0125_service_weekly_traffic import _upgrade as upgrade_weekly_traffic
+from db.migrator.chain_0126_service_plan_archive import _upgrade as upgrade_plan_archive
 from db.models import Base, User
 from db.resource_operation_models import ResourceOperation
 from db.service_models import (
@@ -121,6 +122,8 @@ def scenario(run: Callable[[async_sessionmaker[AsyncSession]], Awaitable[None]])
                 await connection.run_sync(upgrade_account_operations)
                 await connection.run_sync(upgrade_account_operations)
                 await connection.run_sync(upgrade_weekly_traffic)
+                await connection.run_sync(upgrade_plan_archive)
+                await connection.run_sync(upgrade_plan_archive)
                 account_columns, access_columns = await connection.run_sync(
                     lambda conn: (
                         {

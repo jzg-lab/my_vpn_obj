@@ -11,8 +11,10 @@ from bot.app.web.admin_console_resource_schemas import (
     ResourceChange,
     ResourceGroupChange,
     ResourceGroupCreate,
+    ResourceGroupDelete,
     ResourceHostChange,
     ResourceHostCreate,
+    ResourceHostDelete,
     ResourceImpactOut,
     ResourceImpactServiceOut,
     ResourceNodeCreate,
@@ -149,6 +151,7 @@ def build_resource_preview(
     rows: list[ServiceResourceRow],
     *,
     local_available: bool = True,
+    group_references: tuple[list[str], list[str]] | None = None,
     archived_scope_unconfirmed: bool = False,
     authorizations: PreviewAuthorizations | None = None,
 ) -> ConsoleResourcePreviewOut:
@@ -237,26 +240,43 @@ def build_resource_preview(
                 blockers.add("resource_create_conflict")
         elif any(group.name == change.name for group in inventory.groups.rows):
             blockers.add("resource_create_conflict")
-    elif isinstance(change, ResourceGroupChange):
+    elif isinstance(change, (ResourceGroupChange, ResourceGroupDelete)):
         recovery = "restore_previous_inbounds_and_recheck_profile_nodes"
         group = next(
             (item for item in inventory.groups.rows if item.uuid == change.target_id), None
         )
         if group:
             before = groups[group.uuid]
-            after = set(change.inbound_ids)
             current = group_values(group)
-            if change.name is not None and any(
-                item.uuid != group.uuid and item.name == change.name
-                for item in inventory.groups.rows
-            ):
-                blockers.add("resource_create_conflict")
-            proposed = current.model_copy(
-                update={
-                    "inbound_ids": _ids(after),
-                    **({"name": change.name} if change.name is not None else {}),
-                }
-            )
+            if isinstance(change, ResourceGroupDelete):
+                after = set()
+                recovery = "removed_resource_requires_recreation"
+                if group.name == "Default-Squad":
+                    blockers.add("protected_group")
+                if group_references is None:
+                    blockers.add("services_unavailable")
+                elif any(group_references):
+                    blockers.add("group_has_local_references")
+                related_hosts = [
+                    host_values(host, blockers)
+                    for host in inventory.hosts.rows
+                    if group.uuid in host.internalSquads.squads
+                ]
+                if related_hosts:
+                    blockers.add("resource_has_related_hosts")
+            else:
+                after = set(change.inbound_ids)
+                if change.name is not None and any(
+                    item.uuid != group.uuid and item.name == change.name
+                    for item in inventory.groups.rows
+                ):
+                    blockers.add("resource_create_conflict")
+                proposed = current.model_copy(
+                    update={
+                        "inbound_ids": _ids(after),
+                        **({"name": change.name} if change.name is not None else {}),
+                    }
+                )
             if after - inbound_profiles.keys():
                 blockers.add("unknown_proposed_inbound")
             direct_groups = {group.uuid}
@@ -273,7 +293,7 @@ def build_resource_preview(
                 for node in nodes.values()
                 if node.configProfile.activeConfigProfileUuid in reload_profiles
             }
-    elif isinstance(change, (ResourceHostChange, ResourceHostCreate)):
+    elif isinstance(change, (ResourceHostChange, ResourceHostCreate, ResourceHostDelete)):
         recovery = "restore_previous_host_and_refresh_subscription"
         if isinstance(change, ResourceHostCreate):
             recovery = "creation_requires_explicit_reconciliation_no_automatic_delete"
@@ -297,12 +317,15 @@ def build_resource_preview(
             )
             if host:
                 current = host_values(host, blockers)
-                patch = change.patch.model_dump(mode="json", exclude_unset=True)
-                if "inbound_id" in patch:
-                    patch["inbound_ids"] = [patch.pop("inbound_id")]
-                proposed = ResourceValuesOut.model_validate({**current.model_dump(), **patch})
-        if proposed:
-            for state in [current, proposed] if current else [proposed]:
+                if isinstance(change, ResourceHostDelete):
+                    recovery = "removed_resource_requires_recreation"
+                else:
+                    patch = change.patch.model_dump(mode="json", exclude_unset=True)
+                    if "inbound_id" in patch:
+                        patch["inbound_ids"] = [patch.pop("inbound_id")]
+                    proposed = ResourceValuesOut.model_validate({**current.model_dump(), **patch})
+        for state in (current, proposed):
+            if state is not None:
                 selected = {UUID(value) for value in state.group_ids}
                 if (
                     selected - groups.keys()
@@ -373,7 +396,7 @@ def build_resource_preview(
                 ]
                 if related_hosts:
                     blockers.add("node_has_related_hosts")
-    if proposed is None and not (change.operation == "node_delete" and current is not None):
+    if proposed is None and not (change.operation.endswith("_delete") and current is not None):
         blockers.add("target_not_found")
     reload_groups = groups_for(reload_nodes) - direct_groups
     relevant_replacements = [
@@ -387,6 +410,15 @@ def build_resource_preview(
     reload = _impact(reload_groups, reload_nodes, reload_profiles, services, replacements)
     if change.operation == "node_delete" and (direct.service_total or reload.service_total):
         blockers.add("node_has_related_services")
+    if isinstance(change, (ResourceGroupDelete, ResourceHostDelete)):
+        if direct.service_total:
+            blockers.add("resource_has_related_services")
+        for scope in inventory.groups.rows:
+            if scope.uuid in direct_groups:
+                if scope.info is None:
+                    blockers.add("group_members_unknown")
+                elif scope.info.membersCount:
+                    blockers.add("group_has_members")
     now = datetime.now(UTC)
     fingerprint = (
         None
@@ -419,6 +451,8 @@ def build_resource_preview(
             }
         ),
         affected_customer_ids=sorted(set(direct.customer_ids + reload.customer_ids)),
+        related_plan_ids=group_references[0] if group_references else [],
+        related_exit_ids=group_references[1] if group_references else [],
         related_hosts=sorted(related_hosts, key=lambda host: host.id or ""),
         coverage="partial" if blockers else "complete",
         blockers=sorted(blockers),
@@ -460,4 +494,5 @@ type LiteralRecovery = Literal[
     "restart_has_no_automatic_rollback",
     "creation_requires_explicit_reconciliation_no_automatic_delete",
     "node_removal_requires_manual_onboarding",
+    "removed_resource_requires_recreation",
 ]

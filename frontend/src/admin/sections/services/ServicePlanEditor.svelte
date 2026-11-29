@@ -6,6 +6,7 @@
   import { builtApiPath, unwrap, type ApiClient } from "$lib/webapp/publicApi.js";
   import {
     servicePlanDraft,
+    serviceBytes,
     servicePlanBody,
     serviceErrorKey,
     type ServicePlan,
@@ -33,6 +34,13 @@
   let busy = $state(false);
   let error = $state("");
   let quotaReason = $state("");
+  let impact = $state<
+    import("$lib/api/openapi.generated").components["schemas"]["PlanImpactOut"] | null
+  >(null);
+  let reviewedQuota = $state(0);
+  const quotaBytes = $derived(Number(draft.quotaGiB) * 2 ** 30);
+  const quotaChanged = $derived(Boolean(plan && quotaBytes !== plan.terms.quota_bytes));
+  const currentImpact = $derived(quotaChanged && reviewedQuota === quotaBytes ? impact : null);
   $effect(() => {
     if (!loaded) {
       draft = servicePlanDraft(plan);
@@ -69,6 +77,22 @@
       if (plan) {
         if (body.terms.quota_bytes !== plan.terms.quota_bytes && !quotaReason.trim())
           throw new Error("services_quota_change_reason_required");
+        if (quotaChanged && !currentImpact) {
+          const response = unwrap(
+            await api(
+              builtApiPath<"/api/admin/service-plans/{plan_id}/quota-impact">(
+                `/admin/service-plans/${plan.id}/quota-impact`
+              ),
+              {
+                method: "POST",
+                body: JSON.stringify({ quota_bytes: body.terms.quota_bytes }),
+              }
+            )
+          );
+          impact = response.impact;
+          reviewedQuota = body.terms.quota_bytes;
+          return;
+        }
         unwrap(
           await api(
             builtApiPath<"/api/admin/service-plans/{plan_id}">(`/admin/service-plans/${plan.id}`),
@@ -78,6 +102,7 @@
                 ...body,
                 expected_revision: plan.revision,
                 quota_change_reason: quotaReason.trim() || null,
+                impact_signature: currentImpact?.signature ?? null,
               }),
             }
           )
@@ -88,6 +113,7 @@
       onsaved();
     } catch (failure) {
       error = serviceErrorKey(failure);
+      if (error === "services_quota_impact_changed") impact = null;
     } finally {
       busy = false;
     }
@@ -245,11 +271,38 @@
         })}</output
       >
     {/if}
+    {#if currentImpact}
+      <section aria-label={at("plans_quota_preview")} aria-live="polite">
+        <h3>{at("plans_quota_preview")}</h3>
+        <p>
+          {at("plans_impact_count", {
+            users: new Set(currentImpact.services.map((s) => s.user_id)).size,
+            services: currentImpact.services.length,
+          })}
+        </p>
+        {#each currentImpact.services as row (row.service_id)}
+          <p>
+            {at("plans_impact_row", { user: row.user_id, service: row.service_id.slice(-8) })} ·
+            {row.confirmed_used_bytes === null
+              ? at("plans_usage_unknown")
+              : at(
+                  row.confirmed_used_bytes >= quotaBytes
+                    ? "plans_usage_exhausted"
+                    : "plans_usage_below",
+                  { used: serviceBytes(row.confirmed_used_bytes) }
+                )}
+          </p>
+        {/each}
+      </section>
+    {/if}
     <div class="admin-dialog-actions">
       <AdminButton disabled={busy} onclick={onclose}>{at("cancel")}</AdminButton><AdminButton
         type="submit"
         variant="primary"
-        disabled={busy}>{at(busy ? "services_saving" : "save")}</AdminButton
+        disabled={busy}
+        >{at(
+          busy ? "loading" : quotaChanged && !currentImpact ? "plans_quota_preview" : "save"
+        )}</AdminButton
       >
     </div>
   </form>

@@ -5,7 +5,7 @@ import { canReviewPreview, type ResourcePreview } from "./resourcePreview";
 import { validResourceChange } from "$lib/admin/resourceIntent";
 
 export type ResourceCatalog = components["schemas"]["ConsoleResourceCatalogOut"];
-export type DraftTarget = { kind: "group" | "host"; id: string };
+export type DraftTarget = { kind: "group" | "host"; id: string; remove?: boolean };
 type HostPatch = components["schemas"]["ResourceHostPatch"];
 type SafeHostPatch = {
   [
@@ -22,6 +22,8 @@ type SafeHostPatch = {
 };
 // The wire patch omits endpoint fields; explicit null is rejected by the backend.
 export type DraftChange =
+  | components["schemas"]["ResourceGroupDelete"]
+  | components["schemas"]["ResourceHostDelete"]
   | components["schemas"]["ResourceGroupChange"]
   | {
       operation: "host_update";
@@ -52,6 +54,15 @@ export function catalogAvailable(catalog: ResourceCatalog | null): catalog is Re
 
 export function initialDraft(catalog: ResourceCatalog, target: DraftTarget): DraftChange | null {
   if (!catalogAvailable(catalog)) return null;
+  if (target.remove) {
+    const rows = target.kind === "group" ? catalog.groups : catalog.hosts;
+    return rows.some((row) => row.id === target.id)
+      ? {
+          operation: target.kind === "group" ? "group_delete" : "host_delete",
+          target_id: target.id,
+        }
+      : null;
+  }
   if (target.kind === "group") {
     const group = catalog.groups.find((item) => item.id === target.id);
     return group?.id
@@ -103,6 +114,10 @@ export function validDraft(catalog: ResourceCatalog | null, change: DraftChange 
         catalog.profiles.flatMap((profile) => profile.inbounds)
       )
     );
+  if (change.operation === "group_delete")
+    return catalog.groups.some((row) => row.id === change.target_id);
+  if (change.operation === "host_delete")
+    return catalog.hosts.some((row) => row.id === change.target_id);
   const patch = change.patch;
   return (
     catalog.hosts.some((item) => item.id === change.target_id) &&
@@ -207,7 +222,8 @@ export function createResourceDraftPreview(api: ApiClient["api"], target: DraftT
     const change = structuredClone(state.change);
     if (
       change.target_id !== target.id ||
-      (change.operation === "host_update") !== (target.kind === "host")
+      change.operation.startsWith("host_") !== (target.kind === "host") ||
+      change.operation.endsWith("_delete") !== Boolean(target.remove)
     )
       return;
     const expected = state.preview?.fingerprint;

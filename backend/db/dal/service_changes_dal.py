@@ -13,7 +13,7 @@ from db.dal.service_operations_dal import enqueue_execution
 from db.dal.user_dal import lock_user_by_id
 from db.dal.user_services_dal import ServiceConflict
 from db.models import User
-from db.service_models import ServiceConnection, ServiceOrder, UserService
+from db.service_models import ServiceConnection, ServiceOrder, ServicePlan, UserService
 
 
 async def change_service(
@@ -127,6 +127,10 @@ async def apply_locked_change(
         connection.usage_error = None
         service.last_usage_sync_at = now
     elif change.action == "renew":
+        if await session.scalar(
+            select(ServicePlan.archived).where(ServicePlan.id == service.plan_id)
+        ):
+            raise ServiceConflict("plan_archived")
         assert change.days is not None
         try:
             service.expires_at = max(as_utc(service.expires_at), now) + timedelta(days=change.days)

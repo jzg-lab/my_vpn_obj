@@ -201,9 +201,33 @@ export function consoleResourceDraftPreviewFixture(change: DraftChange): Preview
     force_restart: false,
   });
   const current =
-    (change.operation === "group_inbounds" ? catalog.groups : catalog.hosts).find(
+    (change.operation.startsWith("group_") ? catalog.groups : catalog.hosts).find(
       (item) => item.id === change.target_id
     ) ?? null;
+  if (change.operation === "group_delete" || change.operation === "host_delete") {
+    const unusedGroup = change.operation === "group_delete" && current?.id === catalog.groups[1].id;
+    return {
+      ...preview,
+      change,
+      current,
+      direct: unusedGroup
+        ? {
+            ...preview.possible_reload,
+            group_ids: [change.target_id],
+            profile_ids: [catalog.profiles[0].id],
+          }
+        : preview.direct,
+      proposed: null,
+      recovery: "removed_resource_requires_recreation",
+      blockers: unusedGroup ? [] : [current ? "resource_has_related_services" : "target_not_found"],
+      coverage: unusedGroup ? "complete" : "partial",
+      fingerprint: unusedGroup ? "e".repeat(64) : null,
+      possible_reload:
+        change.operation === "group_delete" && current?.inbound_ids.length
+          ? preview.direct
+          : preview.possible_reload,
+    };
+  }
   const known = (ids: string[], options: { id: string }[]) =>
     ids.every((id) => options.some((item) => item.id === id));
   const bindingValid =
@@ -291,6 +315,11 @@ function ids(value: unknown): value is string[] {
 }
 function parseDraft(value: unknown): DraftChange | null {
   if (!record(value) || !uuid(value.target_id)) return null;
+  if (
+    (value.operation === "group_delete" || value.operation === "host_delete") &&
+    Object.keys(value).length === 2
+  )
+    return { operation: value.operation, target_id: value.target_id };
   if (
     value.operation === "group_inbounds" &&
     ids(value.inbound_ids) &&

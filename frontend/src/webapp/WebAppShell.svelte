@@ -12,6 +12,7 @@
     paymentsVisible?: boolean;
     servicesVisible?: boolean;
     goServices?: Action;
+    goConnect?: Action;
     extensionNavigation?: UserNavigationItem[];
     activeTab?: string;
     brand?: Record<string, unknown>;
@@ -45,6 +46,7 @@
     paymentsVisible = true,
     servicesVisible = false,
     goServices = () => {},
+    goConnect = () => {},
     extensionNavigation = [],
     screen = "home",
     activeTab = "home",
@@ -96,6 +98,7 @@
     {paymentsVisible}
     {servicesVisible}
     onServices={goServices}
+    onConnect={goConnect}
     {extensionNavigation}
     {activeTab}
     {screen}

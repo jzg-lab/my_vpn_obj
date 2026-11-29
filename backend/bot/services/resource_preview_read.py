@@ -1,6 +1,9 @@
 """Use the same fresh inventory and complete local scope for preview and dispatch."""
 
+from uuid import UUID
+
 from sqlalchemy import and_, or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.app.web.admin_console_resource_schemas import ConsoleResourcePreviewOut, ResourceChange
@@ -9,8 +12,9 @@ from bot.services.resource_operation_panel import resource_writes_enabled
 from bot.services.resource_preview import build_resource_preview
 from bot.services.resource_preview_authorizations import read_preview_authorizations
 from bot.services.resource_preview_panel import PreviewInventory, read_preview_inventory
+from config.service_plans import ServicePlanTerms
 from db.dal.admin_console_nodes_dal import ServiceResourceRow, read_service_resources
-from db.service_models import DedicatedExit, ServiceConnection, UserService
+from db.service_models import DedicatedExit, ServiceConnection, ServicePlan, UserService
 
 
 async def preview_service_rows(session: AsyncSession) -> tuple[list[ServiceResourceRow], bool]:
@@ -48,13 +52,36 @@ async def read_resource_preview(
     change: ResourceChange,
 ) -> tuple[ConsoleResourcePreviewOut, PreviewInventory]:
     inventory = await read_preview_inventory(panel)
-    rows, archive = await preview_service_rows(session)
+    references = None
+    local_available = True
+    try:
+        rows, archive = await preview_service_rows(session)
+        if change.operation == "group_delete":
+            plans = await session.execute(select(ServicePlan.id, ServicePlan.terms))
+            references = (
+                sorted(
+                    plan_id
+                    for plan_id, terms in plans
+                    if change.target_id in ServicePlanTerms.model_validate(terms).squad_uuids
+                ),
+                sorted(
+                    exit_id
+                    for exit_id, squad in await session.execute(
+                        select(DedicatedExit.id, DedicatedExit.squad_uuid)
+                    )
+                    if UUID(squad) == change.target_id
+                ),
+            )
+    except (SQLAlchemyError, ValueError, TypeError):
+        rows, archive, local_available = [], False, False
     authorizations = await read_preview_authorizations(panel, rows)
     result = build_resource_preview(
         change,
         inventory,
         rows,
         archived_scope_unconfirmed=archive,
+        local_available=local_available,
+        group_references=references,
         authorizations=authorizations,
     )
     result.execution_available = result.coverage == "complete" and resource_writes_enabled(panel)

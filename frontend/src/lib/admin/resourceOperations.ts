@@ -18,6 +18,8 @@ export const resourceActions = [
   "node_disable",
   "node_restart",
   "node_delete",
+  "group_delete",
+  "host_delete",
   "group_inbounds",
   "host_update",
 ] as const;

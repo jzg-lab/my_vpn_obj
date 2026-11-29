@@ -56,6 +56,14 @@ const serviceDateFormatter = new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Asia/Shanghai",
 });
 
+export function serviceExpiringSoon(
+  service: Pick<UserService, "desired_status" | "expires_at">,
+  now: number
+): boolean {
+  const remaining = Date.parse(service.expires_at) - now;
+  return service.desired_status !== "cancelled" && remaining > 0 && remaining <= 7 * 86400000;
+}
+
 export function serviceDate(value: string | null): string {
   return value ? serviceDateFormatter.format(new Date(value)) : "—";
 }

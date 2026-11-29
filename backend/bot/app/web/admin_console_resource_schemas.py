@@ -22,6 +22,16 @@ class ResourceBody(HttpBodyModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class ResourceGroupDelete(ResourceBody):
+    operation: Literal["group_delete"]
+    target_id: UUID
+
+
+class ResourceHostDelete(ResourceBody):
+    operation: Literal["host_delete"]
+    target_id: UUID
+
+
 class ResourceGroupChange(ResourceBody):
     operation: Literal["group_inbounds"]
     target_id: UUID
@@ -165,6 +175,8 @@ class ResourceHostCreate(ResourceBody):
 type ResourceChange = Annotated[
     ResourceGroupChange
     | ResourceHostChange
+    | ResourceGroupDelete
+    | ResourceHostDelete
     | ResourceNodeChange
     | ResourceGroupCreate
     | ResourceHostCreate
@@ -266,6 +278,8 @@ class ConsoleResourcePreviewOut(HttpResponseModel):
     possible_reload: ResourceImpactOut
     affected_service_ids: list[str]
     affected_customer_ids: list[int]
+    related_plan_ids: list[str] = Field(default_factory=list)
+    related_exit_ids: list[str] = Field(default_factory=list)
     related_hosts: list[ResourceValuesOut] = Field(default_factory=list)
     coverage: Literal["complete", "partial"]
     blockers: list[str]
@@ -286,6 +300,7 @@ class ConsoleResourcePreviewOut(HttpResponseModel):
         "restart_has_no_automatic_rollback",
         "creation_requires_explicit_reconciliation_no_automatic_delete",
         "node_removal_requires_manual_onboarding",
+        "removed_resource_requires_recreation",
     ]
 
 

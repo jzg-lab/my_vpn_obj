@@ -14,6 +14,7 @@ from config.service_changes import ServiceChange
 from config.service_periods import as_utc
 from config.service_plans import ServicePlanTerms
 from db.dal.service_periods_dal import cycle_due
+from db.dal.service_plan_impact import QuotaImpactRow
 from db.service_models import (
     AccountAccessSync,
     DedicatedExit,
@@ -45,8 +46,28 @@ class ServicePlanBody(HttpBodyModel):
 
 
 class ServicePlanUpdateBody(ServicePlanBody):
+    impact_signature: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
     expected_revision: int = Field(gt=0, strict=True)
     quota_change_reason: str | None = Field(default=None, min_length=1, max_length=1000)
+
+
+class PlanImpactBody(HttpBodyModel):
+    quota_bytes: int = Field(gt=0, le=2**53 - 1, strict=True)
+
+
+class PlanImpactOut(HttpResponseModel):
+    services: list[QuotaImpactRow]
+    signature: str
+
+
+class ServicePlanLifecycleBody(HttpBodyModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_revision: int = Field(gt=0, strict=True)
+    action: Literal["archive", "restore", "delete"]
+
+
+class ServicePlanLifecycleOut(HttpResponseModel):
+    action: Literal["archive", "restore", "delete"]
 
 
 class ServiceActivationBody(HttpBodyModel):

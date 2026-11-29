@@ -1,17 +1,23 @@
 """Transactional plan editing and manual activation; panel delivery is separate work."""
 
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 from uuid import uuid4
 
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
 from sqlalchemy.sql.selectable import Subquery
 
 from config.service_changes import ServiceChange
 from config.service_periods import as_utc, monthly_period
 from config.service_plans import ServicePlanTerms
 from db.dal.admin_console_services_dal import business_status, service_query
-from db.dal.resource_operations_dal import coordinate_resources, require_resource_authorization
+from db.dal.resource_operations_dal import (
+    coordinate_resources,
+    protect_group_references,
+    require_resource_authorization,
+)
 from db.service_models import (
     DedicatedExit,
     ServiceConnection,
@@ -41,8 +47,9 @@ async def save_plan(
     plan_id: str | None = None,
     expected_revision: int | None = None,
     quota_change_reason: str | None = None,
+    expected_impact: str | None = None,
 ) -> ServicePlan:
-    await coordinate_resources(session)
+    await protect_group_references(session, [str(group_id) for group_id in terms.squad_uuids])
     now = datetime.now(UTC)
     if plan_id is None:
         plan = ServicePlan(id=uuid4().hex, revision=1, created_at=now)
@@ -56,9 +63,19 @@ async def save_plan(
         plan = found
         if expected_revision != plan.revision:
             raise ServiceConflict("plan_revision_changed")
+        if plan.archived:
+            raise ServiceConflict("plan_archived")
         quota_changed = plan.terms.get("quota_bytes") != terms.quota_bytes
         if quota_changed and (not quota_change_reason or not quota_change_reason.strip()):
             raise ServiceConflict("quota_change_reason_required", 400)
+        if quota_changed and expected_impact is not None:
+            from db.dal.service_plan_impact import impact_signature, quota_impact
+
+            if (
+                impact_signature(await quota_impact(session, plan.id), terms.quota_bytes)
+                != expected_impact
+            ):
+                raise ServiceConflict("quota_impact_changed")
         plan.revision += 1
         if quota_changed:
             session.add(
@@ -89,6 +106,7 @@ def ranked_customer_services(
         (status.in_(("pending", "exhausted")), 1),
         (status == "paused", 2),
         (status == "expired", 3),
+        ((UserService.desired_status == "cancelled") & (ServiceConnection.state == "revoked"), 5),
         else_=4,
     )
     query = service_query().where(UserService.user_id == user_id)
@@ -111,6 +129,15 @@ def ranked_customer_services(
     ).subquery()
 
 
+def _occupies_plan_slot() -> ColumnElement[bool]:
+    return ~(
+        (UserService.desired_status == "cancelled")
+        & UserService.id.in_(
+            select(ServiceConnection.service_id).where(ServiceConnection.state == "revoked")
+        )
+    )
+
+
 async def current_plan_service(
     session: AsyncSession, user_id: int, plan_id: str, now: datetime
 ) -> UserService | None:
@@ -118,7 +145,7 @@ async def current_plan_service(
     return await session.scalar(
         select(UserService)
         .join(ranked, ranked.c.id == UserService.id)
-        .where(ranked.c.plan_id == plan_id, ranked.c.position == 1)
+        .where(ranked.c.plan_id == plan_id, ranked.c.position == 1, _occupies_plan_slot())
     )
 
 
@@ -169,13 +196,14 @@ async def activate_service(
     )
     if plan is None:
         raise ServiceConflict("plan_not_found", 404)
-    if not plan.enabled:
-        raise ServiceConflict("plan_disabled")
-    if plan.revision != expected_revision:
-        raise ServiceConflict("plan_revision_changed")
+    if plan.archived:
+        raise ServiceConflict("plan_archived")
     terms = ServicePlanTerms.model_validate(plan.terms)
     matches = select(UserService).where(
-        UserService.user_id == user_id, UserService.plan_id == plan_id
+        UserService.user_id == user_id,
+        UserService.plan_id == plan_id,
+        # Only a confirmed revocation releases the slot. Pending revocation still blocks opening.
+        _occupies_plan_slot(),
     )
     if renew_service_id is not None:
         matches = matches.where(UserService.id == renew_service_id)
@@ -184,6 +212,10 @@ async def activate_service(
             matches.limit(2).with_for_update().execution_options(populate_existing=True)
         )
     )
+    if not plan.enabled and not existing:
+        raise ServiceConflict("plan_disabled")
+    if plan.revision != expected_revision:
+        raise ServiceConflict("plan_revision_changed")
     if len(existing) > 1:
         raise ServiceConflict("renewal_target_required")
     if renew_service_id is not None and not existing:
@@ -287,10 +319,52 @@ async def activate_service(
     return service, order, False
 
 
+async def change_plan_lifecycle(
+    session: AsyncSession,
+    *,
+    plan_id: str,
+    action: Literal["archive", "restore", "delete"],
+    expected_revision: int,
+    actor_id: int,
+) -> None:
+    await coordinate_resources(session)
+    plan = await session.scalar(
+        select(ServicePlan).where(ServicePlan.id == plan_id).with_for_update()
+    )
+    if plan is None:
+        raise ServiceConflict("plan_not_found", 404)
+    if plan.revision != expected_revision:
+        raise ServiceConflict("plan_revision_changed")
+    if action == "delete":
+        if await session.scalar(
+            select(UserService.id).where(UserService.plan_id == plan_id).limit(1)
+        ) or await session.scalar(
+            select(ServicePlanQuotaChange.revision)
+            .where(ServicePlanQuotaChange.plan_id == plan_id)
+            .limit(1)
+        ):
+            raise ServiceConflict("plan_has_history")
+        await session.delete(plan)
+    elif plan.archived != (action == "archive"):
+        plan.archived = action == "archive"
+        plan.enabled = False
+        plan.revision += 1
+        plan.updated_at = datetime.now(UTC)
+        plan.updated_by = actor_id
+    await session.flush()
+
+
 async def list_plans(
-    session: AsyncSession, *, limit: int, offset: int, enabled_only: bool = False
+    session: AsyncSession,
+    *,
+    limit: int,
+    offset: int,
+    enabled_only: bool = False,
+    archived: bool = False,
 ) -> tuple[list[ServicePlan], int]:
-    filters = [ServicePlan.enabled.is_(True)] if enabled_only else []
+    filters = [ServicePlan.archived.is_(archived)]
+    if enabled_only:
+        filters.append(ServicePlan.enabled.is_(True))
     total = int(
         await session.scalar(select(func.count()).select_from(ServicePlan).where(*filters)) or 0
     )
@@ -302,6 +376,24 @@ async def list_plans(
         .offset(offset)
     )
     return list(rows), total
+
+
+async def service_counts(session: AsyncSession, user_id: int, now: datetime) -> tuple[int, int]:
+    ranked = ranked_customer_services(user_id, now)
+    expiring = func.count().filter(
+        UserService.expires_at > now,
+        UserService.expires_at <= now + timedelta(days=7),
+        UserService.desired_status != "cancelled",
+    )
+    total, due = (
+        await session.execute(
+            select(func.count(), expiring)
+            .select_from(UserService)
+            .join(ranked, ranked.c.id == UserService.id)
+            .where(ranked.c.position == 1)
+        )
+    ).one()
+    return total, due
 
 
 async def list_services(
@@ -393,6 +485,7 @@ async def list_exits(
 async def create_exit(
     session: AsyncSession, *, label: str, ip_address: str, resource_pool: str, squad_uuid: str
 ) -> DedicatedExit:
+    await protect_group_references(session, [squad_uuid])
     resource = DedicatedExit(
         id=uuid4().hex,
         label=label,

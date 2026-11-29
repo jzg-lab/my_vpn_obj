@@ -80,6 +80,15 @@ async def observe_resource_operation(
     restart: Literal["not_requested", "accepted_unverified", "may_be_noop", "unknown"] = (
         "not_requested"
     )
+    if (
+        row.operation == "group_delete"
+        and ConsoleResourcePreviewOut.model_validate(row.preview).possible_reload.profile_ids
+    ):
+        restart = (
+            "accepted_unverified"
+            if row.attempts and row.attempts[-1].get("receipt") == "accepted"
+            else "unknown"
+        )
     if row.operation == "node_restart":
         accepted = bool(row.attempts and row.attempts[-1].get("receipt") == "accepted")
         restart = (
@@ -98,7 +107,7 @@ async def observe_resource_operation(
         inventory
     ):
         return observation
-    if (require_fresh or row.operation == "node_delete") and any(
+    if (require_fresh or row.operation.endswith("_delete")) and any(
         source.observed_at.tzinfo is None
         or not read_started_at <= as_utc(source.observed_at) <= observation.observed_at
         for source in inventory.sources
@@ -178,7 +187,7 @@ async def observe_resource_operation(
     if blockers:
         return observation
     observation.values = values
-    if row.operation == "node_delete":
+    if row.operation.endswith("_delete"):
         observation.configuration = "matched" if values is None else "different"
         return observation
     if values is None:
@@ -267,7 +276,7 @@ async def accept_resource_evidence(
         _require_removal_evidence(row, body)
         if (
             observation.configuration != "missing"
-            and not (row.operation == "node_delete" and observation.configuration == "matched")
+            and not (row.operation.endswith("_delete") and observation.configuration == "matched")
         ) or observation.values is not None:
             raise ServiceConflict("resource_evidence_invalid")
     if body.result == "applied" and observation.configuration != "matched":

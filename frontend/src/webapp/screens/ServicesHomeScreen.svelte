@@ -23,12 +23,14 @@
   } = $props();
 
   let total = $state<number | null>(null);
+  let due = $state(0);
   let failed = $state(false);
   let revision = $state(0);
   $effect(() => {
     void revision;
     const controller = new AbortController();
     total = null;
+    due = 0;
     failed = false;
     void (async () => {
       try {
@@ -37,7 +39,10 @@
             signal: controller.signal,
           })
         );
-        if (!controller.signal.aborted) total = result.total;
+        if (!controller.signal.aborted) {
+          total = result.total;
+          due = result.expiring_count ?? 0;
+        }
       } catch {
         if (!controller.signal.aborted) failed = true;
       }
@@ -65,6 +70,7 @@
           {/if}
         </div>
       </div>
+      {#if due > 0}<p role="status">{t("wa_services_expiring_count", { count: due })}</p>{/if}
       <p class="summary-hint">{t("wa_services_home_hint")}</p>
       <div class="summary-actions">
         {#if failed}

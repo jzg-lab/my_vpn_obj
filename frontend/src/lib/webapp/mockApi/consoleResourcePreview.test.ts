@@ -40,7 +40,7 @@ describe("read-only resource preview mock", () => {
       const target = { kind, id: (kind === "group" ? catalog.groups : catalog.hosts)[0].id };
       const draft = initialDraft(catalog, target)!;
       if (draft.operation === "group_inbounds") draft.inbound_ids = [];
-      else
+      else if (draft.operation === "host_update")
         draft.patch = {
           ...draft.patch,
           is_hidden: true,

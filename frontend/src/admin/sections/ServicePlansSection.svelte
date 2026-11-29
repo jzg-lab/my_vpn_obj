@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Dialog from "$components/ui/dialog.svelte";
   import { onMount } from "svelte";
   import { consumeConsoleAction } from "$lib/admin/consoleNavigation";
   import {
@@ -12,6 +13,7 @@
   import { builtApiPath, unwrap, type ApiClient } from "$lib/webapp/publicApi.js";
   import {
     serviceBytes,
+    serviceErrorKey,
     type ServicePlan,
     type ServiceTranslate,
   } from "$lib/admin/servicePlans.js";
@@ -28,6 +30,39 @@
   onMount(() => {
     if (consumeConsoleAction("create-plan")) editorOpen = true;
   });
+  let archived = $state(false);
+  let action = $state<"archive" | "restore" | "delete">("archive");
+  let target = $state<ServicePlan | null>(null);
+  let busy = $state(false);
+  let operationError = $state("");
+  function confirmAction(plan: ServicePlan, next: typeof action) {
+    action = next;
+    target = plan;
+    operationError = "";
+  }
+  async function applyAction() {
+    if (!target || busy) return;
+    busy = true;
+    try {
+      unwrap(
+        await api(
+          builtApiPath<"/api/admin/service-plans/{plan_id}/lifecycle">(
+            `/admin/service-plans/${target.id}/lifecycle`
+          ),
+          {
+            method: "POST",
+            body: JSON.stringify({ action, expected_revision: target.revision }),
+          }
+        )
+      );
+      target = null;
+      await load(page);
+    } catch (failure) {
+      operationError = serviceErrorKey(failure);
+    } finally {
+      busy = false;
+    }
+  }
   let request = 0;
   async function load(currentPage: number) {
     const id = ++request;
@@ -37,13 +72,14 @@
       const result = unwrap(
         await api(
           builtApiPath<"/api/admin/service-plans">(
-            `/admin/service-plans?limit=25&offset=${currentPage * 25}`
+            `/admin/service-plans?limit=25&offset=${currentPage * 25}&archived=${archived}`
           )
         )
       );
       if (id === request) {
         plans = result.plans;
         total = result.total;
+        if (currentPage && currentPage * 25 >= total) page = Math.max(0, Math.ceil(total / 25) - 1);
       }
     } catch {
       if (id === request) failed = true;
@@ -59,6 +95,12 @@
 <section class="service-plans" aria-busy={loading}>
   <AdminListToolbar {total} totalLabel={at("services_plans_count")}>
     {#snippet actions()}
+      <AdminButton
+        onclick={() => {
+          archived = !archived;
+          page = 0;
+        }}>{at(archived ? "plans_current" : "plans_archived")}</AdminButton
+      >
       <AdminButton disabled={loading} onclick={() => load(page)}>{at("refresh")}</AdminButton>
       <AdminButton
         variant="primary"
@@ -100,17 +142,35 @@
             <td data-label={at("services_price")}>{plan.terms.price} {plan.terms.currency}</td>
             <td data-label={at("status")}
               ><AdminBadge variant={plan.enabled ? "success" : "muted"}
-                >{at(plan.enabled ? "services_enabled" : "services_disabled")}</AdminBadge
+                >{at(
+                  archived
+                    ? "plans_status_archived"
+                    : plan.enabled
+                      ? "services_enabled"
+                      : "services_disabled"
+                )}</AdminBadge
               ></td
             >
             <td data-label={at("actions")}
-              ><AdminButton
-                size="sm"
-                onclick={() => {
-                  editing = plan;
-                  editorOpen = true;
-                }}>{at("services_edit_plan")}</AdminButton
-              ></td
+              ><div class="plan-actions">
+                {#if !archived}<AdminButton
+                    size="sm"
+                    onclick={() => {
+                      editing = plan;
+                      editorOpen = true;
+                    }}>{at("services_edit_plan")}</AdminButton
+                  >{/if}
+                <AdminButton
+                  size="sm"
+                  onclick={() => confirmAction(plan, archived ? "restore" : "archive")}
+                  >{at(archived ? "plans_restore" : "plans_archive")}</AdminButton
+                >
+                <AdminButton
+                  size="sm"
+                  variant="dangerSoft"
+                  onclick={() => confirmAction(plan, "delete")}>{at("plans_delete")}</AdminButton
+                >
+              </div></td
             >
           </tr>{/each}</tbody
       >
@@ -143,11 +203,43 @@
     }}
     onsaved={() => {
       editorOpen = false;
-      void load(page);
+      if (!editing && (archived || page !== 0)) {
+        archived = false;
+        page = 0;
+      } else void load(page);
     }}
   />{/if}
 
+{#if target}
+  <Dialog
+    open
+    portal
+    class="admin-dialog"
+    title={at(`plans_${action}`) + " · " + target.terms.name}
+    description={at(`plans_${action}_hint`)}
+    closeLabel={at("close")}
+    onclose={() => {
+      if (!busy) target = null;
+    }}
+  >
+    {#if operationError}<p role="alert">{at(operationError)}</p>{/if}
+    <div class="admin-dialog-actions">
+      <AdminButton disabled={busy} onclick={() => (target = null)}>{at("cancel")}</AdminButton>
+      <AdminButton
+        variant={action === "restore" ? "primary" : "danger"}
+        disabled={busy}
+        onclick={applyAction}>{at(`plans_${action}`)}</AdminButton
+      >
+    </div>
+  </Dialog>
+{/if}
+
 <style>
+  .plan-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
   .service-plans {
     display: grid;
     gap: 16px;

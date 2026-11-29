@@ -57,6 +57,7 @@ export async function submitServiceActivation(
     "account_banned",
     "plan_not_found",
     "plan_disabled",
+    "plan_archived",
     "plan_revision_changed",
     "dedicated_exit_required",
     "exit_not_found",

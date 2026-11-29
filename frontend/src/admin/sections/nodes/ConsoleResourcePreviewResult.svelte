@@ -101,12 +101,24 @@
           </li>{/each}
       </ul>
     </div>{/if}
-  {#if preview.change.operation === "node_delete"}
-    <p role="note">{at("console_resource_node_delete_hint")}</p>
+  {#if preview.change.operation.endsWith("_delete")}
+    <p role="note">
+      {at(
+        preview.change.operation === "node_delete"
+          ? "console_resource_node_delete_hint"
+          : "resource_removed_recreation"
+      )}
+    </p>
     <p>
-      {at("console_resource_node_delete_target")}: {preview.current?.name ?? at("console_unknown")} ·
+      {at("resource_ops_target_id")}: {preview.current?.name ?? at("console_unknown")} ·
       {preview.current?.id ?? at("console_unknown")}
     </p>
+    {#if preview.related_plan_ids?.length}<p>
+        {at("services_plans_title")} · {preview.related_plan_ids.join(", ")}
+      </p>{/if}
+    {#if preview.related_exit_ids?.length}<p>
+        {at("services_exits_title")} · {preview.related_exit_ids.join(", ")}
+      </p>{/if}
     <section aria-label={at("console_resource_related_hosts")}>
       <h4>{at("console_resource_related_hosts")}: {relatedHosts.length}</h4>
       <ul>

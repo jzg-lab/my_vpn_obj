@@ -2961,6 +2961,40 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/service-plans/{plan_id}/lifecycle": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 归档、恢复或删除套餐模板 */
+    post: operations["post_admin_service_plan_lifecycle_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/service-plans/{plan_id}/quota-impact": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 预览模板额度影响 */
+    post: operations["post_admin_service_plan_impact_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/services": {
     parameters: {
       query?: never;
@@ -11085,9 +11119,14 @@ export interface components {
         | "inverse_node_action_requires_fresh_preview"
         | "restart_has_no_automatic_rollback"
         | "creation_requires_explicit_reconciliation_no_automatic_delete"
-        | "node_removal_requires_manual_onboarding";
+        | "node_removal_requires_manual_onboarding"
+        | "removed_resource_requires_recreation";
+      /** Related Exit Ids */
+      related_exit_ids?: string[];
       /** Related Hosts */
       related_hosts?: components["schemas"]["ResourceValuesOut"][];
+      /** Related Plan Ids */
+      related_plan_ids?: string[];
       /** Remote Authorization Verified */
       remote_authorization_verified: boolean;
       /**
@@ -13602,6 +13641,18 @@ export interface components {
       /** Unit */
       unit: string;
     };
+    /** PlanImpactBody */
+    PlanImpactBody: {
+      /** Quota Bytes */
+      quota_bytes: number;
+    };
+    /** PlanImpactOut */
+    PlanImpactOut: {
+      /** Services */
+      services: components["schemas"]["QuotaImpactRow"][];
+      /** Signature */
+      signature: string;
+    };
     /** PreviewButton */
     PreviewButton: {
       /**
@@ -14268,6 +14319,15 @@ export interface components {
       /** @default null */
       subscription: components["schemas"]["PublicSubscriptionContextOut"] | null;
     };
+    /** QuotaImpactRow */
+    QuotaImpactRow: {
+      /** Confirmed Used Bytes */
+      confirmed_used_bytes: number | null;
+      /** Service Id */
+      service_id: string;
+      /** User Id */
+      user_id: number;
+    };
     /** ReplacementAccountingOut */
     ReplacementAccountingOut: {
       /** Cycle Pending */
@@ -14475,6 +14535,8 @@ export interface components {
     ResourceChange:
       | components["schemas"]["ResourceGroupChange"]
       | components["schemas"]["ResourceHostChange"]
+      | components["schemas"]["ResourceGroupDelete"]
+      | components["schemas"]["ResourceHostDelete"]
       | components["schemas"]["ResourceNodeChange"]
       | components["schemas"]["ResourceGroupCreate"]
       | components["schemas"]["ResourceHostCreate"]
@@ -14548,6 +14610,19 @@ export interface components {
        */
       operation: "group_create";
     };
+    /** ResourceGroupDelete */
+    ResourceGroupDelete: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      operation: "group_delete";
+      /**
+       * Target Id
+       * Format: uuid
+       */
+      target_id: string;
+    };
     /** ResourceHostChange */
     ResourceHostChange: {
       /**
@@ -14598,6 +14673,19 @@ export interface components {
        * Format: uuid
        */
       profile_id: string;
+    };
+    /** ResourceHostDelete */
+    ResourceHostDelete: {
+      /**
+       * @description discriminator enum property added by openapi-typescript
+       * @enum {string}
+       */
+      operation: "host_delete";
+      /**
+       * Target Id
+       * Format: uuid
+       */
+      target_id: string;
     };
     /** ResourceHostPatch */
     ResourceHostPatch: {
@@ -14997,6 +15085,24 @@ export interface components {
       enabled: boolean;
       terms: components["schemas"]["ServicePlanTerms"];
     };
+    /** ServicePlanLifecycleBody */
+    ServicePlanLifecycleBody: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "archive" | "restore" | "delete";
+      /** Expected Revision */
+      expected_revision: number;
+    };
+    /** ServicePlanLifecycleOut */
+    ServicePlanLifecycleOut: {
+      /**
+       * Action
+       * @enum {string}
+       */
+      action: "archive" | "restore" | "delete";
+    };
     /** ServicePlanOut */
     ServicePlanOut: {
       /** Enabled */
@@ -15053,6 +15159,11 @@ export interface components {
       enabled: boolean;
       /** Expected Revision */
       expected_revision: number;
+      /**
+       * Impact Signature
+       * @default null
+       */
+      impact_signature: string | null;
       /**
        * Quota Change Reason
        * @default null
@@ -22624,7 +22735,9 @@ export interface operations {
   };
   get_admin_service_plans_route: {
     parameters: {
-      query?: never;
+      query?: {
+        archived?: boolean;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -22700,6 +22813,66 @@ export interface operations {
             /** @constant */
             ok: true;
             plan: components["schemas"]["ServicePlanOut"];
+          };
+        };
+      };
+    };
+  };
+  post_admin_service_plan_lifecycle_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        plan_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ServicePlanLifecycleBody"];
+      };
+    };
+    responses: {
+      /** @description JSON 响应 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+            result: components["schemas"]["ServicePlanLifecycleOut"];
+          };
+        };
+      };
+    };
+  };
+  post_admin_service_plan_impact_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        plan_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["PlanImpactBody"];
+      };
+    };
+    responses: {
+      /** @description JSON 响应 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            impact: components["schemas"]["PlanImpactOut"];
+            /** @constant */
+            ok: true;
           };
         };
       };
@@ -28071,7 +28244,7 @@ export interface operations {
   get_user_services_route: {
     parameters: {
       query?: {
-        /** @description 为 true 时仅返回当前账号的套餐总数，服务列表为空。 */
+        /** @description 为 true 时返回当前账号的套餐总数和未来七天内到期的未撤销套餐数，服务列表为空。 */
         count_only?: boolean;
       };
       header?: never;
@@ -28087,6 +28260,7 @@ export interface operations {
         };
         content: {
           "application/json": {
+            expiring_count?: number;
             /** @constant */
             ok: true;
             services: components["schemas"]["UserServiceOut"][];

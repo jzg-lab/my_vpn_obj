@@ -165,8 +165,14 @@
           return { rows: result.services, total: result.total };
         }),
       ]);
-      plans = allPlans.filter((item) => item.enabled || item.id === pending?.plan_id);
-      owned = services;
+      owned = services.filter(
+        (service) =>
+          !(service.desired_status === "cancelled" && service.connection_state === "revoked")
+      );
+      const renewablePlans = new Set(owned.map((service) => service.plan_id));
+      plans = allPlans.filter(
+        (item) => item.enabled || renewablePlans.has(item.id) || item.id === pending?.plan_id
+      );
       exitsLoaded = false;
       exits = [];
       renewId = pending?.renew_service_id || "";
