@@ -12,6 +12,7 @@ from bot.app.web.admin_console_operations_schemas import (
     ConsoleServicePreflightOut,
 )
 from config.service_plans import ServicePlanTerms
+from db.dal.user_services_dal import current_plan_service
 from db.models import User
 from db.service_models import DedicatedExit, ServicePlan
 
@@ -43,7 +44,16 @@ async def service_preflight(
     resource = await session.get(DedicatedExit, body.exit_id) if body.exit_id else None
     groups: set[str] = set()
     verified = True
-    if terms and terms.resource_type == "dedicated":
+    existing = await current_plan_service(session, body.user_id, body.plan_id, datetime.now(UTC))
+    if existing is not None:
+        check(
+            "renew",
+            existing.desired_status != "cancelled" and body.exit_id is None,
+            "service_not_editable",
+        )
+        if terms:
+            groups = {str(value) for value in terms.squad_uuids}
+    elif terms and terms.resource_type == "dedicated":
         check(
             "exit",
             resource is not None

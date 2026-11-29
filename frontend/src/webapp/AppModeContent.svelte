@@ -630,7 +630,7 @@
       {goDevices}
       {goServices}
       {goHome}
-      {goInstall}
+      goInstall={independentServices ? appActions.goServiceInstall : goInstall}
       {goInvite}
       {goPartner}
       {partnerEnabled}

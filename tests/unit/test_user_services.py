@@ -1,6 +1,6 @@
 """Independent services retain commercial terms and ownership under retries."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from unittest import IsolatedAsyncioTestCase
 from uuid import UUID, uuid4
@@ -17,11 +17,11 @@ from bot.app.web.context import SESSION_FACTORY, SETTINGS
 from bot.app.web.service_routes import setup_service_admin_routes, setup_service_user_routes
 from bot.app.web.service_schemas import DedicatedExitBody, UserServiceOut
 from bot.app.web.webapp_auth import create_webapp_session_token
-from config.service_periods import SERVICE_TIMEZONE, month_boundary, monthly_period
+from config.service_periods import SERVICE_TIMEZONE, as_utc, month_boundary, monthly_period
 from config.service_plans import ServicePlanTerms
 from config.settings import Settings
 from db.auth_models import AccountRole
-from db.dal.user_services_dal import ServiceConflict, activate_service, save_plan
+from db.dal.user_services_dal import ServiceConflict, activate_service, list_services, save_plan
 from db.models import Base, User
 from db.service_models import (
     DedicatedExit,
@@ -97,6 +97,7 @@ def test_plan_terms_reject_ambiguous_or_invalid_entitlements(changes: dict[str, 
 
 class ServiceDatabaseTestCase(IsolatedAsyncioTestCase):
     async def asyncSetUp(self) -> None:
+        self.fixture_plans: dict[tuple[int, str], str] = {}
         self.engine = create_async_engine("sqlite+aiosqlite://")
 
         @event.listens_for(self.engine.sync_engine, "connect")
@@ -115,25 +116,44 @@ class ServiceDatabaseTestCase(IsolatedAsyncioTestCase):
     async def asyncTearDown(self) -> None:
         await self.engine.dispose()
 
-    async def activate(self, key: str = "open", user_id: int = 1):
+    async def activate(self, key: str = "open", user_id: int = 1, *, same_plan: bool = False):
+        scope = (user_id, key)
+        plan_id = self.fixture_plans.get(scope, self.plan.id)
         async with self.sessions.begin() as session:
-            return await activate_service(
+            # Separate named services in test scenarios use separate templates.
+            if (
+                scope not in self.fixture_plans
+                and not same_plan
+                and any(owner == user_id for owner, _ in self.fixture_plans)
+            ):
+                plan = await save_plan(session, terms=sample_terms(), enabled=True, actor_id=1)
+                plan_id = plan.id
+            result = await activate_service(
                 session,
                 user_id=user_id,
                 actor_id=1,
-                plan_id=self.plan.id,
+                plan_id=plan_id,
                 expected_revision=1,
                 idempotency_key=key,
             )
+        self.fixture_plans[scope] = plan_id
+        return result
 
 
 class UserServicesTests(ServiceDatabaseTestCase):
-    async def test_replay_and_separate_instances_preserve_original_price(self) -> None:
+    async def test_same_plan_renews_original_service_once_and_preserves_original_price(
+        self,
+    ) -> None:
         first, order, _ = await self.activate()
         replay, same_order, duplicate = await self.activate()
-        second, _, _ = await self.activate("another")
+        second, renewal, _ = await self.activate("another", same_plan=True)
+        retried, retried_order, duplicate_renewal = await self.activate("another", same_plan=True)
         assert replay.id == first.id and same_order.id == order.id and duplicate
-        assert second.id != first.id
+        assert second.id == first.id == retried.id
+        assert renewal.kind == "renew" and retried_order.id == renewal.id and duplicate_renewal
+        assert as_utc(retried.expires_at) == as_utc(first.expires_at) + timedelta(
+            days=self.plan.terms["validity_days"]
+        )
         async with self.sessions.begin() as session:
             await save_plan(
                 session,
@@ -147,10 +167,10 @@ class UserServicesTests(ServiceDatabaseTestCase):
         replay, _, duplicate = await self.activate()
         assert duplicate and replay.terms["name"] == "Configured plan"
         async with self.sessions() as session:
-            assert await session.scalar(select(func.count()).select_from(UserService)) == 2
+            assert await session.scalar(select(func.count()).select_from(UserService)) == 1
             assert await session.scalar(select(func.count()).select_from(ServiceOrder)) == 2
             connections = (await session.scalars(select(ServiceConnection))).all()
-            assert len({item.username for item in connections}) == 2
+            assert len({item.username for item in connections}) == 1
             assert all(
                 item.state == "pending" and item.panel_user_uuid is None for item in connections
             )
@@ -158,6 +178,58 @@ class UserServicesTests(ServiceDatabaseTestCase):
             assert saved is not None
             assert saved.snapshot["terms"] == sample_terms().model_dump(mode="json")
             assert Decimal(str(first.terms["price"])) == Decimal("12.30")
+
+    async def test_expired_plan_extends_from_today_and_keeps_original_usage(self) -> None:
+        service, _, _ = await self.activate()
+        today = datetime.now(UTC)
+        async with self.sessions.begin() as session:
+            saved = await session.get(UserService, service.id)
+            assert saved
+            saved.starts_at = today - timedelta(days=93)
+            saved.expires_at = today - timedelta(days=3)
+            saved.used_bytes = 150
+        async with self.sessions.begin() as session:
+            renewed, order, _ = await activate_service(
+                session,
+                user_id=1,
+                actor_id=1,
+                plan_id=self.plan.id,
+                expected_revision=1,
+                idempotency_key="expired-renewal",
+                now=today,
+            )
+            assert renewed.id == service.id and order.kind == "renew"
+            assert renewed.expires_at == today + timedelta(days=self.plan.terms["validity_days"])
+            assert renewed.used_bytes == 150 and as_utc(renewed.starts_at) == today - timedelta(
+                days=93
+            )
+
+    async def test_legacy_duplicates_are_ranked_before_pagination_and_renewal(self) -> None:
+        current, _, _ = await self.activate()
+        older, _, _ = await self.activate(user_id=2)
+        async with self.sessions.begin() as session:
+            old = await session.get(UserService, older.id)
+            connection = await session.get(ServiceConnection, current.id)
+            assert old and connection
+            old.user_id = 1
+            old.starts_at = datetime.now(UTC) - timedelta(days=92)
+            old.expires_at = datetime.now(UTC) - timedelta(days=2)
+            connection.state = "ready"
+            await session.flush()
+            for connectable in (False, True):
+                rows, total = await list_services(
+                    session,
+                    user_id=1,
+                    limit=1,
+                    offset=0,
+                    customer_view=True,
+                    connectable_only=connectable,
+                )
+                assert total == 1 and rows[0][0].id == current.id
+            _, total = await list_services(session, user_id=1, limit=1, offset=1)
+            assert total == 2
+        renewed, _, _ = await self.activate("legacy-renew", same_plan=True)
+        assert renewed.id == current.id
 
     async def test_revision_conflict_does_not_create_service(self) -> None:
         async with self.sessions.begin() as session:

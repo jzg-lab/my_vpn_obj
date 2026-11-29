@@ -3,11 +3,14 @@
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.selectable import Subquery
 
+from config.service_changes import ServiceChange
 from config.service_periods import as_utc, monthly_period
 from config.service_plans import ServicePlanTerms
+from db.dal.admin_console_services_dal import business_status, service_query
 from db.dal.resource_operations_dal import coordinate_resources, require_resource_authorization
 from db.service_models import (
     DedicatedExit,
@@ -76,6 +79,49 @@ async def save_plan(
     return plan
 
 
+def ranked_customer_services(
+    user_id: int, now: datetime, *, connectable_only: bool = False
+) -> Subquery:
+    # Legacy accounts can own several subscriptions. Prefer a usable one, then the latest expiry.
+    status = business_status(now)
+    priority = case(
+        (status == "active", 0),
+        (status.in_(("pending", "exhausted")), 1),
+        (status == "paused", 2),
+        (status == "expired", 3),
+        else_=4,
+    )
+    query = service_query().where(UserService.user_id == user_id)
+    if connectable_only:
+        query = query.where(status == "active", ServiceConnection.sync_pending.is_(False))
+    return query.with_only_columns(
+        UserService.id,
+        UserService.plan_id,
+        func.row_number()
+        .over(
+            partition_by=UserService.plan_id,
+            order_by=(
+                priority,
+                UserService.expires_at.desc(),
+                UserService.created_at.desc(),
+                UserService.id,
+            ),
+        )
+        .label("position"),
+    ).subquery()
+
+
+async def current_plan_service(
+    session: AsyncSession, user_id: int, plan_id: str, now: datetime
+) -> UserService | None:
+    ranked = ranked_customer_services(user_id, now)
+    return await session.scalar(
+        select(UserService)
+        .join(ranked, ranked.c.id == UserService.id)
+        .where(ranked.c.plan_id == plan_id, ranked.c.position == 1)
+    )
+
+
 async def activate_service(
     session: AsyncSession,
     *,
@@ -109,7 +155,7 @@ async def activate_service(
         )
     )
     if previous is not None:
-        if previous.kind != "activate" or previous.request != command:
+        if previous.kind not in {"activate", "renew"} or previous.request != command:
             raise ServiceConflict("idempotency_conflict")
         service = await session.get(UserService, previous.service_id)
         if service is None or service.user_id != user_id:
@@ -126,6 +172,27 @@ async def activate_service(
     if plan.revision != expected_revision:
         raise ServiceConflict("plan_revision_changed")
     terms = ServicePlanTerms.model_validate(plan.terms)
+    existing = await current_plan_service(session, user_id, plan_id, now)
+    if existing is not None:
+        from .service_changes_dal import change_service
+
+        if exit_id is not None:
+            raise ServiceConflict("exit_unavailable")
+        service, order, replay = await change_service(
+            session,
+            service_id=existing.id,
+            user_id=user_id,
+            actor_id=actor_id,
+            expected_revision=existing.revision,
+            idempotency_key=idempotency_key,
+            change=ServiceChange(
+                action="renew", days=terms.validity_days, price=terms.price, currency=terms.currency
+            ),
+            now=now,
+        )
+        order.request = command
+        await session.flush()
+        return service, order, replay
     resource: DedicatedExit | None = None
     if terms.resource_type == "dedicated":
         if exit_id is None:
@@ -218,19 +285,27 @@ async def list_plans(
 
 
 async def list_services(
-    session: AsyncSession, *, user_id: int | None, limit: int, offset: int
+    session: AsyncSession,
+    *,
+    user_id: int | None,
+    limit: int,
+    offset: int,
+    customer_view: bool = False,
+    connectable_only: bool = False,
 ) -> tuple[list[tuple[UserService, ServiceConnection | None, DedicatedExit | None]], int]:
+    filters = [UserService.user_id == user_id]
+    if customer_view and user_id is not None:
+        now = datetime.now(UTC)
+        ranked = ranked_customer_services(user_id, now, connectable_only=connectable_only)
+        filters.append(UserService.id.in_(select(ranked.c.id).where(ranked.c.position == 1)))
     total = int(
-        await session.scalar(
-            select(func.count()).select_from(UserService).where(UserService.user_id == user_id)
-        )
-        or 0
+        await session.scalar(select(func.count()).select_from(UserService).where(*filters)) or 0
     )
     rows = await session.execute(
         select(UserService, ServiceConnection, DedicatedExit)
         .outerjoin(ServiceConnection, ServiceConnection.service_id == UserService.id)
         .outerjoin(DedicatedExit, DedicatedExit.service_id == UserService.id)
-        .where(UserService.user_id == user_id)
+        .where(*filters)
         .order_by(UserService.created_at.desc(), UserService.id)
         .limit(limit)
         .offset(offset)

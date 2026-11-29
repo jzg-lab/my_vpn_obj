@@ -92,7 +92,15 @@ for (const width of [1440, 390]) {
       const submit = activation.getByRole("button", { name: "Подключить услугу", exact: true });
       await expect(submit).toBeDisabled();
       await page.getByRole("button", { name: "Выберите тариф", exact: true }).click();
-      await page.getByRole("option", { name: "Demo total", exact: true }).click();
+      await page
+        .getByRole("option", { name: index === 0 ? "Demo dedicated" : "Demo total", exact: true })
+        .click();
+      if (index === 0) {
+        await activation
+          .getByRole("button", { name: "Выберите свободный выход", exact: true })
+          .click();
+        await page.getByRole("option", { name: /Demo exit/ }).click();
+      }
       const preflight = activation.getByRole("region", { name: "Проверка перед активацией" });
       await expect(preflight).toContainText("Можно создать запись услуги, ожидающей выдачи.");
       await expect(preflight).toContainText("Готовность ресурсов: Неизвестно");

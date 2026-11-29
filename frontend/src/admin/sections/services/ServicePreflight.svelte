@@ -79,7 +79,9 @@
       <strong
         >{at(
           result.allow_pending_creation
-            ? "console_preflight_creation_allowed"
+            ? result.checks.some((item) => item.code === "renew")
+              ? "console_preflight_check_renew"
+              : "console_preflight_creation_allowed"
             : "console_preflight_creation_blocked"
         )}</strong
       >

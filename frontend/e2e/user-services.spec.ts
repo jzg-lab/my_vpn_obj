@@ -28,15 +28,17 @@ for (const width of [1440, 390]) {
     await expect(screen.getByRole("heading", { name: "Мои тарифы", exact: true })).toBeVisible();
     const cards = screen.locator("[data-service-id]");
     await expect(cards).toHaveCount(10);
-    await expect(cards.first()).toContainText("117 GiB / 100 GiB");
+    await expect(cards.first().locator("[data-service-remaining]")).toContainText("0 B");
     await expect(cards.first()).toContainText("17 GiB");
     await expect(cards.first()).toContainText("Лимит исчерпан");
     await expect(cards.nth(1).locator("[data-service-remaining]")).toContainText("77 GiB");
-    await expect(cards.nth(1).locator("[data-service-remaining]")).toContainText("2026-10-22 12:00");
+    await expect(cards.nth(1).locator("[data-service-remaining]")).toContainText(
+      "2026-10-22 12:00"
+    );
     await expect(cards.nth(1)).toContainText(copy.wa_services_usage_stale);
-    await expect(cards.nth(1)).toContainText("23 GiB / 100 GiB");
+    await expect(cards.nth(1).locator("[data-service-usage]")).toHaveCount(0);
     await expect(cards.nth(1)).toContainText("2026-10-22 12:00");
-    await expect(cards.nth(1)).toContainText("2026-11-22 12:00");
+
     await cards.nth(1).getByRole("button", { name: "Подробнее об услуге" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText(copy.wa_services_usage_stale);

@@ -285,7 +285,11 @@ async function expectNoOverflow(page: Page, dialog?: Locator) {
 async function expectReadOnly(page: Page) {
   expect(
     await page.evaluate(() =>
-      window.__dedicatedExitHarness.calls.filter((call) => call.method !== "GET")
+      window.__dedicatedExitHarness.calls.filter(
+        (call) =>
+          call.method !== "GET" &&
+          !(call.method === "POST" && call.path === "/admin/console/service-preflight")
+      )
     )
   ).toEqual([]);
 }

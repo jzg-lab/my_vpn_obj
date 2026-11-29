@@ -336,7 +336,7 @@
   const statusScreen = lazyScreen(() => import("./screens/StatusScreen.svelte"));
 
   $effect(() => {
-    if (screen === "install") installGuideScreen.load();
+    if (screen === "install" && !independentServices) installGuideScreen.load();
     else if (screen === "trial") trialActivationScreen.load();
     else if (screen === "invite") inviteScreen.load();
     else if (screen === "partner") partnerScreen.load();
@@ -464,24 +464,28 @@
     bind:sections={extensionSections}
   >
     {#if screen === "home" && independentServices}
-      <ServicesHomeScreen {api} {t} {brand} {brandTitle} {goServices} />
-    {:else if screen === "services" && independentServices}
-      <ServicesScreen
-        {api}
-        {t}
-        {brand}
-        {brandTitle}
-        {copyText}
-        onHelp={supportEnabled || extensionSections.includes("support")
-          ? (serviceId) => {
-              prepareServiceSupportDraft(supportDraftScope(user), serviceId, t("wa_services_id"));
-              supportStore.closeTicketView({ skipPush: true });
-              goSupport();
-            }
-          : supportUrl
-            ? () => openExternalLink(supportUrl)
-            : undefined}
-      />
+      <ServicesHomeScreen {api} {t} {brand} {brandTitle} {goServices} {goInstall} />
+    {:else if (screen === "services" || screen === "install") && independentServices}
+      {#key screen}<ServicesScreen
+          install={screen === "install"}
+          {goInstall}
+          {goServices}
+          {api}
+          {t}
+          {brand}
+          {brandTitle}
+          {copyText}
+          onHelp={supportEnabled || extensionSections.includes("support")
+            ? (serviceId) => {
+                prepareServiceSupportDraft(supportDraftScope(user), serviceId, t("wa_services_id"));
+                supportStore.closeTicketView({ skipPush: true });
+                goSupport();
+              }
+            : supportUrl
+              ? () => openExternalLink(supportUrl)
+              : undefined}
+        />
+      {/key}
     {:else if screen === "home"}
       <HomeScreen
         {appSettings}

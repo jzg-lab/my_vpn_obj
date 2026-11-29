@@ -10,12 +10,14 @@
     api,
     brand,
     brandTitle,
+    goInstall,
     goServices,
     t,
   }: {
     api: ApiClient["api"];
     brand: BrandConfig;
     brandTitle: string;
+    goInstall: VoidAction;
     goServices: VoidAction;
     t: Translate;
   } = $props();
@@ -68,7 +70,10 @@
         {#if failed}
           <Button variant="secondary" onclick={() => revision++}>{t("wa_services_refresh")}</Button>
         {/if}
-        <Button onclick={goServices}>{t("wa_services_home_open")}<ArrowRight size={18} /></Button>
+        <Button onclick={goInstall}>{t("wa_services_connect")}</Button>
+        <Button variant="secondary" onclick={goServices}
+          >{t("wa_services_home_open")}<ArrowRight size={18} /></Button
+        >
       </div>
     </Card>
   </div>

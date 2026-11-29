@@ -137,11 +137,12 @@ export function seedIndependentServicesDemo(owner: number, empty = false) {
     const expiresAtBoundary = trustDemo && index === 1;
     const delivered =
       Boolean(new URLSearchParams(window.location.search).get("delivery")) &&
-      (index === 2 || index === 3);
+      (index === 2 ||
+        (index === 3 && new URLSearchParams(window.location.search).get("delivery") !== "single"));
     services.push({
       id: String(index + 10).padStart(32, "0"),
       user_id: owner,
-      plan_id: plans[monthly ? 1 : 0].id,
+      plan_id: index < 2 ? plans[monthly ? 1 : 0].id : (index + 3).toString(16).padStart(32, "0"),
       plan_revision: 1,
       name: monthly ? "Demo dedicated" : "Demo total",
       description: "",
@@ -363,6 +364,28 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
     if (!plan?.enabled) return { ok: false, error: "plan_disabled" };
     if (plan.revision !== body.expected_revision)
       return { ok: false, error: "plan_revision_changed" };
+    const existing = services.find(
+      (item) => item.user_id === body.user_id && item.plan_id === plan.id
+    );
+    if (existing) {
+      if (existing.desired_status === "cancelled")
+        return { ok: false, error: "service_not_editable" };
+      if (body.exit_id) return { ok: false, error: "exit_unavailable" };
+      return independentServicesDemoResponse(`/admin/services/${existing.id}/changes`, {
+        method: "POST",
+        body: JSON.stringify({
+          user_id: body.user_id,
+          expected_revision: existing.revision,
+          idempotency_key: body.idempotency_key,
+          change: {
+            action: "renew",
+            days: plan.terms.validity_days,
+            price: plan.terms.price,
+            currency: plan.terms.currency,
+          },
+        }),
+      });
+    }
     const resource = exits.find((item) => item.id === body.exit_id);
     if (
       plan.terms.resource_type === "dedicated" &&
@@ -481,7 +504,9 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
     }
     service.revision++;
     service.sync_pending = true;
-    const plan = plans.find((item) => item.id === service.plan_id)!;
+    const plan =
+      plans.find((item) => item.id === service.plan_id) ||
+      plans[service.resource_type === "dedicated" ? 1 : 0];
     const order: ServiceOrder = {
       id: id(),
       user_id: service.user_id,
@@ -531,7 +556,9 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
     service.sync_confirmed_at = new Date().toISOString();
     service.revision++;
     requests.set(key, service);
-    const plan = plans.find((item) => item.id === service.plan_id)!;
+    const plan =
+      plans.find((item) => item.id === service.plan_id) ||
+      plans[service.resource_type === "dedicated" ? 1 : 0];
     const order: ServiceOrder = {
       id: id(),
       user_id: service.user_id,
@@ -571,7 +598,9 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
     }
     service.revision++;
     requests.set(key, service);
-    const plan = plans.find((item) => item.id === service.plan_id)!;
+    const plan =
+      plans.find((item) => item.id === service.plan_id) ||
+      plans[service.resource_type === "dedicated" ? 1 : 0];
     const order = {
       id: id(),
       user_id: service.user_id,
@@ -616,7 +645,11 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
     const rows = services.filter(
       (item) => item.user_id === (route === "/services" ? demoOwner : owner)
     );
-    return { ok: true, services: rows.slice(offset, offset + limit), total: rows.length };
+    const visible =
+      route === "/services" && url.searchParams.get("connectable") === "true"
+        ? rows.filter((item) => item.status === "active" && !item.sync_pending)
+        : rows;
+    return { ok: true, services: visible.slice(offset, offset + limit), total: visible.length };
   }
   return undefined;
 }

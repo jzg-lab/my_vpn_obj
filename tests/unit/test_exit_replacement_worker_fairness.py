@@ -100,14 +100,6 @@ class ExitReplacementWorkerFairnessTests(ServiceChangeTestCase):
 
     async def check_fairness(self, *, unknown: bool) -> None:
         async with self.sessions.begin() as session:
-            dedicated = await save_plan(
-                session,
-                terms=sample_terms(
-                    resource_type="dedicated", squad_uuids=[], resource_pool="private"
-                ),
-                enabled=True,
-                actor_id=1,
-            )
             self.plan = await save_plan(
                 session, terms=sample_terms(squad_uuids=[uid(101)]), enabled=True, actor_id=1
             )
@@ -127,6 +119,14 @@ class ExitReplacementWorkerFairnessTests(ServiceChangeTestCase):
         services = []
         for index in range(50):
             async with self.sessions.begin() as session:
+                dedicated = await save_plan(
+                    session,
+                    terms=sample_terms(
+                        resource_type="dedicated", squad_uuids=[], resource_pool="private"
+                    ),
+                    enabled=True,
+                    actor_id=1,
+                )
                 service, _, _ = await activate_service(
                     session,
                     user_id=1,

@@ -3,7 +3,7 @@
 import asyncio
 import os
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from typing import cast
 from unittest.mock import AsyncMock, patch
@@ -39,6 +39,7 @@ from db.migrator.chain_0116_service_operation_executions import _upgrade as upgr
 from db.migrator.chain_0117_exit_replacement import _upgrade as upgrade_exit_replacement
 from db.migrator.chain_0118_resource_operations import _upgrade as upgrade_resource_operations
 from db.migrator.chain_0119_account_operations import _upgrade as upgrade_account_operations
+from db.migrator.chain_0125_service_weekly_traffic import _upgrade as upgrade_weekly_traffic
 from db.models import Base, User
 from db.resource_operation_models import ResourceOperation
 from db.service_models import (
@@ -119,6 +120,7 @@ def scenario(run: Callable[[async_sessionmaker[AsyncSession]], Awaitable[None]])
                 await connection.run_sync(upgrade_resource_operations)
                 await connection.run_sync(upgrade_account_operations)
                 await connection.run_sync(upgrade_account_operations)
+                await connection.run_sync(upgrade_weekly_traffic)
                 account_columns, access_columns = await connection.run_sync(
                     lambda conn: (
                         {
@@ -194,7 +196,7 @@ def test_concurrent_retries_create_exactly_one_service_and_order() -> None:
         async with factory.begin() as session:
             plan = await save_plan(session, terms=sample_terms(), enabled=True, actor_id=1)
 
-        async def create() -> tuple[str, bool]:
+        async def create(key: str = "same-request") -> tuple[str, bool]:
             async with factory.begin() as session:
                 service, _, duplicate = await activate_service(
                     session,
@@ -202,7 +204,7 @@ def test_concurrent_retries_create_exactly_one_service_and_order() -> None:
                     actor_id=1,
                     plan_id=plan.id,
                     expected_revision=1,
-                    idempotency_key="same-request",
+                    idempotency_key=key,
                 )
                 return service.id, duplicate
 
@@ -211,6 +213,20 @@ def test_concurrent_retries_create_exactly_one_service_and_order() -> None:
         assert sum(not duplicate for _, duplicate in results) == 1
         async with factory() as session:
             assert await session.scalar(select(func.count()).select_from(ServiceOrder)) == 1
+
+        async with factory() as session:
+            original = await session.get(UserService, results[0][0])
+            assert original
+            expiry = original.expires_at
+        renewals = await asyncio.gather(*(create(key) for key in ("period-a", "period-b") * 3))
+        assert {service_id for service_id, _ in renewals} == {results[0][0]}
+        assert sum(not replay for _, replay in renewals) == 2
+        async with factory() as session:
+            renewed = await session.get(UserService, results[0][0])
+            assert renewed and renewed.expires_at == expiry + timedelta(
+                days=2 * plan.terms["validity_days"]
+            )
+            assert await session.scalar(select(func.count()).select_from(ServiceOrder)) == 3
 
     scenario(run)
 

@@ -112,13 +112,13 @@ describe("independent service presentation", () => {
   it("does not treat an unknown status as active", () => {
     expect(serviceStatusKey("new_state")).toBe("wa_services_status_unknown");
   });
-  it.each(["trial", "install", "devices", "invite", "partner", "payment-history", "checkout"])(
+  it.each(["trial", "devices", "invite", "partner", "payment-history", "checkout"])(
     "redirects old %s pages to independent services",
     (screen) => {
       expect(independentServiceScreen(screen)).toBe("home");
     }
   );
-  it.each(["services", "settings", "security", "notifications", "support", "admin"])(
+  it.each(["install", "services", "settings", "security", "notifications", "support", "admin"])(
     "keeps %s usable",
     (screen) => {
       expect(independentServiceScreen(screen)).toBe(screen);

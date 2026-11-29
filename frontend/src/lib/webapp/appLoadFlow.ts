@@ -32,6 +32,7 @@ export type InitialLoadRoute = {
 
 export type LoadedWebappRouteInput = {
   fallbackAdminSection: string;
+  independentServices?: boolean;
   partnerProgramPreview?: boolean;
   payload: WebappRecord;
   preservedAdminSection?: string | null;
@@ -90,6 +91,7 @@ export function resolveInitialLoadRoute({
 
 export function resolveLoadedWebappRoute({
   fallbackAdminSection,
+  independentServices = false,
   partnerProgramPreview = false,
   payload,
   preservedAdminSection = null,
@@ -103,7 +105,8 @@ export function resolveLoadedWebappRoute({
   const referralProgramEnabled = settings.referral_program_enabled !== false;
   const section = resolveAvailableWebappSection({
     devicesEnabled: Boolean(settings.my_devices_enabled),
-    installGuidesAvailable: Boolean(settings.subscription_guides_enabled && subscription.active),
+    installGuidesAvailable:
+      independentServices || Boolean(settings.subscription_guides_enabled && subscription.active),
     isAdmin,
     partnerProgramEnabled,
     referralProgramEnabled,

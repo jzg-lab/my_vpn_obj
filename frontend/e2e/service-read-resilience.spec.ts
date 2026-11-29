@@ -41,7 +41,7 @@ for (const surface of surfaces) {
     if (surface === "customer")
       await root.locator(":scope > details:not([data-customer-relations]) > summary").click();
     await expect(root).toContainText(service.name);
-    await expect(root).toContainText("23 GiB");
+    await expect(root).toContainText(surface === "user" ? "77 GiB" : "23 GiB");
     await page.clock.setFixedTime(new Date("2026-10-25T03:00:00Z"));
     fixture.state.failure = fixture.state.detailFailure = 503;
     await fixture.refresh();
@@ -76,11 +76,10 @@ for (const surface of surfaces) {
         "data-service-id",
         service.id
       );
-      await expect(root.locator(".service-id")).toContainText(service.id.slice(-8));
-      await expect(root.locator(".service-id")).toHaveAttribute("title", service.id);
+      await expect(root.locator(".service-id")).toHaveCount(0);
     } else await expect(root).toContainText(service.id);
-    await expect(root).toContainText("23 GiB");
-    await expect(root).toContainText(displayTime(time));
+    await expect(root).toContainText(surface === "user" ? "77 GiB" : "23 GiB");
+    if (surface !== "user") await expect(root).toContainText(displayTime(time));
     if (surface === "customer" || surface === "detail") {
       await expect(
         root.getByRole("button", { name: fixture.label("services_manage"), exact: true })
@@ -102,8 +101,8 @@ for (const surface of surfaces) {
     fixture.state.observedAt = nextTime;
     await fixture.refresh();
     await expect(root.getByRole("alert")).toHaveCount(0);
-    await expect(root).toContainText("31 GiB");
-    await expect(root).toContainText(displayTime(nextTime));
+    await expect(root).toContainText(surface === "user" ? "69 GiB" : "31 GiB");
+    if (surface !== "user") await expect(root).toContainText(displayTime(nextTime));
     if (surface === "user")
       await expect(root.locator(".admin-pagination-summary")).toContainText("53");
     else if (surface !== "detail")
@@ -144,7 +143,7 @@ for (const surface of surfaces) {
       await expect(fixture.root().getByRole("alert").first()).toContainText(
         displayTime(surface === "global" ? time : "2026-10-25T02:00:00Z")
       );
-      await expect(fixture.root()).toContainText("23 GiB");
+      await expect(fixture.root()).toContainText(surface === "user" ? "77 GiB" : "23 GiB");
       await expect(fixture.root().getByRole("alert").first()).not.toContainText(
         displayTime("2026-10-25T03:00:00Z")
       );
