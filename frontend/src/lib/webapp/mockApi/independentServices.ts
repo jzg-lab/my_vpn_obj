@@ -122,6 +122,7 @@ let demoOwner = 0;
 let consoleOperations = createConsoleServiceOperationsDemo();
 let exitReplacement = createExitReplacementDemo();
 const requests = new Map<string, UserService>();
+const activationReceipts = new Map<string, { fingerprint: string; order: ServiceOrder }>();
 const id = () => crypto.randomUUID().replaceAll("-", "");
 
 export function seedIndependentServicesDemo(owner: number, empty = false) {
@@ -353,25 +354,40 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
     const body = jsonBody(options) as components["schemas"]["ServiceActivationBody"];
     const key = `${body.user_id}:${body.idempotency_key}`;
     const previous = requests.get(key);
-    if (previous)
-      return {
-        ok: true,
-        service: previous,
-        duplicate: true,
-        order: orders.find((item) => item.service_id === previous.id),
-      };
+    const fingerprint = JSON.stringify([
+      body.plan_id,
+      body.expected_revision,
+      body.exit_id ?? null,
+      body.renew_service_id ?? null,
+    ]);
+    if (previous) {
+      const receipt = activationReceipts.get(key);
+      return receipt?.fingerprint === fingerprint
+        ? { ok: true, service: previous, duplicate: true, order: receipt.order }
+        : { ok: false, error: "idempotency_conflict" };
+    }
     const plan = plans.find((item) => item.id === body.plan_id);
     if (!plan?.enabled) return { ok: false, error: "plan_disabled" };
     if (plan.revision !== body.expected_revision)
       return { ok: false, error: "plan_revision_changed" };
-    const existing = services.find(
-      (item) => item.user_id === body.user_id && item.plan_id === plan.id
+    const matches = services.filter(
+      (service) => service.plan_id === plan.id && service.user_id === body.user_id
     );
+    if (!body.renew_service_id && matches.length > 1)
+      return { ok: false, error: "renewal_target_required" };
+    const existing = body.renew_service_id
+      ? matches.find((item) => item.id === body.renew_service_id)
+      : matches[0];
+    if (body.renew_service_id && !existing) return { ok: false, error: "service_not_found" };
     if (existing) {
-      if (existing.desired_status === "cancelled")
+      if (existing.connection_state === "revoked" || existing.desired_status === "cancelled")
         return { ok: false, error: "service_not_editable" };
-      if (body.exit_id) return { ok: false, error: "exit_unavailable" };
-      return independentServicesDemoResponse(`/admin/services/${existing.id}/changes`, {
+      if (
+        body.exit_id &&
+        !exits.some((exit) => exit.id === body.exit_id && exit.service_id === existing.id)
+      )
+        return { ok: false, error: "exit_unavailable" };
+      const renewed = independentServicesDemoResponse(`/admin/services/${existing.id}/changes`, {
         method: "POST",
         body: JSON.stringify({
           user_id: body.user_id,
@@ -384,7 +400,9 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
             currency: plan.terms.currency,
           },
         }),
-      });
+      }) as { ok: boolean; order: ServiceOrder };
+      if (renewed.ok) activationReceipts.set(key, { fingerprint, order: renewed.order });
+      return renewed;
     }
     const resource = exits.find((item) => item.id === body.exit_id);
     if (
@@ -461,6 +479,7 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
         fulfillment: "manual",
       },
     };
+    activationReceipts.set(key, { fingerprint, order });
     orders.unshift(order);
     return { ok: true, service, duplicate: false, order };
   }
@@ -649,6 +668,8 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
       route === "/services" && url.searchParams.get("connectable") === "true"
         ? rows.filter((item) => item.status === "active" && !item.sync_pending)
         : rows;
+    if (route === "/services" && url.searchParams.get("count_only") === "true")
+      return { ok: true, services: [], total: visible.length };
     return { ok: true, services: visible.slice(offset, offset + limit), total: visible.length };
   }
   return undefined;

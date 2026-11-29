@@ -228,8 +228,54 @@ class UserServicesTests(ServiceDatabaseTestCase):
                 assert total == 1 and rows[0][0].id == current.id
             _, total = await list_services(session, user_id=1, limit=1, offset=1)
             assert total == 2
-        renewed, _, _ = await self.activate("legacy-renew", same_plan=True)
-        assert renewed.id == current.id
+        with pytest.raises(ServiceConflict, match="renewal_target_required"):
+            await self.activate("legacy-renew", same_plan=True)
+
+    async def test_current_template_renews_selected_service_once_and_keeps_usage(self) -> None:
+        first, _, _ = await self.activate()
+        other, _, _ = await self.activate("legacy")
+        async with self.sessions.begin() as session:
+            await save_plan(
+                session,
+                plan_id=self.plan.id,
+                expected_revision=1,
+                terms=sample_terms(validity_days=30, price="7"),
+                enabled=True,
+                actor_id=1,
+            )
+            row = await session.get(UserService, first.id)
+            assert row
+            row.used_bytes = 123
+            row.desired_status = "paused"
+            legacy = await session.get(UserService, other.id)
+            assert legacy
+            legacy.plan_id = self.plan.id
+        async with self.sessions.begin() as session:
+
+            async def renew(target: str | None):
+                return await activate_service(
+                    session,
+                    user_id=1,
+                    actor_id=1,
+                    plan_id=self.plan.id,
+                    expected_revision=2,
+                    idempotency_key="renew",
+                    renew_service_id=target,
+                )
+
+            with pytest.raises(ServiceConflict, match="renewal_target_required"):
+                await renew(None)
+            with pytest.raises(ServiceConflict, match="service_not_found"):
+                await renew("f" * 32)
+            service, order, duplicate = await renew(first.id)
+            assert not duplicate and order.kind == "renew" and service.id == first.id
+            assert service.expires_at == first.expires_at + timedelta(days=30)
+            assert service.used_bytes == 123 and service.desired_status == "paused"
+            assert order.snapshot["renewal_plan_revision"] == 2
+            _, same, duplicate = await renew(first.id)
+            assert duplicate and same.id == order.id
+            untouched = await session.get(UserService, other.id)
+            assert untouched and untouched.revision == other.revision
 
     async def test_revision_conflict_does_not_create_service(self) -> None:
         async with self.sessions.begin() as session:
@@ -300,7 +346,11 @@ class UserServicesTests(ServiceDatabaseTestCase):
             plan = await save_plan(
                 session,
                 terms=sample_terms(
-                    resource_type="dedicated", squad_uuids=[], resource_pool="private"
+                    resource_type="dedicated",
+                    traffic_rule="monthly",
+                    validity_days=30,
+                    squad_uuids=[],
+                    resource_pool="private",
                 ),
                 enabled=True,
                 actor_id=1,
@@ -342,6 +392,51 @@ class UserServicesTests(ServiceDatabaseTestCase):
             out = UserServiceOut.from_orm_service(first, connection, resource)
             assert out.status == "pending" and not out.exit_verified
             assert out.exit_ip == "192.0.2.1"
+
+        async with self.sessions.begin() as session:
+            await save_plan(
+                session,
+                plan_id=plan.id,
+                expected_revision=1,
+                terms=sample_terms(
+                    resource_type="dedicated",
+                    traffic_rule="monthly",
+                    validity_days=90,
+                    squad_uuids=[],
+                    resource_pool="private",
+                ),
+                enabled=True,
+                actor_id=1,
+            )
+            after_expiry = first.expires_at + timedelta(days=5)
+            old_identity = await session.get(ServiceConnection, first.id)
+            assert old_identity
+            renewed, order, duplicate = await activate_service(
+                session,
+                user_id=1,
+                actor_id=1,
+                plan_id=plan.id,
+                expected_revision=2,
+                idempotency_key="renew-ip",
+                now=after_expiry,
+            )
+            assert not duplicate and renewed.id == first.id and order.kind == "renew"
+            assert renewed.expires_at == after_expiry + timedelta(days=90)
+            assert renewed.terms["validity_days"] == 30
+            assert renewed.starts_at.replace(tzinfo=UTC) == first.starts_at
+            assert (
+                renewed.cycle_started_at
+                and renewed.cycle_started_at.replace(tzinfo=UTC) == first.cycle_started_at
+            )
+            assert (
+                renewed.cycle_ends_at
+                and renewed.cycle_ends_at.replace(tzinfo=UTC) == first.cycle_ends_at
+            )
+            assert (
+                await session.scalars(select(ServiceConnection))
+            ).one().username == old_identity.username
+            resource = await session.get(DedicatedExit, resource_id)
+            assert resource and resource.service_id == first.id
 
     async def test_rollback_discards_order_connection_and_service_together(self) -> None:
         async with self.sessions() as session:
@@ -454,6 +549,16 @@ class UserServicesTests(ServiceDatabaseTestCase):
             assert (await response.json())["services"] == []
             response = await client.get("/api/services", headers=admin_headers)
             assert (await response.json())["total"] == 1
+            count_path = "/api/services?count_only=true"
+            assert await (await client.get(count_path, headers=admin_headers)).json() == {
+                "ok": True,
+                "services": [],
+                "total": 1,
+            }
+            assert (
+                await (await client.get(count_path + "&user_id=1", headers=user_headers)).json()
+            )["total"] == 0
+            assert (await client.get(count_path, headers=banned_headers)).status == 403
             assert (await client.get("/api/services?limit=0", headers=admin_headers)).status == 400
             assert (
                 await client.post(

@@ -12,6 +12,7 @@ from db.dal.resource_operations_dal import coordinate_resources, require_resourc
 from db.dal.service_operations_dal import enqueue_execution
 from db.dal.user_dal import lock_user_by_id
 from db.dal.user_services_dal import ServiceConflict
+from db.models import User
 from db.service_models import ServiceConnection, ServiceOrder, UserService
 
 
@@ -52,7 +53,35 @@ async def change_service(
         return service, previous, True
     if service is None or service.user_id != user_id:
         raise ServiceConflict("service_not_found", 404)
-    connection = await session.get(ServiceConnection, service_id, populate_existing=True)
+    return await apply_locked_change(
+        session,
+        service=service,
+        user=user,
+        actor_id=actor_id,
+        expected_revision=expected_revision,
+        command=command,
+        idempotency_key=idempotency_key,
+        change=change,
+        now=now,
+        usage_observation=usage_observation,
+    )
+
+
+async def apply_locked_change(
+    session: AsyncSession,
+    *,
+    service: UserService,
+    user: User,
+    actor_id: int,
+    expected_revision: int,
+    command: dict[str, object],
+    idempotency_key: str,
+    change: ServiceChange,
+    now: datetime,
+    usage_observation: tuple[int, int] | None = None,
+) -> tuple[UserService, ServiceOrder, bool]:
+    """Persist a new intent after the caller locks the owner and resolves idempotency."""
+    connection = await session.get(ServiceConnection, service.id, populate_existing=True)
     if (
         connection is None
         or connection.state == "revoked"
@@ -115,8 +144,8 @@ async def change_service(
     connection.sync_error = None
     order = ServiceOrder(
         id=uuid4().hex,
-        user_id=user_id,
-        request_owner_id=user_id,
+        user_id=user.user_id,
+        request_owner_id=user.user_id,
         service_id=service.id,
         actor_id=actor_id,
         kind=change.action,
@@ -137,6 +166,11 @@ async def change_service(
             "desired_status": service.desired_status,
             "revision": service.revision,
             "change": change.request_values(),
+            **(
+                {"renewal_plan_revision": command["expected_revision"]}
+                if "plan_id" in command
+                else {}
+            ),
             "fulfillment": "manual",
         },
         created_at=now,

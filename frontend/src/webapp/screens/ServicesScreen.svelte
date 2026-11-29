@@ -60,6 +60,9 @@
   let detail = $state<UserService | null>(null);
   let detailLoading = $state(false);
   let detailFailed = $state(false);
+  const visibleDetail = $derived(
+    detail ?? (detailLoading ? services.find((item) => item.id === selectedId) : null)
+  );
   let detailReadAt = $state("");
   let detailController: AbortController | undefined;
   let detailTrigger: HTMLElement | null = null;
@@ -323,7 +326,9 @@
         >{/if}
     </div>
     <Button variant="ghost" disabled={loading} onclick={() => revision++}
-      ><RefreshCw size={16} />{t("wa_services_refresh")}</Button
+      ><RefreshCw size={16} />{t(
+        loading && readAt ? "wa_services_refreshing" : "wa_services_refresh"
+      )}</Button
     >
   </div>
   <section
@@ -340,7 +345,11 @@
         <Button variant="secondary" onclick={() => revision++}>{t("wa_services_retry")}</Button
         ></Card
       >
-    {:else if loading}<Card><p role="status">{t("wa_loading")}</p></Card>{/if}
+    {:else if loading && !readAt}<Card
+        ><p role="status">
+          {t(tab === "services" ? "wa_services_loading_list" : "wa_services_loading_catalog")}
+        </p></Card
+      >{/if}
     {#if install && readAt && !failed}
       {#if !services.length}<Card
           ><p>{t("wa_services_connection_unavailable")}</p>
@@ -447,7 +456,7 @@
 
 <Dialog
   open={Boolean(selectedId)}
-  title={detail?.name || t("wa_services_details")}
+  title={visibleDetail?.name || t("wa_services_details")}
   closeLabel={t("wa_close")}
   focusKey={`${detailLoading}:${detailFailed}`}
   onclose={closeDetail}
@@ -459,50 +468,51 @@
         : t("wa_services_snapshot_unknown")}
     </p>
     <Button onclick={() => openDetail(selectedId)}>{t("wa_services_retry")}</Button>
-  {:else if detailLoading}<p role="status">{t("wa_loading")}</p>{/if}
-  {#if detail}
-    {@const reset = serviceResetState(detail)}
+  {:else if detailLoading}<p role="status">{t("wa_services_refreshing")}</p>{/if}
+  {#if visibleDetail}
+    {@const service = visibleDetail}
+    {@const reset = serviceResetState(service)}
     <div class="service-detail">
       <Badge
         wrap
-        variant={detail.status === "active"
+        variant={service.status === "active"
           ? "success"
-          : detail.status === "exhausted"
+          : service.status === "exhausted"
             ? "destructive"
-            : "muted"}>{t(serviceStatusKey(detail.status))}</Badge
+            : "muted"}>{t(serviceStatusKey(service.status))}</Badge
       >
-      {@render terms(detail)}
+      {@render terms(service)}
       <details class="service-explanation">
-        <summary>{t("wa_services_id")}: …{detail.id.slice(-8)}</summary>
+        <summary>{t("wa_services_id")}: …{service.id.slice(-8)}</summary>
         <CopyLinkField
-          value={detail.id}
+          value={service.id}
           inputLabel={t("wa_services_id")}
           copyLabel={t("wa_copy")}
           oncopy={copyText}
         />
       </details>
-      {#if detail.description}<p class="service-description">{detail.description}</p>{/if}
-      {@render serviceFacts(detail)}
+      {#if service.description}<p class="service-description">{service.description}</p>{/if}
+      {@render serviceFacts(service)}
       <dl class="service-facts">
         <div>
           <dt>{t("wa_services_started")}</dt>
-          <dd>{serviceDate(detail.starts_at)}</dd>
+          <dd>{serviceDate(service.starts_at)}</dd>
         </div>
-        {#if detail.resource_type === "dedicated"}<div>
+        {#if service.resource_type === "dedicated"}<div>
             <dt>{t("wa_services_exit")}</dt>
             <dd>
-              {detail.exit_ip || "—"} · {t(
-                detail.exit_verified ? "wa_services_exit_verified" : "wa_services_exit_pending"
+              {service.exit_ip || "—"} · {t(
+                service.exit_verified ? "wa_services_exit_verified" : "wa_services_exit_pending"
               )}
             </dd>
           </div>{/if}
       </dl>
-      {#if !detailLoading && !detailFailed}{@render nextStep(detail, true)}{/if}
-      {#if !detailLoading && !detailFailed && detail.status === "active" && !detail.sync_pending}
-        {#key detail.id}<ServiceSubscription {api} {t} serviceId={detail.id} />{/key}
-      {:else}<p>
+      {#if !detailLoading && !detailFailed}{@render nextStep(service, true)}{/if}
+      {#if !detailLoading && !detailFailed && service.status === "active" && !service.sync_pending}
+        {#key service.id}<ServiceSubscription {api} {t} serviceId={service.id} />{/key}
+      {:else if !detailLoading}<p>
           {t(
-            detail.status === "pending"
+            service.status === "pending"
               ? "wa_services_connection_pending"
               : "wa_services_connection_unavailable"
           )}
@@ -510,7 +520,7 @@
       {/if}
       <details class="service-explanation">
         <summary>{t("wa_services_explanation")}</summary>
-        {#if detail.traffic_rule === "monthly" && reset !== "expires_first" && reset !== "ended"}<p
+        {#if service.traffic_rule === "monthly" && reset !== "expires_first" && reset !== "ended"}<p
             class="service-sync"
           >
             {t("wa_services_monthly_hint")}

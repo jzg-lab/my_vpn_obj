@@ -49,7 +49,9 @@ for (const width of [1440, 390]) {
     expect(errors).toEqual([]);
   });
 
-  test(`repeat booking extends one service at ${width}px`, async ({ page }, testInfo) => {
+  test(`repeat activation renews the existing service at ${width}px`, async ({
+    page,
+  }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(adminUrl("users"));
@@ -65,15 +67,16 @@ for (const width of [1440, 390]) {
       await expect(submit).toBeDisabled();
       await select(page, "Выберите тариф", "Demo total");
       const preflight = dialog.getByRole("region", { name: "Проверка перед активацией" });
-      await expect(preflight).toContainText(
-        count === 1
-          ? "Можно создать запись услуги, ожидающей выдачи."
-          : "Продление действующего тарифа"
-      );
-      await expect(preflight).toContainText("Готовность ресурсов: Неизвестно");
-      await expect(preflight).toContainText("Готовность к выдаче не подтверждена");
-      await expect(submit).toBeEnabled();
-      await submit.click();
+      if (count === 1) {
+        await expect(preflight).toContainText("Можно создать запись услуги, ожидающей выдачи.");
+        await expect(preflight).toContainText("Готовность ресурсов: Неизвестно");
+        await expect(preflight).toContainText("Готовность к выдаче не подтверждена");
+        await expect(submit).toBeEnabled();
+        await submit.click();
+      } else {
+        await expect(preflight).toHaveCount(0);
+        await dialog.getByRole("button", { name: "Продлить", exact: true }).click();
+      }
       await expect(dialog).toHaveCount(0);
       await expect(services.locator("tbody tr")).toHaveCount(1);
     }

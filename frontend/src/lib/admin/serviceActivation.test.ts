@@ -28,6 +28,7 @@ const body: ServiceActivation = {
   expected_revision: 2,
   idempotency_key: "stable-request",
   exit_id: null,
+  renew_service_id: null,
 };
 
 describe("activation retry", () => {

@@ -38,9 +38,6 @@ const providerLogosTargetDir = path.join(siteRoot, "public", "provider-logos");
 const fontsSourceDir = path.join(frontendRoot, "public", "fonts");
 const fontsTargetDir = path.join(siteRoot, "public", "fonts");
 const runtimeBase = "/demo/runtime";
-const installGuidesConfigUrl =
-  "https://raw.githubusercontent.com/legiz-ru/my-remnawave/main/sub-page/subpage-config/multiapp.json";
-const installGuidesConfigRetries = 3;
 const isWindows = process.platform === "win32";
 const npmExecPath = process.env.npm_execpath || "";
 
@@ -193,10 +190,6 @@ async function assertModuleGraphIsComplete(entryNames) {
   );
 }
 
-function wait(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
 function jsonScriptPayload(value) {
   return JSON.stringify(value).replace(/</g, "\\u003c");
 }
@@ -212,31 +205,6 @@ async function demoI18nPayload() {
     en: JSON.parse(en),
     "zh-hans": JSON.parse(zhHans),
   });
-}
-
-async function installGuidesConfigPayload() {
-  let lastError;
-
-  for (let attempt = 1; attempt <= installGuidesConfigRetries; attempt += 1) {
-    try {
-      const response = await fetch(installGuidesConfigUrl, {
-        headers: { accept: "application/json" },
-      });
-      if (!response.ok) {
-        throw new Error(
-          `Unable to download demo install guides config (${response.status} ${response.statusText})`,
-        );
-      }
-      const config = await response.json();
-      return `${JSON.stringify(config, null, 2)}\n`;
-    } catch (error) {
-      lastError = error;
-      if (attempt === installGuidesConfigRetries) break;
-      await wait(500 * attempt);
-    }
-  }
-
-  throw lastError;
 }
 
 async function appHtml() {
@@ -296,12 +264,9 @@ const [, , , , bundleChunkNames] = await Promise.all([
   copyDirectory(providerLogosSourceDir, providerLogosTargetDir),
   copyDirectory(fontsSourceDir, fontsTargetDir),
   writeFile(path.join(runtimeDir, "app", "index.html"), html, "utf8"),
-  installGuidesConfigPayload().then((payload) =>
-    writeFile(
-      path.join(runtimeDir, "subscription-guides-config.json"),
-      payload,
-      "utf8",
-    ),
+  copyFile(
+    path.join(repoRoot, "backend/config/defaults/subscription_page_multiapp.json"),
+    path.join(runtimeDir, "subscription-guides-config.json"),
   ),
   copyFile(
     path.join(repoRoot, "deploy", "examples", "independent-services-guides.json"),

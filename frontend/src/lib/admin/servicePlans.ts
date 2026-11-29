@@ -116,6 +116,7 @@ export function serviceErrorKey(failure: unknown): string {
     "services_invalid_terms",
     "services_resource_required",
     "change_conflict",
+    "renewal_target_required",
     "change_unavailable",
     "services_storage_failed",
     "service_not_deliverable",

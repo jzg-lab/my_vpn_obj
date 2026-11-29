@@ -152,7 +152,7 @@ for (const language of ["en", "ru", "zh-hans"]) {
         name: label("console_nodes_window_label"),
         exact: true,
       });
-      await expect(section.locator("tbody tr")).toHaveCount(1);
+      await expect(section.locator("[data-node-card-id]")).toHaveCount(1);
       await expect(section.locator(".admin-list-toolbar-summary strong")).toHaveText("26");
       await selector.focus();
       await page.keyboard.press("Enter");
@@ -174,6 +174,9 @@ for (const language of ["en", "ru", "zh-hans"]) {
       await selector.click();
       await option.click();
       await expect(page).toHaveURL(/nodes_traffic_window=7d/);
+      await section
+        .getByRole("button", { name: label("console_nodes_view_table"), exact: true })
+        .click();
       await expect(section.locator("td[data-window-quality]")).toHaveText("7 KiB");
       await expect(section.locator("[data-traffic-boundaries]")).toContainText(
         "2026-10-18 00:00:00.000 UTC"
@@ -184,6 +187,9 @@ for (const language of ["en", "ru", "zh-hans"]) {
       expect(Object.fromEntries(new URL(listRequest, "https://fixture.test").searchParams)).toEqual(
         { q: "node", status: "all", page: "1", page_size: "25", traffic_window: "7d" }
       );
+      await section
+        .getByRole("button", { name: label("console_nodes_view_cards"), exact: true })
+        .click();
       await section
         .locator("[data-node-card-id]")
         .getByRole("button", { name: /Window node 25/ })
@@ -215,7 +221,7 @@ for (const language of ["en", "ru", "zh-hans"]) {
       await expect(
         section.getByRole("textbox", { name: label("console_nodes_search") })
       ).toHaveValue("node");
-      await expect(section.locator("tbody tr")).toHaveCount(1);
+      await expect(section.locator("[data-node-card-id]")).toHaveCount(1);
       await expect(page).toHaveURL(/nodes_page=1/);
       await expect(selector).toHaveText(label("console_nodes_window_30d"));
       await page.goBack();
@@ -250,6 +256,9 @@ for (const mode of ["stale", "unavailable", "unconfigured", "invalid"] as const)
     await page.goto(url);
     const section = page.locator(".console-nodes");
     await expect(section.locator(".admin-list-toolbar-summary strong")).toHaveText("26");
+    await section
+      .getByRole("button", { name: label("console_nodes_view_table"), exact: true })
+      .click();
     await expect(section.locator("tbody tr")).toHaveCount(25);
     const evidence = section.locator(".window-evidence");
     await expect(evidence).toContainText(
@@ -291,6 +300,9 @@ test("a late seven-day response cannot overwrite the selected thirty-day window"
     name: label("console_nodes_window_label"),
     exact: true,
   });
+  await section
+    .getByRole("button", { name: label("console_nodes_view_table"), exact: true })
+    .click();
   await expect(section.locator("tbody tr")).toHaveCount(25);
   await page.evaluate(() => {
     (window as TrafficWindow).nodeTrafficHarness.delaySevenDays = true;

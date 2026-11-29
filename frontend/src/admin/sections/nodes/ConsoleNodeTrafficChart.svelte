@@ -8,12 +8,14 @@
     nodes,
     stale = false,
     comparison = false,
+    pending = false,
     at,
     onNode,
   }: {
     nodes: ConsoleNodesPage | null;
     stale?: boolean;
     comparison?: boolean;
+    pending?: boolean;
     at: ConsoleNodesTranslate;
     onNode: (id: string) => void;
   } = $props();
@@ -55,7 +57,9 @@
     {#if stale}<AdminBadge variant="warning">{at("console_stale")}</AdminBadge>{/if}
   </header>
   <p>{at("console_node_daily_scope")}</p>
-  {#if hasSamples}<AdminMetricChart
+  {#if pending}<p role="status">
+      {at("console_node_metrics_loading")}
+    </p>{:else if hasSamples}<AdminMetricChart
       title={at(comparison ? "console_node_daily_traffic" : "console_visual_daily")}
       labels={dates.map((date) => date.slice(5))}
       {series}
@@ -66,7 +70,7 @@
       tableLabel={at("console_visual_table")}
       timeLabel={at("console_visual_day")}
     />{:else}<p role="status">{at("console_visual_history_missing")}</p>{/if}
-  {#if comparison}<ul class="metric-bars" aria-label={at("console_ops_traffic_title")}>
+  {#if comparison && !pending}<ul class="metric-bars" aria-label={at("console_ops_traffic_title")}>
       {#each nodes?.nodes ?? [] as node (node.id)}
         {@const value =
           nodeWindowTrafficQuality(node, nodes?.traffic) === "reported"

@@ -1,6 +1,7 @@
 """Preparing a service identity cannot leak legacy quotas or orphan remote access."""
 
 from datetime import UTC, datetime, timedelta
+from itertools import count
 from typing import Any, cast
 from unittest.mock import AsyncMock, patch
 from uuid import UUID
@@ -52,7 +53,7 @@ class ServiceProvisioningTests(ServiceDatabaseTestCase):
     async def test_local_refusals_cannot_starve_the_next_remote_candidate(self) -> None:
         with patch(
             "db.dal.user_services_dal.uuid4",
-            side_effect=[UUID(int=index) for index in range(1, 157)],
+            side_effect=(UUID(int=index) for index in count(1)),
         ):
             for index in range(51):
                 await self.activate(f"blocked:{index}", user_id=2)

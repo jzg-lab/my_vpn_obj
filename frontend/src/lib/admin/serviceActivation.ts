@@ -28,12 +28,15 @@ export function pendingServiceActivation(
   ) {
     throw new Error("Invalid pending activation");
   }
+  const target = "renew_service_id" in value ? value.renew_service_id : null;
+  if (target !== null && typeof target !== "string") throw new Error("Invalid renewal target");
   return {
     user_id: userId,
     plan_id: value.plan_id,
     expected_revision: value.expected_revision,
     idempotency_key: value.idempotency_key,
     exit_id: value.exit_id,
+    renew_service_id: target,
   };
 }
 
@@ -62,6 +65,11 @@ export async function submitServiceActivation(
     "idempotency_conflict",
     "idempotency_owner_changed",
     "invalid_payload",
+    "renewal_target_required",
+    "service_not_found",
+    "service_not_editable",
+    "invalid_renewal_date",
+    "resource_operation_in_progress",
   ]);
   if ("error" in response && rejected.has(String(response.error)))
     storage.removeItem(storageKey(body.user_id));

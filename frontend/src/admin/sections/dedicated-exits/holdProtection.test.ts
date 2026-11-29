@@ -163,8 +163,8 @@ describe("actual ownership and evidence consumers", () => {
     expect(source).toContain(
       "exits.filter((item) => exitAvailable(item, plan?.terms.resource_pool))"
     );
-    expect(source).toContain("!exitId || availableExits.some");
-    expect(source).toContain("!pending && plan && !loading && exitSelectionValid");
+    expect(source).toContain('plan.terms.resource_type !== "dedicated" || selectedExit');
+    expect(source).toContain("availableExits.find((item) => item.id === exitId)");
     expect(source).toContain("items={availableExits.map");
     expect(source).toContain("pending ||");
     expect(source).toContain("submitServiceActivation(api, sessionStorage, body)");

@@ -398,7 +398,7 @@ async def refresh_overrides_from_db(
 
     try:
         async with async_session_factory() as session:
-            overrides = await app_settings_dal.get_all_overrides(session)
+            overrides = await app_settings_dal.get_all_overrides(session, keys=keys)
     except Exception as exc:
         logger.warning("Could not refresh setting overrides from DB: %s", exc)
         return 0
@@ -443,7 +443,6 @@ async def refresh_overrides_from_db(
                         settings.model_fields_set.discard(attr_name)
         except Exception as exc:
             logger.warning("Failed to restore env defaults while refreshing overrides: %s", exc)
-        overrides = {key: value for key, value in overrides.items() if key in keys}
     return apply_overrides(settings, overrides)
 
 

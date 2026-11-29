@@ -55,6 +55,7 @@ class ServiceActivationBody(HttpBodyModel):
     plan_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     expected_revision: int = Field(gt=0, strict=True)
     idempotency_key: str = Field(min_length=1, max_length=128)
+    renew_service_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
     exit_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
 
 

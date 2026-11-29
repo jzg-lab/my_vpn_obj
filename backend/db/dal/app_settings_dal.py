@@ -34,8 +34,13 @@ def _decode(raw: str | None) -> Any:
         return raw
 
 
-async def get_all_overrides(session: AsyncSession) -> dict[str, Any]:
-    rows = (await session.execute(select(AppSettingOverride))).scalars().all()
+async def get_all_overrides(
+    session: AsyncSession, *, keys: set[str] | None = None
+) -> dict[str, Any]:
+    stmt = select(AppSettingOverride)
+    if keys is not None:
+        stmt = stmt.where(AppSettingOverride.key.in_(keys))
+    rows = (await session.execute(stmt)).scalars().all()
     return {row.key: _decode(row.value) for row in rows}
 
 

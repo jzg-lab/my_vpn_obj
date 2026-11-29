@@ -17,6 +17,7 @@
     onOpenNode,
     traffic,
     source,
+    pending = false,
     stale = false,
   }: {
     nodes: ConsoleNode[];
@@ -24,6 +25,7 @@
     onOpenNode?: (id: string) => void;
     traffic?: ConsoleNodeTraffic | null;
     source?: ConsoleNodeSource;
+    pending?: boolean;
     stale?: boolean;
   } = $props();
 </script>
@@ -70,7 +72,7 @@
         <td data-label={at("console_nodes_address")}
           >{node.address ?? at("console_unknown")}<small
             >{at("console_nodes_country")}: {consoleNodeCountryLabel(node.country_code) ??
-              at("console_unknown")}</small
+              at(pending ? "loading" : "console_unknown")}</small
           >{#if node.region}<small>{at("console_nodes_region")}: {node.region}</small>{/if}
           {#if node.provider}<small>{at("console_nodes_provider")}: {node.provider}</small>{/if}</td
         >
@@ -89,8 +91,13 @@
         </td>
         {#if traffic !== undefined}
           {@const quality = nodeWindowTrafficQuality(node, traffic)}
-          <td data-label={at("console_nodes_window_traffic")} data-window-quality={quality}>
-            {#if quality === "reported" && node.window_traffic_bytes !== null}
+          <td
+            data-label={at("console_nodes_window_traffic")}
+            data-window-quality={pending ? "loading" : quality}
+          >
+            {#if pending}{at(
+                "loading"
+              )}{:else if quality === "reported" && node.window_traffic_bytes !== null}
               {serviceBytes(node.window_traffic_bytes)}
               {#if traffic?.availability === "stale"}<small
                   >{at("console_nodes_availability_stale")}</small

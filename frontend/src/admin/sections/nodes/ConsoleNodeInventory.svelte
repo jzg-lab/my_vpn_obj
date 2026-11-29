@@ -12,6 +12,7 @@
     nodes,
     source,
     traffic,
+    pending = false,
     stale = false,
     compact = false,
     at,
@@ -21,6 +22,7 @@
     nodes: ConsoleNode[];
     source?: ConsoleNodeSource;
     traffic?: ConsoleNodeTraffic | null;
+    pending?: boolean;
     stale?: boolean;
     compact?: boolean;
     at: ConsoleNodesTranslate;
@@ -37,10 +39,12 @@
     >{at("console_nodes_view_table")}</AdminButton
   >
 </div>
-<div hidden={table}>
-  <ConsoleNodeCardGrid {compact} {nodes} {source} {traffic} {stale} {at} {onOpenNode} />
-</div>
-<div hidden={!table}><ConsoleNodeTable {nodes} {source} {traffic} {stale} {at} {onOpenNode} /></div>
+{#if !table}<div>
+    <ConsoleNodeCardGrid {compact} {nodes} {source} {traffic} {pending} {stale} {at} {onOpenNode} />
+  </div>
+{:else}<div>
+    <ConsoleNodeTable {nodes} {source} {traffic} {pending} {stale} {at} {onOpenNode} />
+  </div>{/if}
 
 <style>
   .inventory-view {

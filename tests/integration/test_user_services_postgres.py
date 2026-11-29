@@ -593,10 +593,13 @@ def test_ban_committed_while_activation_waits_prevents_grant() -> None:
         async with factory.begin() as session:
             plan = await save_plan(session, terms=sample_terms(), enabled=True, actor_id=1)
 
+        cached = asyncio.Event()
+
         async def create() -> None:
             async with factory.begin() as session:
                 cached_user = await session.get(User, 1)
                 assert cached_user and not cached_user.is_banned
+                cached.set()
                 await activate_service(
                     session,
                     user_id=1,
@@ -612,7 +615,7 @@ def test_ban_committed_while_activation_waits_prevents_grant() -> None:
             user.is_banned = True
             await session.flush()
             pending = asyncio.create_task(create())
-            await asyncio.sleep(0.05)
+            await asyncio.wait_for(cached.wait(), timeout=10)
             assert not pending.done()
         with pytest.raises(ServiceConflict, match="account_banned"):
             await pending

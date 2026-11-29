@@ -15,6 +15,7 @@ from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
 from sqlalchemy import delete, func, select
 
 from bot.app.web.admin_api_impl.auth import admin_auth_middleware
+from bot.app.web.admin_console_node_speed import NodeSpeedHistoryReader
 from bot.app.web.admin_console_nodes_panel import NodeInventoryReader
 from bot.app.web.admin_console_nodes_routes import setup_admin_console_nodes_routes
 from bot.app.web.context import PANEL_SERVICE, SESSION_FACTORY, SETTINGS
@@ -27,6 +28,7 @@ from config.settings import Settings
 from db.auth_models import AccountRole
 from db.dal.user_services_dal import save_plan
 from db.node_metadata_models import NodeMetadata
+from db.node_speed_models import NodeSpeedSample
 from db.service_models import (
     DedicatedExit,
     ServiceConnection,
@@ -155,6 +157,7 @@ class AdminConsoleNodesTests(ServiceDatabaseTestCase):
         service, _, _ = await self.activate()
         paths = [
             "/api/admin/console/nodes",
+            "/api/admin/console/nodes?inventory_only=true",
             f"/api/admin/console/nodes/{NODE}",
             f"/api/admin/console/services/{service.id}/resources",
         ]
@@ -213,6 +216,35 @@ class AdminConsoleNodesTests(ServiceDatabaseTestCase):
             assert (
                 await self.client.get("/api/admin/console/nodes?" + query, headers=self.admin)
             ).status == 400
+
+    async def test_speed_history_is_read_only_for_the_requested_detail(self) -> None:
+        async with self.sessions.begin() as session:
+            session.add_all(
+                [
+                    NodeSpeedSample(
+                        node_id=NODE, sampled_at=datetime.now(UTC), rx_bytes_per_second=12
+                    ),
+                    NodeSpeedSample(
+                        node_id=OTHER_NODE, sampled_at=datetime.now(UTC), tx_bytes_per_second=34
+                    ),
+                ]
+            )
+        reader = AsyncMock(wraps=NodeSpeedHistoryReader().attach)
+        with patch.object(NodeSpeedHistoryReader, "attach", reader):
+            response = await self.client.get("/api/admin/console/nodes", headers=self.admin)
+            assert response.status == 200
+            assert all(node["speed_history"] == [] for node in (await response.json())["nodes"])
+            reader.assert_not_awaited()
+            response = await self.client.get(f"/api/admin/console/nodes/{NODE}", headers=self.admin)
+            assert response.status == 200
+            body = await response.json()
+            reader.assert_awaited_once()
+            assert reader.await_args is not None
+            assert [node.id for node in reader.await_args.args[1]] == [NODE]
+            assert len(body["node"]["speed_history"]) == 1
+            sample = body["node"]["speed_history"][0]
+            assert sample["rx_bytes_per_second"] == 12
+            assert sample["tx_bytes_per_second"] is None
 
     async def test_local_node_metadata_is_saved_by_uuid_and_reused_in_all_node_views(self) -> None:
         response = await self.client.put(
@@ -325,6 +357,28 @@ class AdminConsoleNodesTests(ServiceDatabaseTestCase):
                     assert node["country_looked_up_at"] is not None
             assert lookup.await_count >= 3
         assert all(call.args[0] == "GET" for call in self.panel_request.await_args_list)
+
+    async def test_inventory_preview_skips_traffic_and_country_and_detail_locates_only_target(
+        self,
+    ) -> None:
+        with patch(
+            "bot.services.node_geolocation.NodeCountryReader.read",
+            new_callable=AsyncMock,
+            return_value=NodeCountry(),
+        ) as locate:
+            with patch.object(
+                self.panel, "get_nodes_bandwidth_usage", new_callable=AsyncMock
+            ) as traffic:
+                body = await (
+                    await self.client.get(
+                        "/api/admin/console/nodes?inventory_only=true", headers=self.admin
+                    )
+                ).json()
+                assert body["total"] == 2 and body["traffic"] is None
+                traffic.assert_not_awaited()
+                locate.assert_not_awaited()
+            await self.client.get(f"/api/admin/console/nodes/{NODE}", headers=self.admin)
+            locate.assert_awaited_once_with("192.0.2.1")
 
     async def test_public_lookup_ip_overrides_only_location_and_can_be_changed_and_cleared(
         self,

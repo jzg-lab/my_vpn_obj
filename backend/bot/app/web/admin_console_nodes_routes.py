@@ -37,7 +37,7 @@ from bot.app.web.route_contracts import (
     ok_envelope_for,
     register_contract,
 )
-from bot.services.node_geolocation import NodeCountry, NodeCountryReader
+from bot.services.node_geolocation import NodeCountryReader
 from bot.services.user_service_access import service_ready_for_delivery, service_status
 from config.service_plans import ServicePlanTerms
 from db.dal import node_metadata_dal
@@ -56,6 +56,7 @@ _COUNTRY_READER = web.AppKey("console_node_country", NodeCountryReader)
 class ConsoleNodesQuery(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
+    inventory_only: bool = False
     q: str = Field(default="", max_length=200)
     status: Literal["all", "online", "offline", "unknown"] = "all"
     page: int = Field(default=0, ge=0, le=1_000_000)
@@ -85,43 +86,33 @@ async def _attach_local_metadata(
         return nodes
     async with get_session_factory(request)() as session:
         metadata = await node_metadata_dal.list_for_nodes(session, [node.id for node in nodes])
-    countries: dict[str, NodeCountry] = {}
-
-    async def locate(node: ConsoleNodeOut) -> None:
+    for node in nodes:
         local = metadata.get(node.id)
-        if local is None or not local.country_code:
-            address = (local.country_lookup_ip if local else None) or node.address
-            countries[node.id] = await request.app[_COUNTRY_READER].read(address)
+        if local:
+            node.display_name = local.display_name
+            node.region = local.region
+            node.provider = local.provider
+            node.country_override = local.country_code
+            node.country_lookup_ip = local.country_lookup_ip
+            node.country_code = local.country_code
+            node.country_source = "manual" if local.country_code else "unknown"
+    return nodes
 
-    # Bound the whole batch as well as each lookup; geolocation cannot stall inventory.
+
+async def _locate_nodes(request: web.Request, nodes: list[ConsoleNodeOut]) -> None:
+    async def locate(node: ConsoleNodeOut) -> None:
+        if not node.country_override:
+            country = await request.app[_COUNTRY_READER].read(
+                node.country_lookup_ip or node.address
+            )
+            node.country_code = country.country_code
+            node.country_source = "geoip" if country.country_code else "unknown"
+            node.country_ip = country.ip
+            node.country_looked_up_at = country.looked_up_at
+
     with contextlib.suppress(TimeoutError):
         async with asyncio.timeout(4):
             await asyncio.gather(*(locate(node) for node in nodes))
-    result: list[ConsoleNodeOut] = []
-    for node in nodes:
-        local = metadata.get(node.id)
-        country = countries.get(node.id, NodeCountry())
-        override = local.country_code if local else None
-        result.append(
-            node.model_copy(
-                update={
-                    "display_name": local.display_name if local else None,
-                    "region": local.region if local else None,
-                    "provider": local.provider if local else None,
-                    "country_override": override,
-                    "country_lookup_ip": local.country_lookup_ip if local else None,
-                    "country_code": override or country.country_code,
-                    "country_source": "manual"
-                    if override
-                    else "geoip"
-                    if country.country_code
-                    else "unknown",
-                    "country_ip": country.ip,
-                    "country_looked_up_at": country.looked_up_at,
-                }
-            )
-        )
-    return result
 
 
 async def admin_console_nodes_route(request: web.Request) -> web.Response:
@@ -134,20 +125,14 @@ async def admin_console_nodes_route(request: web.Request) -> web.Response:
         return _error(400, "invalid_console_nodes_query")
     inventory = await _inventory(request)
     nodes = [inventory.node_out(node) for node in inventory.nodes.rows]
-    traffic = await request.app[_TRAFFIC_READER].read(
-        get_panel_service(request),
-        preset=query.traffic_window,
-        nodes=nodes,
-        inventory_complete=inventory.nodes.source.availability == "available",
-        ttl_seconds=int(get_settings(request).ADMIN_PANEL_STATS_CACHE_TTL_SECONDS or 0),
-    )
     try:
         nodes = await _attach_local_metadata(request, nodes)
     except SQLAlchemyError:
         return _error(503, "node_metadata_unavailable")
-    with contextlib.suppress(Exception):
-        await request.app[_SPEED_READER].attach(get_session_factory(request), nodes)
+    inventory_nodes = nodes
     if query.q:
+        # Country codes are searchable, including codes outside the current page.
+        await _locate_nodes(request, nodes)
         needle = query.q.casefold()
         nodes = [
             node
@@ -169,8 +154,21 @@ async def admin_console_nodes_route(request: web.Request) -> web.Response:
         nodes = [node for node in nodes if node.status == query.status]
     nodes.sort(key=lambda node: ((node.display_name or node.name).casefold(), node.id))
     start = query.page * query.page_size
+    page_nodes = nodes[start : start + query.page_size]
+    traffic = None
+    if not query.inventory_only:
+        traffic, _ = await asyncio.gather(
+            request.app[_TRAFFIC_READER].read(
+                get_panel_service(request),
+                preset=query.traffic_window,
+                nodes=inventory_nodes,
+                inventory_complete=inventory.nodes.source.availability == "available",
+                ttl_seconds=int(get_settings(request).ADMIN_PANEL_STATS_CACHE_TTL_SECONDS or 0),
+            ),
+            _locate_nodes(request, [] if query.q else page_nodes),
+        )
     result = ConsoleNodesListOut(
-        nodes=nodes[start : start + query.page_size],
+        nodes=page_nodes,
         total=len(nodes) if inventory.nodes.source.availability == "available" else None,
         page=query.page,
         page_size=query.page_size,
@@ -228,13 +226,14 @@ async def admin_console_node_route(request: web.Request) -> web.Response:
         inventory_complete=inventory.nodes.source.availability == "available",
         ttl_seconds=int(get_settings(request).ADMIN_PANEL_STATS_CACHE_TTL_SECONDS or 0),
     )
+    target = next(item for item in nodes if item.id == node_id)
     try:
-        nodes = await _attach_local_metadata(request, nodes)
+        await _attach_local_metadata(request, [target])
+        await _locate_nodes(request, [target])
     except SQLAlchemyError:
         return _error(503, "node_metadata_unavailable")
-    target = next(item for item in nodes if item.id == node_id)
     with contextlib.suppress(Exception):
-        await request.app[_SPEED_READER].attach(get_session_factory(request), nodes)
+        await request.app[_SPEED_READER].attach(get_session_factory(request), [target])
     now = datetime.now(UTC)
     group_ids = inventory.node_groups(node)
     async with get_session_factory(request)() as session:
@@ -291,7 +290,8 @@ async def admin_console_service_resources_route(request: web.Request) -> web.Res
     service_out = _service_out(rows[0], now=now)
     node_views = [inventory.node_out(node) for node in nodes]
     try:
-        node_views = await _attach_local_metadata(request, node_views)
+        await _attach_local_metadata(request, node_views)
+        await _locate_nodes(request, node_views)
     except SQLAlchemyError:
         return _error(503, "node_metadata_unavailable")
     result = ConsoleServiceResourcesOut(
@@ -399,6 +399,19 @@ def setup_admin_console_nodes_routes(app: web.Application) -> None:
                 response_schema=ok_envelope_for(model),
                 models=(model,),
                 security=ADMIN_SECURITY,
+                query_parameters=(
+                    {
+                        "name": "inventory_only",
+                        "in": "query",
+                        "schema": {"type": "boolean", "default": False},
+                        "description": (
+                            "仅返回节点清单与本地标注，省略流量窗口；"
+                            "没有搜索条件时也跳过 IP 国家查询。"
+                        ),
+                    },
+                )
+                if handler is admin_console_nodes_route
+                else (),
             ),
         )
     app.router.add_get("/api/admin/console/nodes", admin_console_nodes_route)

@@ -23,6 +23,7 @@
     at,
     source,
     traffic,
+    pending = false,
     stale = false,
     compact = false,
     onOpenNode,
@@ -31,6 +32,7 @@
     at: ConsoleNodesTranslate;
     source?: ConsoleNodeSource;
     traffic?: ConsoleNodeTraffic | null;
+    pending?: boolean;
     stale?: boolean;
     compact?: boolean;
     onOpenNode?: (id: string) => void;
@@ -78,7 +80,7 @@
           <small>{node.address ?? at("console_unknown")}</small>
           <small
             >{at("console_nodes_country")}: {consoleNodeCountryLabel(node.country_code) ??
-              at("console_unknown")}</small
+              at(pending ? "loading" : "console_unknown")}</small
           >
           {#if node.region}<small>{at("console_nodes_region")}: {node.region}</small>{/if}
           {#if node.provider}<small>{at("console_nodes_provider")}: {node.provider}</small>{/if}
@@ -109,13 +111,15 @@
         <div class="node-card-metric">
           <span>{at("console_nodes_window_traffic")}</span>
           <strong
-            >{trafficQuality === "reported" && node.window_traffic_bytes !== null
-              ? serviceBytes(node.window_traffic_bytes)
-              : at(
-                  trafficQuality === "invalid"
-                    ? "console_nodes_window_invalid"
-                    : "console_nodes_window_missing"
-                )}</strong
+            >{pending
+              ? at("loading")
+              : trafficQuality === "reported" && node.window_traffic_bytes !== null
+                ? serviceBytes(node.window_traffic_bytes)
+                : at(
+                    trafficQuality === "invalid"
+                      ? "console_nodes_window_invalid"
+                      : "console_nodes_window_missing"
+                  )}</strong
           >
         </div>
       </div>

@@ -53,6 +53,7 @@
   let failed = $state(false);
   let readAt = $state("");
   let scope = "";
+  let relationsOpened = $state(false);
   let controller: AbortController | null = null;
   let request = 0;
   const owner = $derived(userId);
@@ -66,6 +67,7 @@
     const nextScope = JSON.stringify([owner, currentPage, banned]);
     if (scope !== nextScope) {
       scope = nextScope;
+      relationsOpened = false;
       services = [];
       total = undefined;
       readAt = "";
@@ -152,32 +154,36 @@
       <details
         class="customer-relations"
         aria-label={at("console_customer_relations")}
+        ontoggle={(event) => {
+          if (event.currentTarget.open) relationsOpened = true;
+        }}
         data-customer-relations
       >
         <summary>{at("console_customer_relations")}</summary>
         <p>{at("console_nodes_resource_scope")}</p>
-        <div class="customer-flow">
-          <div class="customer-identity">
-            <small>{at("console_customer")}</small><AdminEntityLink
-              label={customerName || String(userId)}
-              idText={String(userId)}
-            />
+        {#if relationsOpened}<div class="customer-flow">
+            <div class="customer-identity">
+              <small>{at("console_customer")}</small><AdminEntityLink
+                label={customerName || String(userId)}
+                idText={String(userId)}
+              />
+            </div>
+            <div class="service-branches">
+              {#each services as service (service.id)}
+                <div class="service-branch">
+                  <ConsoleServiceResources
+                    {api}
+                    {at}
+                    serviceId={service.id}
+                    {service}
+                    {routePrefix}
+                    onOpenService={openService}
+                  />
+                </div>
+              {/each}
+            </div>
           </div>
-          <div class="service-branches">
-            {#each services as service (service.id)}
-              <div class="service-branch">
-                <ConsoleServiceResources
-                  {api}
-                  {at}
-                  serviceId={service.id}
-                  {service}
-                  {routePrefix}
-                  onOpenService={openService}
-                />
-              </div>
-            {/each}
-          </div>
-        </div>
+        {/if}
         <p>{at("console_customer_relations_scope")}</p>
       </details>
     {/if}

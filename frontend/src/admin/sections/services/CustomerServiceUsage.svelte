@@ -31,29 +31,25 @@
       histories = {};
     }
     loading = true;
-    const results = await Promise.all(
+    await Promise.all(
       rows.map(async (service) => {
+        let history = null;
         try {
-          return [
-            service.id,
-            unwrap(
-              await api(
-                builtApiPath<"/api/admin/console/services/{service_id}/traffic">(
-                  `/admin/console/services/${encodeURIComponent(service.id)}/traffic`
-                ),
-                { signal }
-              )
-            ),
-          ] as const;
+          history = unwrap(
+            await api(
+              builtApiPath<"/api/admin/console/services/{service_id}/traffic">(
+                `/admin/console/services/${encodeURIComponent(service.id)}/traffic`
+              ),
+              { signal }
+            )
+          );
         } catch {
-          return [service.id, null] as const;
+          // A missing observation affects only this service.
         }
+        if (token === request) histories[service.id] = history;
       })
     );
-    if (token === request) {
-      histories = Object.fromEntries(results);
-      loading = false;
-    }
+    if (token === request) loading = false;
   }
   $effect(() => {
     void serviceScope;

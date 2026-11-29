@@ -14874,6 +14874,11 @@ export interface components {
       idempotency_key: string;
       /** Plan Id */
       plan_id: string;
+      /**
+       * Renew Service Id
+       * @default null
+       */
+      renew_service_id: string | null;
       /** User Id */
       user_id: number;
     };
@@ -19236,7 +19241,10 @@ export interface operations {
   };
   get_admin_console_nodes_route: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description 仅返回节点清单与本地标注，省略流量窗口；没有搜索条件时也跳过 IP 国家查询。 */
+        inventory_only?: boolean;
+      };
       header?: never;
       path?: never;
       cookie?: never;
@@ -28062,7 +28070,10 @@ export interface operations {
   };
   get_user_services_route: {
     parameters: {
-      query?: never;
+      query?: {
+        /** @description 为 true 时仅返回当前账号的套餐总数，服务列表为空。 */
+        count_only?: boolean;
+      };
       header?: never;
       path?: never;
       cookie?: never;
