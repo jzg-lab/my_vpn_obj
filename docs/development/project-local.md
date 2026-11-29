@@ -124,18 +124,22 @@ npm run project:down
 | 本机专用私钥 | `~/.ssh/my_vps_obj_prod_ed25519`，权限 `0600`；公钥已加入服务器 `authorized_keys` |
 | 网站 Compose 目录 | `/opt/remnawave-minishop`；使用 `docker-compose.yml` 与 `docker-compose.override.yml` |
 | 线上配置与应用文件 | `/opt/remnawave-minishop/.env`、`/opt/remnawave-minishop/data` |
-| 本次源码与构建材料 | 当前 `/opt/my-vps-obj/releases/bb0c8481-perf-20261129`；旧发布目录保留 |
+| 本次源码与构建材料 | 当前 `/opt/my-vps-obj/releases/110d6b25-lifecycle-20261129`；旧发布目录保留 |
 | 当前部署摘要 | `/opt/my-vps-obj/last-deployment.json` |
-| 切换前备份 | 当前 `/opt/my-vps-obj/backups/pre-bb0c8481-perf-20261129-final`；旧备份保留 |
+| 切换前备份 | 当前 `/opt/my-vps-obj/backups/pre-110d6b25-lifecycle-20261129-final`；旧备份保留 |
 | 面板 / HTTPS / Node 目录 | `/opt/remnawave`、`/opt/remnawave-edge`、`/opt/remnawave-node` |
 
 SSH 公钥认证原本关闭，本轮已启用并通过不复用旧连接的密钥登录验证；保留原密码登录方式。密码不存入本文、Git 或服务器资料。换电脑时需另行配置密钥，不能假设本机别名自动同步。
 
 ### 当前发布（2026-11-29，北京时间）
 
-三个应用组件运行 `bb0c8481`，镜像标签 `bb0c8481-perf-20261129`。源码、备份和系统验收见[实施计划](../implementation-plan.md#console-performance-20261129-production)，镜像摘要与切换时刻见服务器部署摘要。
+前端、后端和 worker 均运行 `110d6b25`，镜像标签 `110d6b25-lifecycle-20261129`。迁移版本为 `0126_service_plan_archive`。见[模板与资源删除上线验收](../implementation-plan.md#lifecycle-20261129-production)。
 
 ### 上次发布（2026-11-29，北京时间）
+
+三个应用组件运行 `bb0c8481`，镜像标签 `bb0c8481-perf-20261129`。源码、备份和系统验收见[实施计划](../implementation-plan.md#console-performance-20261129-production)，镜像摘要与切换时刻见服务器部署摘要。
+
+### 历史发布（2026-11-29，北京时间）
 
 应用、worker 和前端均运行 `9512043352b3c4f78abf2e43c2f6d6ba8d51e638`，镜像标签 `95120433-plans-20261129`，数据库迁移版本为 `0125_service_weekly_traffic`。见[同模板续期与安装入口发布验收](../implementation-plan.md#customer-plans-20261129-production)。
 
