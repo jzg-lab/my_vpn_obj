@@ -42,7 +42,7 @@ export function canReviewPreview(preview: ResourcePreview | null): boolean {
     preview.blockers.length === 0 &&
     preview.fingerprint &&
     (preview.current || preview.change.operation.endsWith("_create")) &&
-    (preview.proposed || (preview.change.operation === "node_delete" && preview.current)) &&
+    (preview.proposed || (preview.change.operation.endsWith("_delete") && preview.current)) &&
     preview.remote_authorization_verified
   );
 }

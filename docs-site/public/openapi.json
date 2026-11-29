@@ -12388,16 +12388,31 @@
               "inverse_node_action_requires_fresh_preview",
               "restart_has_no_automatic_rollback",
               "creation_requires_explicit_reconciliation_no_automatic_delete",
-              "node_removal_requires_manual_onboarding"
+              "node_removal_requires_manual_onboarding",
+              "removed_resource_requires_recreation"
             ],
             "title": "Recovery",
             "type": "string"
+          },
+          "related_exit_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Related Exit Ids",
+            "type": "array"
           },
           "related_hosts": {
             "items": {
               "$ref": "#/components/schemas/ResourceValuesOut"
             },
             "title": "Related Hosts",
+            "type": "array"
+          },
+          "related_plan_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Related Plan Ids",
             "type": "array"
           },
           "remote_authorization_verified": {
@@ -18409,6 +18424,42 @@
         "title": "PaymentPurchaseOut",
         "type": "object"
       },
+      "PlanImpactBody": {
+        "properties": {
+          "quota_bytes": {
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "title": "Quota Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quota_bytes"
+        ],
+        "title": "PlanImpactBody",
+        "type": "object"
+      },
+      "PlanImpactOut": {
+        "properties": {
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/QuotaImpactRow"
+            },
+            "title": "Services",
+            "type": "array"
+          },
+          "signature": {
+            "title": "Signature",
+            "type": "string"
+          }
+        },
+        "required": [
+          "services",
+          "signature"
+        ],
+        "title": "PlanImpactOut",
+        "type": "object"
+      },
       "PreviewButton": {
         "properties": {
           "emoji_fallback": {
@@ -19973,6 +20024,36 @@
         "title": "PublicSubscriptionGuidesOut",
         "type": "object"
       },
+      "QuotaImpactRow": {
+        "properties": {
+          "confirmed_used_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed Used Bytes"
+          },
+          "service_id": {
+            "title": "Service Id",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "service_id",
+          "confirmed_used_bytes"
+        ],
+        "title": "QuotaImpactRow",
+        "type": "object"
+      },
       "ReplacementAccountingOut": {
         "properties": {
           "cycle_pending": {
@@ -20484,8 +20565,10 @@
         "discriminator": {
           "mapping": {
             "group_create": "#/components/schemas/ResourceGroupCreate",
+            "group_delete": "#/components/schemas/ResourceGroupDelete",
             "group_inbounds": "#/components/schemas/ResourceGroupChange",
             "host_create": "#/components/schemas/ResourceHostCreate",
+            "host_delete": "#/components/schemas/ResourceHostDelete",
             "host_update": "#/components/schemas/ResourceHostChange",
             "node_create": "#/components/schemas/ResourceNodeCreate",
             "node_delete": "#/components/schemas/ResourceNodeChange",
@@ -20501,6 +20584,12 @@
           },
           {
             "$ref": "#/components/schemas/ResourceHostChange"
+          },
+          {
+            "$ref": "#/components/schemas/ResourceGroupDelete"
+          },
+          {
+            "$ref": "#/components/schemas/ResourceHostDelete"
           },
           {
             "$ref": "#/components/schemas/ResourceNodeChange"
@@ -20669,6 +20758,27 @@
         "title": "ResourceGroupCreate",
         "type": "object"
       },
+      "ResourceGroupDelete": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "const": "group_delete",
+            "title": "Operation",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation",
+          "target_id"
+        ],
+        "title": "ResourceGroupDelete",
+        "type": "object"
+      },
       "ResourceHostChange": {
         "additionalProperties": false,
         "properties": {
@@ -20777,6 +20887,27 @@
           "is_hidden"
         ],
         "title": "ResourceHostCreate",
+        "type": "object"
+      },
+      "ResourceHostDelete": {
+        "additionalProperties": false,
+        "properties": {
+          "operation": {
+            "const": "host_delete",
+            "title": "Operation",
+            "type": "string"
+          },
+          "target_id": {
+            "format": "uuid",
+            "title": "Target Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation",
+          "target_id"
+        ],
+        "title": "ResourceHostDelete",
         "type": "object"
       },
       "ResourceHostPatch": {
@@ -21822,6 +21953,49 @@
         "title": "ServicePlanBody",
         "type": "object"
       },
+      "ServicePlanLifecycleBody": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "archive",
+              "restore",
+              "delete"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "expected_revision": {
+            "exclusiveMinimum": 0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "action"
+        ],
+        "title": "ServicePlanLifecycleBody",
+        "type": "object"
+      },
+      "ServicePlanLifecycleOut": {
+        "properties": {
+          "action": {
+            "enum": [
+              "archive",
+              "restore",
+              "delete"
+            ],
+            "title": "Action",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "ServicePlanLifecycleOut",
+        "type": "object"
+      },
       "ServicePlanOut": {
         "properties": {
           "enabled": {
@@ -21963,6 +22137,19 @@
             "exclusiveMinimum": 0,
             "title": "Expected Revision",
             "type": "integer"
+          },
+          "impact_signature": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{64}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Impact Signature"
           },
           "quota_change_reason": {
             "anyOf": [
@@ -38207,6 +38394,16 @@
     "/api/admin/service-plans": {
       "get": {
         "operationId": "get_admin_service_plans_route",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "archived",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -38364,6 +38561,134 @@
           }
         ],
         "summary": "更新服务套餐",
+        "tags": [
+          "管理后台"
+        ]
+      }
+    },
+    "/api/admin/service-plans/{plan_id}/lifecycle": {
+      "post": {
+        "operationId": "post_admin_service_plan_lifecycle_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "pattern": "[^{}/]+",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServicePlanLifecycleBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    },
+                    "result": {
+                      "$ref": "#/components/schemas/ServicePlanLifecycleOut"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "result"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON 响应"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "归档、恢复或删除套餐模板",
+        "tags": [
+          "管理后台"
+        ]
+      }
+    },
+    "/api/admin/service-plans/{plan_id}/quota-impact": {
+      "post": {
+        "operationId": "post_admin_service_plan_impact_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "plan_id",
+            "required": true,
+            "schema": {
+              "pattern": "[^{}/]+",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlanImpactBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "impact": {
+                      "$ref": "#/components/schemas/PlanImpactOut"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "impact"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON 响应"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "预览模板额度影响",
         "tags": [
           "管理后台"
         ]
@@ -50831,7 +51156,7 @@
         "operationId": "get_user_services_route",
         "parameters": [
           {
-            "description": "为 true 时仅返回当前账号的套餐总数，服务列表为空。",
+            "description": "为 true 时返回当前账号的套餐总数和未来七天内到期的未撤销套餐数，服务列表为空。",
             "in": "query",
             "name": "count_only",
             "schema": {
@@ -50847,6 +51172,9 @@
                 "schema": {
                   "additionalProperties": false,
                   "properties": {
+                    "expiring_count": {
+                      "type": "integer"
+                    },
                     "ok": {
                       "const": true,
                       "type": "boolean"

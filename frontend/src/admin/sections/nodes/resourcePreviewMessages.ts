@@ -3,6 +3,12 @@ import type { ResourcePreview } from "./resourcePreview";
 
 const blockerKeys = new Map<string, string>(
   Object.entries({
+    protected_group: "resource_block_protected_group",
+    group_has_local_references: "resource_block_group_has_local_references",
+    resource_has_related_hosts: "resource_block_resource_has_related_hosts",
+    resource_has_related_services: "resource_block_resource_has_related_services",
+    group_members_unknown: "resource_block_group_members_unknown",
+    group_has_members: "resource_block_group_has_members",
     target_not_found: "console_resource_blocker_target_not_found",
     duplicate_service_binding: "console_resource_blocker_duplicate_service_binding",
     missing_dedicated_binding: "console_resource_blocker_missing_dedicated_binding",
@@ -59,6 +65,7 @@ const recoveryKeys = {
   inverse_node_action_requires_fresh_preview: "console_resource_recovery_inverse",
   restart_has_no_automatic_rollback: "console_resource_recovery_restart",
   creation_requires_explicit_reconciliation_no_automatic_delete: "resource_ops_recovery_create",
+  removed_resource_requires_recreation: "resource_removed_recreation",
   node_removal_requires_manual_onboarding: "console_resource_recovery_node_delete",
 } satisfies Record<ResourcePreview["recovery"], string>;
 

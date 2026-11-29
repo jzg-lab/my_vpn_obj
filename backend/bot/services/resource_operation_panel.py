@@ -70,6 +70,10 @@ def _host_payload(values: dict[str, object]) -> dict[str, object]:
 def resource_payload(
     change: ResourceChange, operation_id: str
 ) -> tuple[PanelApiOperation, str, dict[str, object] | None]:
+    if change.operation == "group_delete":
+        return PanelApiOperation.GROUP_DELETE, f"/internal-squads/{change.target_id}", None
+    if change.operation == "host_delete":
+        return PanelApiOperation.HOST_DELETE, f"/hosts/{change.target_id}", None
     if isinstance(change, ResourceNodeCreate):
         return (
             PanelApiOperation.NODE_CREATE,
@@ -152,7 +156,7 @@ async def dispatch_resource(
             or result.get("error")
         ):
             return ResourceReceipt("unknown")
-        if change.operation == "node_delete":
+        if change.operation in ("group_delete", "host_delete", "node_delete"):
             return ResourceReceipt("accepted", str(change.target_id))
         if change.operation == "node_restart":
             if status != 202:

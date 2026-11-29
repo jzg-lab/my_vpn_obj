@@ -187,6 +187,8 @@
     "get_admin_service_orders_route": "获取服务开通记录",
     "get_admin_service_plans_route": "列出服务套餐",
     "post_admin_service_plan_create_route": "创建服务套餐",
+    "post_admin_service_plan_impact_route": "预览模板额度影响",
+    "post_admin_service_plan_lifecycle_route": "归档、恢复或删除套餐模板",
     "put_admin_service_plan_update_route": "更新服务套餐",
     "get_admin_services_route": "列出用户服务",
     "post_admin_service_activate_route": "为用户开通服务",

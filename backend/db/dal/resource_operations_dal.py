@@ -87,6 +87,20 @@ async def resource_gate_active(session: AsyncSession) -> bool:
     )
 
 
+async def protect_group_references(session: AsyncSession, group_ids: list[str]) -> None:
+    from db.dal.user_services_dal import ServiceConflict
+
+    await coordinate_resources(session)
+    if group_ids and await session.scalar(
+        select(ResourceOperation.id).where(
+            ResourceOperation.gate_key == PANEL_GATE,
+            ResourceOperation.operation == "group_delete",
+            ResourceOperation.target_id.in_(group_ids),
+        )
+    ):
+        raise ServiceConflict("resource_operation_in_progress")
+
+
 async def require_resource_authorization(session: AsyncSession) -> None:
     from db.dal.user_services_dal import ServiceConflict
 

@@ -142,6 +142,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0123_node_country_override",
     "0124_node_country_lookup_ip",
     "0125_service_weekly_traffic",
+    "0126_service_plan_archive",
 ]
 
 

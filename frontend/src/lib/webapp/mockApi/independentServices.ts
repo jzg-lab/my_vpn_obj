@@ -1,3 +1,4 @@
+import { serviceExpiringSoon } from "../independentServices";
 import type { DemoAdminUser } from "./dataset";
 import type { components } from "$lib/api/openapi.generated.js";
 import { jsonBody } from "../demoMockRuntime.js";
@@ -49,6 +50,8 @@ const plans: ServicePlan[] = [
     },
   },
 ];
+const archivedPlans = new Set<string>();
+const quotaHistory = new Set<string>();
 const exits: DedicatedExit[] = [
   {
     id: "3".repeat(32),
@@ -203,7 +206,7 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
     banned: !account || account.is_banned === true,
     services,
     archived,
-    plans,
+    plans: plans.filter((plan) => !archivedPlans.has(plan.id)),
     exits,
     orders,
     operations: exitReplacement.operations,
@@ -266,8 +269,59 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
     );
     return service ? { ok: true, service } : { ok: false, error: "service_not_found" };
   }
-  if (route === "/admin/service-plans" && method === "GET")
-    return { ok: true, plans: plans.slice(offset, offset + limit), total: plans.length };
+  if (
+    route.startsWith("/admin/service-plans/") &&
+    route.endsWith("/quota-impact") &&
+    method === "POST"
+  ) {
+    const rows = services
+      .filter(
+        (s) =>
+          s.plan_id === route.split("/")[3] &&
+          s.user_id !== null &&
+          s.desired_status !== "cancelled" &&
+          s.connection_state !== "revoked"
+      )
+      .map((s) => ({
+        user_id: s.user_id,
+        service_id: s.id,
+        confirmed_used_bytes:
+          s.last_usage_sync_at && !s.usage_error && !s.cycle_pending ? s.used_bytes : null,
+      }));
+    return { ok: true, impact: { services: rows, signature: "d".repeat(64) } };
+  }
+  if (route === "/admin/service-plans" && method === "GET") {
+    const rows = plans.filter(
+      (plan) => archivedPlans.has(plan.id) === (url.searchParams.get("archived") === "true")
+    );
+    return { ok: true, plans: rows.slice(offset, offset + limit), total: rows.length };
+  }
+  if (
+    route.startsWith("/admin/service-plans/") &&
+    route.endsWith("/lifecycle") &&
+    method === "POST"
+  ) {
+    const body = jsonBody(options) as components["schemas"]["ServicePlanLifecycleBody"];
+    const plan = plans.find((p) => p.id === route.split("/")[3]);
+    if (!plan) return { ok: false, error: "plan_not_found" };
+    if (plan.revision !== body.expected_revision)
+      return { ok: false, error: "plan_revision_changed" };
+    if (body.action === "delete") {
+      if (
+        quotaHistory.has(plan.id) ||
+        [...services, ...archived].some((s) => s.plan_id === plan.id)
+      )
+        return { ok: false, error: "plan_has_history" };
+      plans.splice(plans.indexOf(plan), 1);
+      archivedPlans.delete(plan.id);
+    } else if (archivedPlans.has(plan.id) !== (body.action === "archive")) {
+      if (body.action === "restore") archivedPlans.delete(plan.id);
+      else archivedPlans.add(plan.id);
+      plan.enabled = false;
+      plan.revision++;
+    }
+    return { ok: true, result: { action: body.action } };
+  }
   if (route === "/admin/service-plans" && method === "POST") {
     const body = jsonBody(options) as components["schemas"]["ServicePlanBody"];
     const plan: ServicePlan = { ...body, id: id(), revision: 1, updated_at: stamp };
@@ -282,6 +336,8 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
       return { ok: false, error: "plan_revision_changed" };
     if (plan.terms.quota_bytes !== body.terms.quota_bytes && !body.quota_change_reason?.trim())
       return { ok: false, error: "quota_change_reason_required" };
+    if (archivedPlans.has(plan.id)) return { ok: false, error: "plan_archived" };
+    if (plan.terms.quota_bytes !== body.terms.quota_bytes) quotaHistory.add(plan.id);
     plan.terms = body.terms;
     plan.enabled = body.enabled;
     plan.revision++;
@@ -367,12 +423,17 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
         : { ok: false, error: "idempotency_conflict" };
     }
     const plan = plans.find((item) => item.id === body.plan_id);
-    if (!plan?.enabled) return { ok: false, error: "plan_disabled" };
+    if (!plan) return { ok: false, error: "plan_not_found" };
+    if (archivedPlans.has(plan.id)) return { ok: false, error: "plan_archived" };
     if (plan.revision !== body.expected_revision)
       return { ok: false, error: "plan_revision_changed" };
     const matches = services.filter(
-      (service) => service.plan_id === plan.id && service.user_id === body.user_id
+      (service) =>
+        service.plan_id === plan.id &&
+        service.user_id === body.user_id &&
+        !(service.desired_status === "cancelled" && service.connection_state === "revoked")
     );
+    if (!plan.enabled && !matches.length) return { ok: false, error: "plan_disabled" };
     if (!body.renew_service_id && matches.length > 1)
       return { ok: false, error: "renewal_target_required" };
     const existing = body.renew_service_id
@@ -494,6 +555,8 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
     if (requests.has(key)) return { ok: true, service, duplicate: true };
     if (service.revision !== body.expected_revision)
       return { ok: false, error: "service_revision_changed" };
+    if (body.change.action === "renew" && archivedPlans.has(service.plan_id))
+      return { ok: false, error: "plan_archived" };
     const changedAt = new Date().toISOString();
     const before = {
       desired_status: service.desired_status,
@@ -669,7 +732,12 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
         ? rows.filter((item) => item.status === "active" && !item.sync_pending)
         : rows;
     if (route === "/services" && url.searchParams.get("count_only") === "true")
-      return { ok: true, services: [], total: visible.length };
+      return {
+        ok: true,
+        services: [],
+        total: visible.length,
+        expiring_count: visible.filter((s) => serviceExpiringSoon(s, Date.now())).length,
+      };
     return { ok: true, services: visible.slice(offset, offset + limit), total: visible.length };
   }
   return undefined;

@@ -42,7 +42,11 @@ export function resourceOperationPreviewFixture(change: ResourceChange): Resourc
     change.operation === "node_delete"
   )
     preview = consoleResourcePreviewFixture(change);
-  else if (change.operation === "group_inbounds")
+  else if (
+    change.operation === "group_inbounds" ||
+    change.operation === "group_delete" ||
+    change.operation === "host_delete"
+  )
     preview = consoleResourceDraftPreviewFixture(change);
   else if (change.operation === "host_update") {
     const initial = initialDraft(catalog, { kind: "host", id: change.target_id });

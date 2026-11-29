@@ -35,7 +35,12 @@ async def service_preflight(
     plan = await session.get(ServicePlan, body.plan_id)
     terms = ServicePlanTerms.model_validate(plan.terms) if plan else None
     check("account", user is not None and not user.is_banned, "account_unavailable")
-    check("plan", plan is not None and plan.enabled, "plan_unavailable")
+    existing = await current_plan_service(session, body.user_id, body.plan_id, datetime.now(UTC))
+    check(
+        "plan",
+        plan is not None and not plan.archived and (plan.enabled or existing is not None),
+        "plan_unavailable",
+    )
     check(
         "plan_revision",
         plan is not None and plan.revision == body.expected_revision,
@@ -44,7 +49,6 @@ async def service_preflight(
     resource = await session.get(DedicatedExit, body.exit_id) if body.exit_id else None
     groups: set[str] = set()
     verified = True
-    existing = await current_plan_service(session, body.user_id, body.plan_id, datetime.now(UTC))
     if existing is not None:
         check(
             "renew",

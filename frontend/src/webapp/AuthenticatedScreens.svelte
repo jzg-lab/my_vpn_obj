@@ -423,12 +423,13 @@
 <WebAppShell
   {extensionNavigation}
   {screen}
-  activeTab={extensionParent || activeTab}
+  activeTab={independentServices && screen === "install" ? "install" : extensionParent || activeTab}
   {brandTitle}
   {brand}
   devicesEnabled={!independentServices && devicesEnabled}
   paymentsVisible={!independentServices}
   servicesVisible={independentServices}
+  goConnect={goInstall}
   {goServices}
   supportEnabled={supportEnabled || extensionSections.includes("support")}
   {supportUnreadCount}

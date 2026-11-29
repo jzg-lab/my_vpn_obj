@@ -37,12 +37,12 @@
     onclose: () => void;
     onOpenUserCard: (id: unknown) => void;
   } = $props();
-  let preview = $state(false);
+  let preview = $state<"edit" | "delete" | null>(null);
+  let content: HTMLDivElement | undefined;
   let copyMessage = $state("");
   async function copyId(id: string) {
     copyMessage = at((await copyTextToClipboard(id)) ? "value_copied" : "console_copy_failed");
   }
-  let content: HTMLDivElement | undefined;
   const profile = $derived(catalog.profiles.find((item) => item.id === resource.profile_id));
   const inbounds = $derived(catalog.profiles.flatMap((profile) => profile.inbounds));
   function nodeHref(id: string) {
@@ -53,9 +53,10 @@
     ).href;
   }
   async function closePreview() {
-    preview = false;
+    const action = preview;
+    preview = null;
     await tick();
-    content?.querySelector<HTMLButtonElement>(".resource-preview-trigger button")?.focus();
+    content?.querySelector<HTMLButtonElement>(`[data-resource-action="${action}"]`)?.focus();
   }
 </script>
 
@@ -104,12 +105,17 @@
     <div class="resource-preview-trigger">
       <AdminButton
         disabled={!catalogAvailable(catalog)}
-        onclick={() => {
-          preview = true;
-        }}
+        data-resource-action="edit"
+        onclick={() => (preview = "edit")}
         >{at(
           kind === "group" ? "console_draft_group_open" : "console_draft_host_open"
         )}</AdminButton
+      >
+      <AdminButton
+        variant="danger"
+        disabled={!catalogAvailable(catalog)}
+        data-resource-action="delete"
+        onclick={() => (preview = "delete")}>{at(`resource_ops_action_${kind}_delete`)}</AdminButton
       >
     </div>
     {#if !catalogAvailable(catalog)}<p role="status">{at("console_draft_unavailable")}</p>{/if}
@@ -204,7 +210,7 @@
 {#if preview}<ConsoleResourceDraftPreview
     {api}
     {at}
-    target={{ kind, id: resource.id }}
+    target={{ kind, id: resource.id, remove: preview === "delete" }}
     {currentUrl}
     {routePrefix}
     {onOpenUserCard}

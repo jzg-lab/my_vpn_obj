@@ -41,6 +41,9 @@ const exact = (value: Record<string, unknown>, fields: string[]) =>
 export function validResourceChange(value: unknown): value is ResourceChange {
   if (!record(value)) return false;
   switch (value.operation) {
+    case "group_delete":
+    case "host_delete":
+      return exact(value, ["operation", "target_id"]) && uuid(value.target_id);
     case "node_enable":
     case "node_disable":
     case "node_restart":

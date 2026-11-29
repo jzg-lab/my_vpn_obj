@@ -14,6 +14,7 @@
   import { isTemporaryServiceReadFailure } from "$lib/webapp/serviceReadFailure";
   import {
     serviceDate,
+    serviceExpiringSoon,
     serviceUsage,
     serviceResetState,
     serviceStatusKey,
@@ -248,7 +249,13 @@
     </div>
     <div>
       <dt>{t("wa_services_expires")}</dt>
-      <dd>{serviceDate(service.expires_at)}</dd>
+      <dd>
+        {serviceDate(
+          service.expires_at
+        )}{#if serviceExpiringSoon(service, Date.parse(detail?.id === service.id ? detailReadAt : readAt))}<small
+            >{t("wa_services_expiry_reminder")}</small
+          >{/if}
+      </dd>
     </div>
     {#if !compact && service.traffic_rule === "monthly"}
       <div>
@@ -364,7 +371,8 @@
               <Button
                 variant={guideId === service.id ? "default" : "secondary"}
                 aria-pressed={guideId === service.id}
-                onclick={() => (guideId = service.id)}>{service.name}</Button
+                onclick={() => (guideId = service.id)}
+                >{service.name} · #{service.id.slice(-8)}</Button
               >
             {/each}
           </div>

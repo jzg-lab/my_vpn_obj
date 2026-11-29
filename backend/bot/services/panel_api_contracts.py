@@ -100,6 +100,8 @@ class PanelApiOperation(StrEnum):
     NODE_DISABLE = "nodes.disable"
     NODE_DELETE = "nodes.delete"
     GROUP_CREATE = "internal-squads.create"
+    GROUP_DELETE = "internal-squads.delete"
+    HOST_DELETE = "hosts.delete"
     GROUP_UPDATE = "internal-squads.update"
     HOST_CREATE = "hosts.create"
     HOST_UPDATE = "hosts.update"
@@ -570,6 +572,7 @@ PANEL_API_OPERATION_CONTRACTS: tuple[PanelApiOperationContract, ...] = (
             label,
             generations=RW3_ONLY,
             success_statuses=statuses,
+            empty_success_body=statuses == (204,),
             mutation=True,
             idempotent=False,
             identity_sensitive=True,
@@ -579,6 +582,14 @@ PANEL_API_OPERATION_CONTRACTS: tuple[PanelApiOperationContract, ...] = (
             ),
         )
         for operation, method, path, label, statuses in (
+            (
+                PanelApiOperation.GROUP_DELETE,
+                "DELETE",
+                "/internal-squads/{uuid}",
+                "/internal-squads",
+                (204,),
+            ),
+            (PanelApiOperation.HOST_DELETE, "DELETE", "/hosts/{uuid}", "/hosts", (204,)),
             (PanelApiOperation.NODE_CREATE, "POST", "/nodes", "/nodes", (201,)),
             (
                 PanelApiOperation.NODE_ENABLE,
