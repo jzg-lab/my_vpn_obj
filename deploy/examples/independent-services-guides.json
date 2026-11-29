@@ -131,14 +131,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -216,14 +216,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -301,14 +301,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -392,14 +392,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -477,14 +477,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -562,14 +562,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -653,14 +653,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -738,14 +738,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -823,14 +823,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -908,14 +908,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -999,14 +999,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -1084,14 +1084,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -1169,14 +1169,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -1254,14 +1254,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -1345,14 +1345,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -1430,14 +1430,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -1515,14 +1515,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -1600,14 +1600,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -1691,14 +1691,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -1782,14 +1782,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"
@@ -1867,14 +1867,14 @@
           "blocks": [
             {
               "title": {
-                "zh": "1. 选择服务",
-                "en": "1. Choose a service",
-                "ru": "1. Выберите услугу"
+                "zh": "1. 使用当前套餐",
+                "en": "1. Use the selected plan",
+                "ru": "1. Используйте выбранный тариф"
               },
               "description": {
-                "zh": "先回到“我的服务”，核对服务名称、额度、到期时间与状态。仅使用这份服务已交付的订阅；等待连接配置或核验时，请联系管理员。此客户端尚未完成本项目真实订阅导入验证。",
-                "en": "In My services, check the name, allowance, expiry and status. Use only the subscription delivered for this service. If setup or verification is pending, contact the administrator. Import with this project has not yet been tested.",
-                "ru": "В разделе «Мои услуги» проверьте название, лимит, срок и статус. Используйте только подписку этой услуги. Если настройка или проверка ожидается, обратитесь к администратору. Импорт подписки этого проекта пока не проверен."
+                "zh": "以下步骤会导入当前套餐。此客户端尚未完成本项目真实订阅导入验证。",
+                "en": "The following steps import the selected plan. Import with this project has not yet been tested.",
+                "ru": "Следующие шаги добавят подписку выбранного тарифа. Импорт подписки этого проекта пока не проверен."
               },
               "buttons": [],
               "svgIconKey": "Info"

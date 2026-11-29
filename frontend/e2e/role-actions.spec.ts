@@ -43,7 +43,7 @@ for (const width of [1440, 390]) {
         ).toBeLessThanOrEqual(2);
         await page.keyboard.press("Escape");
         const active = cards.nth(2);
-        await expect(active).toContainText(copy.wa_services_next_import);
+        await expect(active.locator("[data-service-next-step]")).toHaveCount(0);
         await active.getByRole("button", { name: copy.wa_services_details, exact: true }).click();
         await expect(dialog).toContainText(copy.wa_services_next_import_detail);
         await expect(
@@ -64,8 +64,9 @@ for (const width of [1440, 390]) {
         await expect(cards).toHaveCount(10);
         await cards
           .nth(2)
-          .getByRole("button", { name: copy.wa_services_contact, exact: true })
+          .getByRole("button", { name: copy.wa_services_details, exact: true })
           .click();
+        await dialog.getByRole("button", { name: copy.wa_services_contact, exact: true }).click();
         await expect(page.locator("[contenteditable=true]").first()).toContainText(
           "Keep my unsent message"
         );

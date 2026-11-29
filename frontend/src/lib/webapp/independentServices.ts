@@ -7,6 +7,7 @@ export type CatalogPlan = components["schemas"]["ServiceCatalogPlanOut"];
 export function independentServiceScreen(screen: string): string {
   return [
     "home",
+    "install",
     "services",
     "settings",
     "security",

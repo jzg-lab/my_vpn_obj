@@ -16,6 +16,7 @@ export const consoleServiceLabels: Record<string, Record<string, string>> = {
       "plan",
       "plan_revision",
       "exit",
+      "renew",
       "resource_sources",
       "groups",
       "subscription_path",

@@ -52,7 +52,7 @@ class ServiceProvisioningTests(ServiceDatabaseTestCase):
     async def test_local_refusals_cannot_starve_the_next_remote_candidate(self) -> None:
         with patch(
             "db.dal.user_services_dal.uuid4",
-            side_effect=[UUID(int=index) for index in range(1, 107)],
+            side_effect=[UUID(int=index) for index in range(1, 157)],
         ):
             for index in range(51):
                 await self.activate(f"blocked:{index}", user_id=2)

@@ -231,7 +231,12 @@ async def _list_services(request: web.Request, user_id: int | None, *, admin: bo
         if not admin and user and user.is_banned:
             return _error(403, "account_banned")
         rows, total = await user_services_dal.list_services(
-            session, user_id=user_id, limit=limit, offset=offset
+            session,
+            user_id=user_id,
+            limit=limit,
+            offset=offset,
+            customer_view=not admin,
+            connectable_only=not admin and request.query.get("connectable") == "true",
         )
         services = [
             UserServiceOut.from_orm_service(

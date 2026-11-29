@@ -53,14 +53,15 @@
   const availableExits = $derived(
     exits.filter((item) => exitAvailable(item, plan?.terms.resource_pool))
   );
-  const selectedExit = $derived(availableExits.find((item) => item.id === exitId));
+
+  const exitSelectionValid = $derived(!exitId || availableExits.some((item) => item.id === exitId));
   const preflightBody = $derived<ServicePreflightBody | null>(
-    !pending && plan && !loading && (plan.terms.resource_type !== "dedicated" || selectedExit)
+    !pending && plan && !loading && exitSelectionValid
       ? {
           user_id: userId,
           plan_id: plan.id,
           expected_revision: plan.revision,
-          exit_id: plan.terms.resource_type === "dedicated" ? exitId : null,
+          exit_id: plan.terms.resource_type === "dedicated" ? exitId || null : null,
         }
       : null
   );
@@ -146,7 +147,7 @@
             plan_id: plan.id,
             expected_revision: plan.revision,
             idempotency_key: crypto.randomUUID(),
-            exit_id: plan.terms.resource_type === "dedicated" ? exitId : null,
+            exit_id: plan.terms.resource_type === "dedicated" ? exitId || null : null,
           }
         : null);
     if (!body) return;
@@ -212,7 +213,7 @@
           <dt>{at("services_price")}</dt>
           <dd>{plan.terms.price} {plan.terms.currency}</dd>
         </dl>
-        {#if plan.terms.resource_type === "dedicated"}
+        {#if plan.terms.resource_type === "dedicated" && !(preflight?.allow_pending_creation && preflight.checks.some((check) => check.code === "renew"))}
           <AdminField label={at("services_choose_exit")}
             ><AdminSelect
               value={exitId}

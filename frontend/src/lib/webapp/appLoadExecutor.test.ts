@@ -373,8 +373,8 @@ it("independent services skip checkout activation and old section loaders even o
     state: { pathname: "/install", windowSearch: "?topup=regular&promo=GIFT7" },
   });
   await executor.loadData();
-  expect(shellState.screen).toBe("home");
+  expect(shellState.screen).toBe("install");
   expect(deps.loadInstallGuides).not.toHaveBeenCalled();
   expect(deps.applyPostLoadBillingDeeplinks).not.toHaveBeenCalled();
-  expect(deps.loadSectionData).toHaveBeenCalledWith(expect.objectContaining({ section: "home" }));
+  expect(deps.loadSectionData).not.toHaveBeenCalled();
 });

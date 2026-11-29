@@ -1,6 +1,21 @@
 import { expect, test } from "@playwright/test";
 
 for (const width of [1440, 390]) {
+  test(`one usable plan opens the install guide directly at ${width}px`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "zh-hans"));
+    await page.goto("/demo/runtime/services?mock=services&delivery=single&theme_preview=dark");
+    await page.getByRole("button", { name: "安装与连接", exact: true }).click();
+    await expect(page).toHaveURL(/\/install\?/);
+    await page.reload();
+    await expect(page.locator(".install-platform-trigger")).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "导入订阅" })).toHaveValue(
+      /00000000000000000000000000000012/
+    );
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath(`direct-guide-${width}.png`) });
+  });
+
   test(`Chinese guide uses only the selected service at ${width}px`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));

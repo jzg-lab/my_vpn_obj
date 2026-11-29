@@ -23,7 +23,8 @@ for (const width of [1440, 390]) {
       const activation = page.getByRole("dialog");
       const submit = activation.getByRole("button", { name: "Подключить услугу", exact: true });
       await expect(submit).toBeDisabled();
-      await choose(page, "Выберите тариф", "Demo total");
+      await choose(page, "Выберите тариф", count === 1 ? "Demo dedicated" : "Demo total");
+      if (count === 1) await choose(page, "Выберите свободный выход", "Demo exit · 192.0.2.10");
       const preflight = activation.getByRole("region", { name: "Проверка перед активацией" });
       await expect(preflight).toContainText("Можно создать запись услуги, ожидающей выдачи.");
       await expect(preflight).toContainText("Готовность ресурсов: Неизвестно");

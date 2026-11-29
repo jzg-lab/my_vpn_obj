@@ -49,9 +49,7 @@ for (const width of [1440, 390]) {
     expect(errors).toEqual([]);
   });
 
-  test(`one user can receive two copies without replacement at ${width}px`, async ({
-    page,
-  }, testInfo) => {
+  test(`repeat booking extends one service at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(adminUrl("users"));
@@ -67,24 +65,28 @@ for (const width of [1440, 390]) {
       await expect(submit).toBeDisabled();
       await select(page, "Выберите тариф", "Demo total");
       const preflight = dialog.getByRole("region", { name: "Проверка перед активацией" });
-      await expect(preflight).toContainText("Можно создать запись услуги, ожидающей выдачи.");
+      await expect(preflight).toContainText(
+        count === 1
+          ? "Можно создать запись услуги, ожидающей выдачи."
+          : "Продление действующего тарифа"
+      );
       await expect(preflight).toContainText("Готовность ресурсов: Неизвестно");
       await expect(preflight).toContainText("Готовность к выдаче не подтверждена");
       await expect(submit).toBeEnabled();
       await submit.click();
       await expect(dialog).toHaveCount(0);
-      await expect(services.locator("tbody tr")).toHaveCount(count);
+      await expect(services.locator("tbody tr")).toHaveCount(1);
     }
     await services.locator(":scope > details:not([data-customer-relations]) > summary").click();
     const serviceRows = services.locator("tbody");
     await expect(
       serviceRows.getByText("Ожидает настройки подключения", { exact: true })
-    ).toHaveCount(2);
-    await expect(serviceRows.getByText("Неизвестно", { exact: true })).toHaveCount(2);
+    ).toHaveCount(1);
+    await expect(serviceRows.getByText("Неизвестно", { exact: true })).toHaveCount(1);
     await expect(serviceRows.getByText("100 GiB", { exact: true })).toHaveCount(0);
     await services.getByRole("button", { name: "История", exact: true }).first().click();
     const historyDialog = page.getByRole("dialog");
-    await expect(historyDialog.locator("tbody tr")).toHaveCount(1);
+    await expect(historyDialog.locator("tbody tr")).toHaveCount(2);
     await expect(historyDialog).toContainText("29.90 CNY");
     await expect(historyDialog).toContainText("Demo total");
     await page.keyboard.press("Escape");
@@ -98,7 +100,7 @@ for (const width of [1440, 390]) {
       });
       expect(bounds.width).toBeLessThanOrEqual(bounds.available + 1);
     }
-    await services.screenshot({ path: testInfo.outputPath(`two-services-${width}.png`) });
+    await services.screenshot({ path: testInfo.outputPath(`renewed-service-${width}.png`) });
     expect(
       await services.evaluate((node) => node.scrollWidth - node.clientWidth)
     ).toBeLessThanOrEqual(2);

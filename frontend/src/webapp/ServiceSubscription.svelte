@@ -1,12 +1,17 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount } from "svelte";
   import Button from "$components/ui/button.svelte";
   import CopyLinkField from "$components/patterns/CopyLinkField.svelte";
   import { lazyScreen } from "$lib/webapp/lazyScreen.svelte.js";
   import { builtApiPath, unwrap, type ApiClient } from "$lib/webapp/publicApi.js";
   import type { Translate } from "$lib/webapp/types.js";
 
-  let { api, serviceId, t }: { api: ApiClient["api"]; serviceId: string; t: Translate } = $props();
+  let {
+    api,
+    serviceId,
+    t,
+    guided = false,
+  }: { guided?: boolean; api: ApiClient["api"]; serviceId: string; t: Translate } = $props();
   let url = $state("");
   let busy = $state(false);
   let failed = $state(false);
@@ -71,19 +76,47 @@
       copied = false;
     }
   }
+  onMount(() => {
+    if (guided) {
+      void load();
+      void loadGuide();
+    }
+  });
   onDestroy(() => {
     controller?.abort();
     guideController?.abort();
   });
 </script>
 
+{#snippet guideContent()}
+  {#if guideScreen.component && guideConfig}
+    {@const Guide = guideScreen.component}
+    <Guide
+      serviceMode
+      serviceConfig={guideConfig}
+      currentLang={typeof document === "undefined" ? "ru" : document.documentElement.lang}
+      subscription={{ config_link: url }}
+      {t}
+      copyText={async (value) => copy(value)}
+      openExternalLink={(value) => window.open(value, "_blank", "noopener,noreferrer")}
+    />
+  {:else if guideFailed || guideScreen.failed}
+    <p role="alert">{t("wa_install_unavailable")}</p>
+    <Button onclick={loadGuide}>{t("wa_install_retry")}</Button>
+  {:else}
+    <p role="status">{t("wa_install_loading")}</p>
+  {/if}
+{/snippet}
+
 <section class="service-subscription" aria-label={t("wa_services_subscription")}>
-  <Button disabled={busy} onclick={load}
-    >{t(url ? "wa_services_subscription_refresh" : "wa_services_subscription")}</Button
-  >
+  {#if !guided || failed}<Button disabled={busy} onclick={load}
+      >{t(url ? "wa_services_subscription_refresh" : "wa_services_subscription")}</Button
+    >
+  {/if}
   {#if busy}<p role="status">{t("wa_loading")}</p>{/if}
   {#if failed}<p role="alert">{t("wa_services_delivery_failed")}</p>{/if}
   {#if url}
+    {#if guided}{@render guideContent()}{/if}
     <CopyLinkField
       value={url}
       inputLabel={t("wa_services_subscription")}
@@ -94,29 +127,14 @@
     <p>{t("wa_services_subscription_private")}</p>
     <p>{t("wa_services_subscription_import")}</p>
     <p>{t("wa_services_subscription_update")}</p>
-    <details
-      class="service-guide"
-      ontoggle={(event) => event.currentTarget.open && void loadGuide()}
-    >
-      <summary>{t("wa_install_title")}</summary>
-      {#if guideScreen.component && guideConfig}
-        {@const Guide = guideScreen.component}
-        <Guide
-          serviceMode
-          serviceConfig={guideConfig}
-          currentLang={typeof document === "undefined" ? "ru" : document.documentElement.lang}
-          subscription={{ config_link: url }}
-          {t}
-          copyText={async (value) => copy(value)}
-          openExternalLink={(value) => window.open(value, "_blank", "noopener,noreferrer")}
-        />
-      {:else if guideFailed || guideScreen.failed}
-        <p role="alert">{t("wa_install_unavailable")}</p>
-        <Button onclick={loadGuide}>{t("wa_install_retry")}</Button>
-      {:else}
-        <p role="status">{t("wa_install_loading")}</p>
-      {/if}
-    </details>
+    {#if !guided}
+      <details
+        class="service-guide"
+        ontoggle={(event) => event.currentTarget.open && void loadGuide()}
+      >
+        <summary>{t("wa_install_title")}</summary>
+        {@render guideContent()}
+      </details>{/if}
   {/if}
 </section>
 

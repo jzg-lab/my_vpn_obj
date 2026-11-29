@@ -61,8 +61,12 @@ export function createConsoleServiceOperationsDemo() {
           reason: plan?.revision === body.expected_revision ? null : "plan_revision_changed",
         },
       ];
-      const exitAllowed =
-        plan?.terms.resource_type === "dedicated"
+      const existing = state.services.find(
+        (item) => item.user_id === body.user_id && item.plan_id === body.plan_id
+      );
+      const exitAllowed = existing
+        ? existing.desired_status !== "cancelled" && body.exit_id === null
+        : plan?.terms.resource_type === "dedicated"
           ? Boolean(
               exit?.enabled &&
               !exit.service_id &&
@@ -71,7 +75,7 @@ export function createConsoleServiceOperationsDemo() {
             )
           : body.exit_id === null;
       checks.push({
-        code: "exit",
+        code: existing ? "renew" : "exit",
         status: exitAllowed ? "passed" : "blocked",
         reason: exitAllowed ? null : "exit_unavailable",
       });

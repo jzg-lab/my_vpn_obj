@@ -168,6 +168,7 @@ export function createAppLoadExecutor({
       section: options.section,
     });
     const loadedRoute = resolveLoadedWebappRoute({
+      independentServices,
       fallbackAdminSection: initialAdminSectionFromLocation(),
       partnerProgramPreview: currentSearchParams().has("partner_scenario"),
       payload,
@@ -228,12 +229,13 @@ export function createAppLoadExecutor({
       section,
       supportTargetPath: supportRoute.targetPath,
     });
-    await loadSectionData({
-      initialSupportTicketId,
-      installGuidesPromise,
-      payload,
-      section,
-    });
+    if (!(independentServices && section === "install"))
+      await loadSectionData({
+        initialSupportTicketId,
+        installGuidesPromise,
+        payload,
+        section,
+      });
     perfProbe.mark("section");
 
     if (independentServices) {

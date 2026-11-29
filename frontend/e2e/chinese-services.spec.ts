@@ -24,7 +24,7 @@ for (const width of [1440, 390]) {
     const screen = page.locator(".services-screen");
     await expect(screen.getByRole("heading", { name: "我的套餐", exact: true })).toBeVisible();
     const service = screen.locator("[data-service-id]").nth(1);
-    await expect(service).toContainText("2026-11-22 12:00");
+    await expect(service).toContainText("77 GiB");
     await service.getByRole("button", { name: "服务详情", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("等待核验");

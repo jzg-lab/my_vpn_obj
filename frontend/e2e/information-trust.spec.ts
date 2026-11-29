@@ -83,30 +83,21 @@ for (const width of [320, 390, 1440]) {
       await page.goto(`/demo/runtime/services${query}`);
       const cards = page.locator("[data-service-id]");
       await expect(cards).toHaveCount(10);
-      await expect(cards.first()).toContainText("117 GiB / 100 GiB");
+      await expect(cards.first()).toContainText("17 GiB");
       await expect(cards.first().locator("[data-service-remaining]")).toHaveText("0 B");
       await expect(cards.nth(2).locator("[data-service-remaining]")).toHaveText("100 GiB");
       await expect(cards.nth(2)).toContainText(copy.wa_services_status_active);
       const unknown = cards.nth(4);
-      await expect(unknown.locator("[data-service-usage]")).toHaveText(
-        `${copy.wa_services_usage_unknown} / 100 GiB`
-      );
       await expect(unknown.locator("[data-service-remaining]")).toHaveText(
         copy.wa_services_usage_unknown
       );
       await expect(unknown.locator("progress")).toHaveCount(0);
       await expect(unknown).toContainText(copy.wa_services_usage_missing);
       const old = cards.nth(1);
-      await expect(old).toContainText("23 GiB / 100 GiB");
+      await expect(old.locator("[data-service-usage]")).toHaveCount(0);
       await expect(old.locator("[data-service-remaining]")).toContainText("77 GiB");
       await expect(old).toContainText(copy.wa_services_usage_stale);
       await expect(old).toContainText("2026-10-22 12:00");
-      await expect(old.locator("[data-service-reset]")).toHaveText(
-        copy.wa_services_expires_before_reset
-      );
-      await expect(cards.nth(6).locator("[data-service-reset]")).toHaveText(
-        copy.wa_services_no_further_reset
-      );
       const trigger = old.getByRole("button", { name: copy.wa_services_details, exact: true });
       await trigger.focus();
       await page.keyboard.press("Enter");

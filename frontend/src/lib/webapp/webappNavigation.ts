@@ -115,6 +115,7 @@ export function createWebappNavigation({
     goDevices,
     goHome,
     goServices,
+    goServiceInstall: () => showSection("install", "home"),
     goInstall,
     goInvite,
     goPartner,

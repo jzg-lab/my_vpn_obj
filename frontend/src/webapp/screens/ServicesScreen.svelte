@@ -29,6 +29,9 @@
     brand,
     brandTitle,
     copyText,
+    install = false,
+    goInstall,
+    goServices,
     onHelp,
   }: {
     api: ApiClient["api"];
@@ -36,6 +39,9 @@
     brand: BrandConfig;
     brandTitle: string;
     copyText: (value: string) => void | Promise<void>;
+    install?: boolean;
+    goInstall: () => void;
+    goServices: () => void;
     onHelp?: (serviceId: string) => void;
   } = $props();
   let tab = $state<"services" | "catalog">("services");
@@ -50,6 +56,7 @@
   let scope = "";
   let scopeApi: ApiClient["api"] | undefined;
   let selectedId = $state("");
+  let guideId = $state("");
   let detail = $state<UserService | null>(null);
   let detailLoading = $state(false);
   let detailFailed = $state(false);
@@ -69,6 +76,7 @@
     if (scope !== nextScope || scopeApi !== api) {
       scope = nextScope;
       scopeApi = api;
+      guideId = "";
       services = [];
       plans = [];
       total = 0;
@@ -84,13 +92,19 @@
         const query = `?limit=${pageSize}&offset=${currentPage * pageSize}`;
         if (currentTab === "services") {
           const result = unwrap(
-            await api(builtApiPath<"/api/services">(`/services${query}`), {
-              signal: controller.signal,
-            })
+            await api(
+              builtApiPath<"/api/services">(
+                `/services${query}${install ? "&connectable=true" : ""}`
+              ),
+              {
+                signal: controller.signal,
+              }
+            )
           );
           if (controller.signal.aborted) return;
           services = result.services;
           total = result.total;
+          if (install) guideId = result.total === 1 ? result.services[0]?.id || "" : "";
         } else {
           const result = unwrap(
             await api(builtApiPath<"/api/service-catalog">(`/service-catalog${query}`), {
@@ -193,25 +207,25 @@
   </div>
 {/snippet}
 
-{#snippet serviceFacts(service: UserService)}
+{#snippet serviceFacts(service: UserService, compact = false)}
   {@const usage = serviceUsage(service)}
   {@const reset = serviceResetState(service)}
   <dl class="service-facts">
-    <div>
-      <dt>
-        {t(
-          service.usage_error && service.last_usage_sync_at
-            ? "wa_services_used_confirmed"
-            : "wa_services_used"
-        )}
-      </dt>
-      <dd data-service-usage>
-        {usage.remaining === null
-          ? t("wa_services_usage_unknown")
-          : serviceBytes(service.used_bytes)} /
-        {serviceBytes(service.quota_bytes)}
-      </dd>
-    </div>
+    {#if !compact}<div>
+        <dt>
+          {t(
+            service.usage_error && service.last_usage_sync_at
+              ? "wa_services_used_confirmed"
+              : "wa_services_used"
+          )}
+        </dt>
+        <dd data-service-usage>
+          {usage.remaining === null
+            ? t("wa_services_usage_unknown")
+            : serviceBytes(service.used_bytes)} /
+          {serviceBytes(service.quota_bytes)}
+        </dd>
+      </div>{/if}
     <div>
       <dt>
         {t(
@@ -233,7 +247,7 @@
       <dt>{t("wa_services_expires")}</dt>
       <dd>{serviceDate(service.expires_at)}</dd>
     </div>
-    {#if service.traffic_rule === "monthly"}
+    {#if !compact && service.traffic_rule === "monthly"}
       <div>
         <dt>{t("wa_services_next_reset")}</dt>
         <dd data-service-reset>
@@ -249,20 +263,21 @@
     {/if}
   </dl>
   {#if usage.percent !== null}<progress
-      value={usage.percent}
+      value={compact ? 100 - usage.percent : usage.percent}
       class:exhausted={usage.remaining === 0}
       class:unconfirmed={Boolean(service.usage_error)}
       max="100"
-      aria-label={t("wa_services_used")}
+      aria-label={t(compact ? "wa_services_remaining" : "wa_services_used")}
     ></progress>{/if}
   {#if usage.overage !== null && usage.overage > 0}<p class="service-warning">
       {t("wa_services_overage", { amount: serviceBytes(usage.overage) })}
     </p>{/if}
-  <p class="service-sync">
-    {t("wa_services_last_sync")}: {service.last_usage_sync_at
-      ? serviceDate(service.last_usage_sync_at)
-      : t("wa_services_not_synced")}
-  </p>
+  {#if !compact}<p class="service-sync">
+      {t("wa_services_last_sync")}: {service.last_usage_sync_at
+        ? serviceDate(service.last_usage_sync_at)
+        : t("wa_services_not_synced")}
+    </p>
+  {/if}
   {#if usage.remaining === null}<p class="service-sync" role="status">
       {t("wa_services_usage_missing")}
     </p>{/if}
@@ -279,28 +294,33 @@
 
 <main class="content with-nav services-screen">
   <header class="services-header">
-    <div class="brand-row"><BrandMark {brand} /><strong>{brandTitle}</strong></div>
-    <h1>{t("wa_services_nav")}</h1>
-    <p>{t("wa_services_independent_hint")}</p>
+    {#if !install}<div class="brand-row">
+        <BrandMark {brand} /><strong>{brandTitle}</strong>
+      </div>{/if}
+    <h1>{t(install ? "wa_services_connect" : "wa_services_nav")}</h1>
   </header>
   <div class="services-toolbar">
     <div class="services-tabs" role="group" aria-label={t("wa_services_title")}>
+      <Button variant={install ? "default" : "secondary"} aria-pressed={install} onclick={goInstall}
+        >{t("wa_services_connect")}</Button
+      >
       <Button
-        variant={tab === "services" ? "default" : "secondary"}
-        aria-pressed={tab === "services"}
+        variant={!install && tab === "services" ? "default" : "secondary"}
+        aria-pressed={!install && tab === "services"}
         onclick={() => {
+          if (install) goServices();
           tab = "services";
           page = 0;
         }}>{t("wa_services_title")}</Button
       >
-      <Button
-        variant={tab === "catalog" ? "default" : "secondary"}
-        aria-pressed={tab === "catalog"}
-        onclick={() => {
-          tab = "catalog";
-          page = 0;
-        }}>{t("wa_services_catalog")}</Button
-      >
+      {#if !install}<Button
+          variant={tab === "catalog" ? "default" : "secondary"}
+          aria-pressed={tab === "catalog"}
+          onclick={() => {
+            tab = "catalog";
+            page = 0;
+          }}>{t("wa_services_catalog")}</Button
+        >{/if}
     </div>
     <Button variant="ghost" disabled={loading} onclick={() => revision++}
       ><RefreshCw size={16} />{t("wa_services_refresh")}</Button
@@ -321,7 +341,33 @@
         ></Card
       >
     {:else if loading}<Card><p role="status">{t("wa_loading")}</p></Card>{/if}
-    {#if readAt && tab === "services"}
+    {#if install && readAt && !failed}
+      {#if !services.length}<Card
+          ><p>{t("wa_services_connection_unavailable")}</p>
+          <Button variant="secondary" onclick={goServices}>{t("wa_services_home_open")}</Button
+          ></Card
+        >
+      {:else}
+        {#if total > 1}
+          <p>{t("wa_services_select_connection")}</p>
+          <div class="services-tabs">
+            {#each services as service (service.id)}
+              <Button
+                variant={guideId === service.id ? "default" : "secondary"}
+                aria-pressed={guideId === service.id}
+                onclick={() => (guideId = service.id)}>{service.name}</Button
+              >
+            {/each}
+          </div>
+        {/if}
+        {#if guideId}{#key guideId}<ServiceSubscription
+              {api}
+              {t}
+              serviceId={guideId}
+              guided
+            />{/key}{/if}
+      {/if}
+    {:else if !install && readAt && tab === "services"}
       {#if !services.length}<Card
           ><h2>{t("wa_services_empty")}</h2>
           <p>{t("wa_services_manual_hint")}</p></Card
@@ -340,12 +386,8 @@
                     : "muted"}>{t(serviceStatusKey(service.status))}</Badge
               >
             </div>
-            {@render terms(service)}
-            <p class="service-id" title={service.id}>
-              #{service.id.slice(-8)} · {t("wa_services_started")}: {serviceDate(service.starts_at)}
-            </p>
-            {@render serviceFacts(service)}
-            {@render nextStep(service)}
+            {@render serviceFacts(service, true)}
+            {#if service.status !== "active"}{@render nextStep(service)}{/if}
             <Button
               variant="secondary"
               onclick={(event: MouseEvent) => openDetail(service.id, event.currentTarget)}
@@ -354,7 +396,7 @@
           </Card>
         {/each}
       </div>
-    {:else if readAt}
+    {:else if !install && readAt}
       <p>{t("wa_services_manual_hint")}</p>
       {#if !plans.length}<Card><p>{t("wa_services_catalog_empty")}</p></Card>{/if}
       <div class="services-grid">
@@ -501,7 +543,6 @@
   p {
     line-height: 1.6;
   }
-  .services-header p,
   .service-kind,
   .service-sync,
   dt {
@@ -555,14 +596,8 @@
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
-  .service-sync,
-  .service-id {
+  .service-sync {
     font-size: 12px;
-  }
-  .service-id {
-    color: var(--muted);
-    overflow-wrap: anywhere;
-    font-family: monospace;
   }
   .service-description {
     white-space: pre-wrap;
