@@ -1,4 +1,4 @@
-"""Read the bounded local speed history for node cards and details."""
+"""Read the bounded local speed history for the requested node detail."""
 
 import inspect
 from datetime import UTC, datetime, timedelta

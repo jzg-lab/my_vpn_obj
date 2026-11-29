@@ -117,6 +117,10 @@ async function installNodesApi(page: Page, mode = "normal", language = "ru") {
                   };
                 if (mode === "visual" && request.pathname.endsWith("/traffic")) {
                   const second = request.pathname.includes("b".repeat(32));
+                  if (second && sessionStorage.getItem("hold-history"))
+                    await new Promise<void>((resolve) =>
+                      window.addEventListener("release-history", () => resolve(), { once: true })
+                    );
                   if (second && failSecondHistory) throw new Error("history_unavailable");
                   return {
                     ok: true,
@@ -313,18 +317,18 @@ for (const [width, language] of [
     await installNodesApi(page, "normal", language);
     await page.goto(url);
     const section = page.locator(".console-nodes");
-    await expect(section.locator("tbody tr")).toHaveCount(25);
+    await expect(section.locator("[data-node-card-id]")).toHaveCount(25);
     await expect(section.locator(".admin-list-toolbar-summary strong")).toHaveText("26");
     await section.getByRole("button", { name: label("services_next"), exact: true }).click();
-    await expect(section.locator("tbody tr")).toHaveCount(1);
+    await expect(section.locator("[data-node-card-id]")).toHaveCount(1);
     await expect(page).toHaveURL(/nodes_page=1/);
     await page.goBack();
-    await expect(section.locator("tbody tr")).toHaveCount(25);
+    await expect(section.locator("[data-node-card-id]")).toHaveCount(25);
     await section
       .getByRole("textbox", { name: label("console_nodes_search") })
       .fill("HK inventory node");
     await section.getByRole("button", { name: label("search"), exact: true }).click();
-    await expect(section.locator("tbody tr")).toHaveCount(1);
+    await expect(section.locator("[data-node-card-id]")).toHaveCount(1);
     const select = section.getByRole("button", {
       name: label("console_node_metrics_control_status"),
       exact: true,
@@ -491,7 +495,7 @@ for (const [width, language] of [
     await expect(section.getByRole("textbox")).toHaveValue("HK inventory node");
     await expect(select).toHaveText(label("console_nodes_status_unknown"));
     await page.reload();
-    await expect(section.locator("tbody tr")).toHaveCount(1);
+    await expect(section.locator("[data-node-card-id]")).toHaveCount(1);
     await expect(section.getByRole("textbox")).toHaveValue("HK inventory node");
     await expect(select).toHaveText(label("console_nodes_status_unknown"));
     expect(
@@ -607,7 +611,7 @@ for (const width of [1440, 390]) {
     await installNodesApi(page);
     await page.goto(`${url}&nodes_q=node&nodes_page=1`);
     const section = page.locator(".console-nodes");
-    await expect(section.locator("tbody tr")).toHaveCount(1);
+    await expect(section.locator("[data-node-card-id]")).toHaveCount(1);
     await section
       .locator("[data-node-card-id]")
       .getByRole("button", { name: /Other node 25/ })
@@ -625,7 +629,7 @@ for (const width of [1440, 390]) {
     await page.reload();
     await expect(page).toHaveURL(/nodes_page=1/);
     await expect(section.getByRole("textbox")).toHaveValue("node");
-    await expect(section.locator("tbody tr")).toHaveCount(1);
+    await expect(section.locator("[data-node-card-id]")).toHaveCount(1);
     await expect(
       section.locator("[data-node-card-id]").getByRole("button", { name: /Other node 25/ })
     ).toBeVisible();
@@ -691,7 +695,7 @@ for (const mode of ["empty", "unavailable", "stale", "failure"]) {
     if (mode === "failure") {
       await expect(section.getByRole("alert")).toHaveText(label("console_nodes_load_failed"));
       await section.getByRole("button", { name: label("refresh"), exact: true }).click();
-      await expect(section.locator("tbody tr")).toHaveCount(25);
+      await expect(section.locator("[data-node-card-id]")).toHaveCount(25);
     } else {
       const key =
         mode === "empty"
@@ -719,7 +723,7 @@ for (const width of [390, 1440]) {
     const section = page.locator(".console-nodes");
     const card = section.locator(`[data-node-card-id="${consoleNodeFixture.id}"]`);
     await expect(card).toBeVisible();
-    await expect(section.locator("table.admin-table-fixed")).toBeHidden();
+    await expect(section.locator("table.admin-table-fixed")).toHaveCount(0);
     await expect(card).not.toContainText(copy.admin_console_node_visuals_history);
     await expect(card).toContainText(copy.admin_console_unknown);
     await card.screenshot({ path: testInfo.outputPath("node-card-default.png") });
@@ -739,7 +743,7 @@ for (const width of [390, 1440]) {
       .getByRole("button", { name: copy.admin_console_nodes_view_table, exact: true })
       .click();
     await expect(section.locator("table.admin-table-fixed")).toBeVisible();
-    await expect(card).toBeHidden();
+    await expect(card).toHaveCount(0);
     await section
       .getByRole("button", { name: copy.admin_console_nodes_view_cards, exact: true })
       .click();
@@ -907,11 +911,25 @@ for (const width of [1280, 390]) {
   });
 }
 
-test("customer initial load reads each service resource and history once", async ({ page }) => {
+test("customer charts render progressively and resource reads wait for first expansion", async ({
+  page,
+}) => {
   await installNodesApi(page, "visual", "zh-hans");
+  await page.addInitScript(() => sessionStorage.setItem("hold-history", "1"));
   await page.goto(`/demo/runtime/admin/users/${customer.user_id}?mock=services&theme_preview=dark`);
   await expect(page.locator(".customer-usage canvas")).toBeVisible();
-  await page.locator("[data-customer-relations] > summary").click();
+  await expect(page.locator(".customer-usage")).toHaveAttribute("aria-busy", "true");
+  await page.evaluate(() => window.dispatchEvent(new Event("release-history")));
+  await expect(page.locator(".customer-usage")).toHaveAttribute("aria-busy", "false");
+  expect(await page.evaluate(() => sessionStorage.getItem("fixture-reads"))).not.toContain(
+    "/resources"
+  );
+  const summary = page.locator("[data-customer-relations] > summary");
+  await summary.click();
+  await expect(page.locator(".relation-nodes a").first()).toBeVisible();
+  await summary.click();
+  await expect(page.locator(".relation-nodes a").first()).toBeHidden();
+  await summary.click();
   await expect(page.locator(".relation-nodes a")).toHaveCount(2);
   const reads = await page.evaluate(
     () => JSON.parse(sessionStorage.getItem("fixture-reads") || "[]") as string[]

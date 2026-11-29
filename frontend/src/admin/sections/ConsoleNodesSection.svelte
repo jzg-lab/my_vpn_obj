@@ -40,6 +40,7 @@
     type NodeAssetView,
   } from "$lib/admin/consoleNodeAssets";
   import ConsoleNodeAssets from "./nodes/ConsoleNodeAssets.svelte";
+  import { readConsoleNodes } from "$lib/admin/readConsoleNodes";
   import { consoleAccessDenied } from "$lib/admin/consoleServices";
 
   let {
@@ -142,8 +143,15 @@
             relatedPage: Math.max(0, Math.ceil(result.service_total / result.page_size) - 1),
           });
       } else {
-        const result = unwrap(
-          await api(consoleNodesListPath(current), { signal: controller.signal })
+        const result = await readConsoleNodes(
+          api,
+          consoleNodesListPath(current),
+          controller.signal,
+          !current.query && !data
+            ? (page) => {
+                if (request === token) data = page;
+              }
+            : undefined
         );
         if (request !== token) return;
         data = result;
@@ -311,7 +319,7 @@
           >{at("refresh")}</AdminButton
         >{/if}
     </div>
-    {#if loading}<p role="status">{at("loading")}</p>{/if}
+    {#if loading && !data && !detail}<p role="status">{at("loading")}</p>{/if}
     {#if failed}<p role="alert">
         {at(data || detail ? "console_refresh_failed" : "console_nodes_load_failed")}
       </p>{/if}
@@ -340,6 +348,7 @@
     {:else if data}
       {#if data.nodes.length}
         <ConsoleNodeInventory
+          pending={loading && !data.traffic}
           bind:table
           nodes={data.nodes}
           traffic={data.traffic}
@@ -360,6 +369,7 @@
       <ConsoleNodeTrafficChart
         nodes={data}
         comparison
+        pending={loading && !data.traffic}
         stale={failed}
         {at}
         onNode={(nodeId) => navigate({ nodeId, relatedPage: 0 })}

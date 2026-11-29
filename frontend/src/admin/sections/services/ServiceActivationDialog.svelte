@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import ServicePreflight from "./ServicePreflight.svelte";
+  import { serviceDate } from "$lib/webapp/independentServices";
   import { exitAvailable } from "../dedicated-exits/availability";
   import {
     preflightSelectionKey,
@@ -15,6 +16,7 @@
     serviceErrorKey,
     type ServicePlan,
     type DedicatedExit,
+    type UserService,
     type ServiceTranslate,
   } from "$lib/admin/servicePlans.js";
   import {
@@ -42,6 +44,12 @@
   let exits = $state<DedicatedExit[]>([]);
   let planId = $state("");
   let exitId = $state("");
+  let owned = $state<UserService[]>([]);
+  let renewId = $state("");
+  let exitsLoaded = $state(false);
+  let loadingExits = $state(false);
+  const matches = $derived(owned.filter((service) => service.plan_id === planId));
+  const target = $derived(matches.find((service) => service.id === renewId));
   let loading = $state(true);
   let busy = $state(false);
   let error = $state("");
@@ -53,15 +61,18 @@
   const availableExits = $derived(
     exits.filter((item) => exitAvailable(item, plan?.terms.resource_pool))
   );
-
-  const exitSelectionValid = $derived(!exitId || availableExits.some((item) => item.id === exitId));
+  const selectedExit = $derived(availableExits.find((item) => item.id === exitId));
   const preflightBody = $derived<ServicePreflightBody | null>(
-    !pending && plan && !loading && exitSelectionValid
+    !pending &&
+      plan &&
+      !loading &&
+      !matches.length &&
+      (plan.terms.resource_type !== "dedicated" || selectedExit)
       ? {
           user_id: userId,
           plan_id: plan.id,
           expected_revision: plan.revision,
-          exit_id: plan.terms.resource_type === "dedicated" ? exitId || null : null,
+          exit_id: plan.terms.resource_type === "dedicated" ? exitId : null,
         }
       : null
   );
@@ -74,8 +85,50 @@
       : ""
   );
   const creationAllowed = $derived(
-    Boolean(preflightBody && checkedSelection === selection && preflight?.allow_pending_creation)
+    target
+      ? target.desired_status !== "cancelled" && target.connection_state !== "revoked"
+      : Boolean(
+          preflightBody && checkedSelection === selection && preflight?.allow_pending_creation
+        )
   );
+  async function pages<T>(read: (offset: number) => Promise<{ rows: T[]; total: number }>) {
+    const items: T[] = [];
+    let expected = 1;
+    while (items.length < expected) {
+      const { rows, total } = await read(items.length);
+      items.push(...rows);
+      expected = total;
+      if (!rows.length) break;
+    }
+    return items;
+  }
+  async function selectPlan(id: string) {
+    planId = id;
+    exitId = "";
+    preflight = null;
+    checkedSelection = "";
+    renewId = matches.length === 1 ? matches[0].id : "";
+    if (matches.length || plan?.terms.resource_type !== "dedicated" || exitsLoaded || loadingExits)
+      return;
+    loadingExits = true;
+    try {
+      exits = await pages(async (offset) => {
+        const result = unwrap(
+          await api(
+            builtApiPath<"/api/admin/dedicated-exits">(
+              `/admin/dedicated-exits?limit=200&offset=${offset}`
+            )
+          )
+        );
+        return { rows: result.exits, total: result.total };
+      });
+      exitsLoaded = true;
+    } catch (failure) {
+      error = serviceErrorKey(failure);
+    } finally {
+      loadingExits = false;
+    }
+  }
   async function load() {
     preflight = null;
     checkedSelection = "";
@@ -90,36 +143,33 @@
       return;
     }
     try {
-      const allPlans: ServicePlan[] = [];
-      const allExits: DedicatedExit[] = [];
-      let planTotal = 1;
-      while (allPlans.length < planTotal) {
-        const result = unwrap(
-          await api(
-            builtApiPath<"/api/admin/service-plans">(
-              `/admin/service-plans?limit=200&offset=${allPlans.length}`
+      const [allPlans, services] = await Promise.all([
+        pages(async (offset) => {
+          const result = unwrap(
+            await api(
+              builtApiPath<"/api/admin/service-plans">(
+                `/admin/service-plans?limit=200&offset=${offset}`
+              )
             )
-          )
-        );
-        allPlans.push(...result.plans);
-        planTotal = result.total;
-        if (!result.plans.length) break;
-      }
-      let exitTotal = 1;
-      while (allExits.length < exitTotal) {
-        const result = unwrap(
-          await api(
-            builtApiPath<"/api/admin/dedicated-exits">(
-              `/admin/dedicated-exits?limit=200&offset=${allExits.length}`
+          );
+          return { rows: result.plans, total: result.total };
+        }),
+        pages(async (offset) => {
+          const result = unwrap(
+            await api(
+              builtApiPath<"/api/admin/services">(
+                `/admin/services?user_id=${userId}&limit=200&offset=${offset}`
+              )
             )
-          )
-        );
-        allExits.push(...result.exits);
-        exitTotal = result.total;
-        if (!result.exits.length) break;
-      }
+          );
+          return { rows: result.services, total: result.total };
+        }),
+      ]);
       plans = allPlans.filter((item) => item.enabled || item.id === pending?.plan_id);
-      exits = allExits;
+      owned = services;
+      exitsLoaded = false;
+      exits = [];
+      renewId = pending?.renew_service_id || "";
       if (pending) {
         planId = pending.plan_id;
         exitId = pending.exit_id || "";
@@ -147,7 +197,8 @@
             plan_id: plan.id,
             expected_revision: plan.revision,
             idempotency_key: crypto.randomUUID(),
-            exit_id: plan.terms.resource_type === "dedicated" ? exitId || null : null,
+            exit_id: !target && plan.terms.resource_type === "dedicated" ? exitId : null,
+            renew_service_id: target?.id ?? null,
           }
         : null);
     if (!body) return;
@@ -192,28 +243,45 @@
           ariaLabel={at("services_choose_plan")}
           items={plans.map((item) => ({ value: item.id, label: item.terms.name }))}
           disabled={busy || Boolean(pending) || storageFailed}
-          onValueChange={(id) => {
-            preflight = null;
-            checkedSelection = "";
-            planId = id;
-            exitId = "";
-          }}
+          onValueChange={selectPlan}
         /></AdminField
       >
       {#if plan}
         <dl>
-          <dt>{at("services_resource_type")}</dt>
-          <dd>{at(`services_${plan.terms.resource_type}`)}</dd>
-          <dt>{at("services_traffic_rule")}</dt>
-          <dd>{at(`services_${plan.terms.traffic_rule}`)}</dd>
-          <dt>{at("services_quota")}</dt>
-          <dd>{serviceBytes(plan.terms.quota_bytes)}</dd>
+          {#if !matches.length}<dt>{at("services_resource_type")}</dt>
+            <dd>{at(`services_${plan.terms.resource_type}`)}</dd>
+            <dt>{at("services_traffic_rule")}</dt>
+            <dd>{at(`services_${plan.terms.traffic_rule}`)}</dd>
+            <dt>{at("services_quota")}</dt>
+            <dd>{serviceBytes(plan.terms.quota_bytes)}</dd>{/if}
           <dt>{at("services_validity_days")}</dt>
           <dd>{plan.terms.validity_days}</dd>
           <dt>{at("services_price")}</dt>
           <dd>{plan.terms.price} {plan.terms.currency}</dd>
         </dl>
-        {#if plan.terms.resource_type === "dedicated" && !(preflight?.allow_pending_creation && preflight.checks.some((check) => check.code === "renew"))}
+        {#if matches.length > 1}
+          <AdminField label={at("services_renewal_target_required")}
+            ><AdminSelect
+              value={renewId}
+              ariaLabel={at("services_renewal_target_required")}
+              disabled={busy || Boolean(pending)}
+              onValueChange={(id) => (renewId = id)}
+              items={matches.map((service) => ({
+                value: service.id,
+                label: [service.name, service.id, service.exit_ip, serviceDate(service.expires_at)]
+                  .filter(Boolean)
+                  .join(" · "),
+              }))}
+            /></AdminField
+          >
+        {/if}
+        {#if target}
+          <p role="status">
+            {at("services_renew")} · {target.name} · {at("services_expires")}
+            {serviceDate(target.expires_at)}
+          </p>
+          {#if !creationAllowed}<p role="alert">{at("services_change_unavailable")}</p>{/if}
+        {:else if !matches.length && plan.terms.resource_type === "dedicated"}
           <AdminField label={at("services_choose_exit")}
             ><AdminSelect
               value={exitId}
@@ -230,7 +298,11 @@
               disabled={busy || Boolean(pending)}
             /></AdminField
           >
-          {#if !availableExits.length && !pending}<p>{at("services_no_matching_exit")}</p>{/if}
+          {#if loadingExits}<p role="status">
+              {at("loading")}
+            </p>{:else if exitsLoaded && !availableExits.length && !pending}<p>
+              {at("services_no_matching_exit")}
+            </p>{/if}
         {/if}
       {:else if !plans.length && !error}<p>{at("services_no_plans")}</p>{/if}
       {#if preflightBody}
@@ -263,7 +335,13 @@
         type="submit"
         variant="primary"
         disabled={busy || loading || storageFailed || (!pending && !creationAllowed)}
-        >{at(busy ? "services_activating" : "services_activate")}</AdminButton
+        >{at(
+          busy
+            ? "loading"
+            : target || pending?.renew_service_id
+              ? "services_renew"
+              : "services_activate"
+        )}</AdminButton
       >
     </div>
   </form>

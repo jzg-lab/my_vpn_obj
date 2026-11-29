@@ -187,6 +187,7 @@ for (const language of ["en", "ru", "zh-hans"]) {
         await expect(detail.locator(".quota")).toContainText(label("services_usage_missing"));
         await page.goBack();
         await expect(detail).toHaveCount(0);
+        await relations.locator(":scope > summary").click();
         await expect(relations.locator("[data-service-relation]")).toHaveAttribute(
           "data-service-relation",
           serviceId!

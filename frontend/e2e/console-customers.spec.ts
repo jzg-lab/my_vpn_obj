@@ -472,6 +472,7 @@ for (const mode of ["unknown", "partial", "failure"] as const) {
     await installConsoleApi(page, mode);
     await page.goto(url("console-overview"));
     if (mode === "failure") {
+      await page.locator(".overview-details > summary").click();
       await page.locator("[data-console-metric=nodes] > details > summary").click();
       await expect(page.getByText(label("console_local_failed"), { exact: true })).toBeVisible();
       await expect(page.locator('[data-console-metric="usage"]')).toHaveCount(0);

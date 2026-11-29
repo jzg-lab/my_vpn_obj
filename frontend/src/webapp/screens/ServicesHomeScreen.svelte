@@ -33,7 +33,7 @@
     void (async () => {
       try {
         const result = unwrap(
-          await api(builtApiPath<"/api/services">("/services?limit=1"), {
+          await api(builtApiPath<"/api/services">("/services?count_only=true"), {
             signal: controller.signal,
           })
         );

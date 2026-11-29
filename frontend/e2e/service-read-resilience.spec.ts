@@ -433,6 +433,8 @@ test("H10 user: closing pending HTTP detail keeps it closed after the response c
   await trigger.focus();
   await page.keyboard.press("Enter");
   await expect.poll(() => fixture.state.detailReads).toBe(1);
+  await expect(page.getByRole("dialog")).toContainText("23 GiB");
+  await expect(page.getByRole("dialog").locator(".service-subscription")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   fixture.release();

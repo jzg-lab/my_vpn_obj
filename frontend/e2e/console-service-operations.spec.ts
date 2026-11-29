@@ -106,13 +106,11 @@ for (const width of [1440, 390]) {
     await page.getByRole("option", { name: /Operations exit/ }).click();
     await expect(dialog).toContainText(at("console_preflight_creation_blocked"));
     fixture.releasePreflight();
-    await expect(dialog).not.toContainText(at("console_preflight_check_renew"));
+    await expect(dialog).not.toContainText(at("console_preflight_creation_allowed"));
     await expect(submit).toBeDisabled();
     await trigger.click();
     await page.getByRole("option", { name: "Operations plan 1", exact: true }).click();
-    await expect(
-      dialog.getByRole("status").getByText(at("console_preflight_check_renew"), { exact: true })
-    ).toBeVisible();
+    await expect(dialog).toContainText(at("console_preflight_creation_allowed"));
     await expect(dialog).toContainText(at("console_preflight_not_deliverable"));
     await expect(submit).toBeEnabled();
     await page.screenshot({

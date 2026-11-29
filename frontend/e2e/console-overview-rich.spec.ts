@@ -13,7 +13,7 @@ async function install(page: Page, language: string, scenario = "normal") {
       type Reply = Record<string, unknown>;
       type Props = { api: (path: string, options?: RequestInit) => Promise<Reply> };
       type Bundle = { mount: (target: HTMLElement, props: Props) => unknown };
-      const harness = { fail: false, paths: [] as string[], summaryReturned: false };
+      const harness = { fail: false, paths: [] as string[], statsReturned: false };
       Object.defineProperty(window, "overviewHarness", { value: harness });
       let bundle: Bundle | undefined;
       Object.defineProperty(window, "SubscriptionWebAppAdmin", {
@@ -29,9 +29,12 @@ async function install(page: Page, language: string, scenario = "normal") {
                 harness.paths.push(path);
                 if (harness.fail && url.pathname === "/admin/support/stats")
                   return { ok: false, error: "temporarily_unavailable" };
-                if (scenario === "denied" && url.pathname === "/admin/support/stats")
+                if (scenario === "denied" && url.pathname === "/admin/console/summary")
                   return { ok: false, error: "forbidden" };
-                if (scenario !== "normal" && url.pathname === "/admin/console/summary") {
+                if (
+                  (scenario === "slow-summary" && url.pathname === "/admin/console/summary") ||
+                  (scenario === "denied" && url.pathname === "/admin/support/stats")
+                ) {
                   await new Promise<void>((resolve) =>
                     window.addEventListener("fixture-release-summary", () => resolve(), {
                       once: true,
@@ -40,6 +43,13 @@ async function install(page: Page, language: string, scenario = "normal") {
                 }
 
                 if (url.pathname === "/admin/console/nodes") {
+                  const preview = url.searchParams.has("inventory_only");
+                  if (scenario === "slow-nodes" && !preview)
+                    await new Promise<void>((resolve) =>
+                      window.addEventListener("fixture-release-nodes", () => resolve(), {
+                        once: true,
+                      })
+                    );
                   if (harness.fail) throw new Error("fixture_unavailable");
                   const preset = url.searchParams.get("traffic_window") || "today";
                   return {
@@ -59,11 +69,13 @@ async function install(page: Page, language: string, scenario = "normal") {
                     page_size: 5,
                     coverage: "partial",
                     sources: detail.sources,
-                    traffic: {
-                      ...traffic,
-                      preset,
-                      start_at: preset === "7d" ? "2026-10-18T00:00:00Z" : traffic.start_at,
-                    },
+                    traffic: preview
+                      ? null
+                      : {
+                          ...traffic,
+                          preset,
+                          start_at: preset === "7d" ? "2026-10-18T00:00:00Z" : traffic.start_at,
+                        },
                     cache_ttl_seconds: 15,
                   };
                 }
@@ -148,7 +160,7 @@ async function install(page: Page, language: string, scenario = "normal") {
                   }));
                   return { ...result, users, total: users.length };
                 }
-                if (url.pathname === "/admin/console/summary") harness.summaryReturned = true;
+                if (url.pathname === "/admin/support/stats") harness.statsReturned = true;
                 return result;
               },
             });
@@ -251,26 +263,52 @@ test("overview renders ready panels while one summary request is still pending",
   await install(page, "zh-hans", "slow-summary");
   await page.goto("/demo/runtime/admin/console-overview?mock=services&theme_preview=dark");
   const overview = page.locator(".console-overview");
-  await expect(overview).toHaveAttribute("aria-busy", "true");
+  await expect(overview).toHaveAttribute("aria-busy", "false");
+  const summaryReads = () =>
+    page.evaluate(
+      () =>
+        (
+          window as typeof window & { overviewHarness: { paths: string[] } }
+        ).overviewHarness.paths.filter((path) => path === "/admin/console/summary").length
+    );
+  expect(await summaryReads()).toBe(0);
+  await overview.locator(".overview-details > summary").click();
+  await expect.poll(summaryReads).toBe(1);
   await expect(page.locator("[data-node-card-id]").first()).toBeVisible();
   await expect(page.locator('[data-ticket-id="123"]')).toBeVisible();
   await expect(page.locator("[data-overview-todos]")).toContainText("Review this service");
   await page.evaluate(() => window.dispatchEvent(new Event("fixture-release-summary")));
-  await expect(overview).toHaveAttribute("aria-busy", "false");
+  await expect(overview.locator("[data-summary-observed-at]")).toBeVisible();
 });
+
+for (const section of ["console-overview", "nodes"]) {
+  test(`slow node metrics leave inventory usable in ${section}`, async ({ page }) => {
+    await install(page, "zh-hans", "slow-nodes");
+    await page.goto(`/demo/runtime/admin/${section}?mock=services&theme_preview=dark`);
+    await expect(page.locator("[data-node-card-id]").first()).toBeVisible();
+    await expect(page.getByText("正在读取节点流量和地区…", { exact: true })).toBeVisible();
+    await expect(page.locator("[data-node-card-id]").first()).not.toContainText(
+      "未提供该窗口的统计"
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("fixture-release-nodes")));
+    await expect(page.locator("[data-overview-window]")).toBeVisible();
+  });
+}
 
 test("a denied overview read clears earlier panels and ignores late responses", async ({
   page,
 }) => {
   await install(page, "zh-hans", "denied");
   await page.goto("/demo/runtime/admin/console-overview?mock=services&theme_preview=dark");
+  await expect(page.locator("[data-node-card-id]").first()).toBeVisible();
+  await page.locator(".overview-details > summary").click();
   await expect(page.locator(".console-overview")).toHaveAttribute("aria-busy", "false");
   await expect(page.locator("[data-node-card-id]")).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("fixture-release-summary")));
   await page.waitForFunction(
     () =>
-      (window as typeof window & { overviewHarness: { summaryReturned: boolean } }).overviewHarness
-        .summaryReturned
+      (window as typeof window & { overviewHarness: { statsReturned: boolean } }).overviewHarness
+        .statsReturned
   );
   await expect(page.locator("[data-node-card-id]")).toHaveCount(0);
   await expect(page.locator("[data-summary-observed-at]")).toHaveCount(0);

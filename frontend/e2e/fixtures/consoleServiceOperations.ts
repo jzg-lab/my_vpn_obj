@@ -46,7 +46,7 @@ export async function installOperationsFixture(
   const service: components["schemas"]["UserServiceOut"] = {
     ...consoleNodeServiceFixture.service,
     user_id: options.archived ? null : 910001,
-    plan_id: "1".repeat(32),
+    plan_id: options.holdFirstPreflight ? "4".repeat(32) : "1".repeat(32),
     revision: 3,
     name: "Operations fixture",
     status: options.banned ? "account_banned" : "paused",

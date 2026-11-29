@@ -46,17 +46,18 @@ export function serviceResetState(
   return expiry <= boundary ? "expires_first" : "scheduled";
 }
 
+const serviceDateFormatter = new Intl.DateTimeFormat("sv-SE", {
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "Asia/Shanghai",
+});
+
 export function serviceDate(value: string | null): string {
-  if (!value) return "—";
-  return new Intl.DateTimeFormat("sv-SE", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: "Asia/Shanghai",
-  }).format(new Date(value));
+  return value ? serviceDateFormatter.format(new Date(value)) : "—";
 }
 
 export function serviceStatusKey(status: string): string {

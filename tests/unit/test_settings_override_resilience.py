@@ -19,6 +19,7 @@ import pytest
 from aiohttp.test_utils import make_mocked_request
 from pydantic import model_validator
 from pydantic_settings import SettingsConfigDict
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from bot.app.web.admin_api_impl import settings as settings_api
 from bot.app.web.admin_api_impl.panel_links import build_panel_user_admin_url
@@ -30,6 +31,7 @@ from bot.payment_providers.tribute.config import TributeConfig
 from bot.services import settings_override_service as svc
 from bot.services.partner_program_service import PartnerProgramService
 from config.settings import Settings
+from db.models import AppSettingOverride
 
 
 @pytest.fixture(autouse=True)
@@ -176,6 +178,30 @@ def test_update_overrides_reports_nothing_when_everything_applies(
     assert registry.get_provider_bundle("tribute_service").config.ENABLED is False
 
 
+def test_database_returns_only_requested_settings() -> None:
+    async def check() -> None:
+        engine = create_async_engine("sqlite+aiosqlite://")
+        try:
+            async with engine.begin() as connection:
+                await connection.run_sync(AppSettingOverride.__table__.create)
+            async with async_sessionmaker(engine).begin() as session:
+                session.add_all(
+                    [
+                        AppSettingOverride(key="A", value="1"),
+                        AppSettingOverride(key="B", value="false"),
+                    ]
+                )
+                await session.flush()
+                read = svc.app_settings_dal.get_all_overrides
+                assert await read(session, keys={"A", "missing"}) == {"A": 1}
+                assert await read(session, keys=set()) == {}
+                assert await read(session) == {"A": 1, "B": False}
+        finally:
+            await engine.dispose()
+
+    asyncio.run(check())
+
+
 def test_worker_refreshes_saved_outbound_settings_and_restores_deleted_overrides(
     monkeypatch, _memory_overrides
 ) -> None:
@@ -211,12 +237,13 @@ def test_worker_refreshes_saved_outbound_settings_and_restores_deleted_overrides
         PAYKILLA_BASE_URL="http://payment.internal:8080",
         PAYKILLA_EXCHANGE_RATE_URL="http://rates.internal:8000/{source}",
     )
-    monkeypatch.setattr(
-        svc.app_settings_dal, "get_all_overrides", AsyncMock(return_value=_memory_overrides)
-    )
+    read_overrides = AsyncMock(return_value=_memory_overrides)
+    monkeypatch.setattr(svc.app_settings_dal, "get_all_overrides", read_overrides)
     assert (
         asyncio.run(svc.refresh_overrides_from_db(settings, lambda: _FakeSession(), keys=keys)) == 5
     )
+    assert read_overrides.await_args is not None
+    assert read_overrides.await_args.kwargs == {"keys": keys}
     assert settings._trusted_smtp_endpoints == (("new-mail.internal", 587),)
     assert config._trusted_private_api_urls == ("http://payment.internal:8080",)
     assert config._trusted_exchange_rate_url == "http://rates.internal:8000/{source}"

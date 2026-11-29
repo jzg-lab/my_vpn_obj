@@ -21485,6 +21485,19 @@
             "title": "Plan Id",
             "type": "string"
           },
+          "renew_service_id": {
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Renew Service Id"
+          },
           "user_id": {
             "maximum": 9007199254740991,
             "minimum": -9007199254740991,
@@ -31131,6 +31144,17 @@
     "/api/admin/console/nodes": {
       "get": {
         "operationId": "get_admin_console_nodes_route",
+        "parameters": [
+          {
+            "description": "仅返回节点清单与本地标注，省略流量窗口；没有搜索条件时也跳过 IP 国家查询。",
+            "in": "query",
+            "name": "inventory_only",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -50805,6 +50829,17 @@
     "/api/services": {
       "get": {
         "operationId": "get_user_services_route",
+        "parameters": [
+          {
+            "description": "为 true 时仅返回当前账号的套餐总数，服务列表为空。",
+            "in": "query",
+            "name": "count_only",
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

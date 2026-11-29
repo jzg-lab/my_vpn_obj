@@ -131,6 +131,7 @@ async def activate_service(
     expected_revision: int,
     idempotency_key: str,
     exit_id: str | None = None,
+    renew_service_id: str | None = None,
     now: datetime | None = None,
 ) -> tuple[UserService, ServiceOrder, bool]:
     now = as_utc(now or datetime.now(UTC))
@@ -148,6 +149,8 @@ async def activate_service(
         "expected_revision": expected_revision,
         "exit_id": exit_id,
     }
+    if renew_service_id is not None:
+        command["renew_service_id"] = renew_service_id
     previous = await session.scalar(
         select(ServiceOrder).where(
             ServiceOrder.request_owner_id == user_id,
@@ -166,33 +169,50 @@ async def activate_service(
     )
     if plan is None:
         raise ServiceConflict("plan_not_found", 404)
-    await require_resource_authorization(session)
     if not plan.enabled:
         raise ServiceConflict("plan_disabled")
     if plan.revision != expected_revision:
         raise ServiceConflict("plan_revision_changed")
     terms = ServicePlanTerms.model_validate(plan.terms)
-    existing = await current_plan_service(session, user_id, plan_id, now)
-    if existing is not None:
-        from .service_changes_dal import change_service
+    matches = select(UserService).where(
+        UserService.user_id == user_id, UserService.plan_id == plan_id
+    )
+    if renew_service_id is not None:
+        matches = matches.where(UserService.id == renew_service_id)
+    existing = list(
+        await session.scalars(
+            matches.limit(2).with_for_update().execution_options(populate_existing=True)
+        )
+    )
+    if len(existing) > 1:
+        raise ServiceConflict("renewal_target_required")
+    if renew_service_id is not None and not existing:
+        raise ServiceConflict("service_not_found", 404)
+    if existing:
+        from .service_changes_dal import apply_locked_change
 
+        service = existing[0]
         if exit_id is not None:
-            raise ServiceConflict("exit_unavailable")
-        service, order, replay = await change_service(
+            bound = await session.scalar(
+                select(DedicatedExit.id).where(DedicatedExit.service_id == service.id)
+            )
+            if bound != exit_id:
+                raise ServiceConflict("exit_unavailable")
+        change = ServiceChange(
+            action="renew", days=terms.validity_days, price=terms.price, currency=terms.currency
+        )
+        return await apply_locked_change(
             session,
-            service_id=existing.id,
-            user_id=user_id,
+            service=service,
+            user=user,
+            command=command,
             actor_id=actor_id,
-            expected_revision=existing.revision,
+            expected_revision=service.revision,
             idempotency_key=idempotency_key,
-            change=ServiceChange(
-                action="renew", days=terms.validity_days, price=terms.price, currency=terms.currency
-            ),
+            change=change,
             now=now,
         )
-        order.request = command
-        await session.flush()
-        return service, order, replay
+    await require_resource_authorization(session)
     resource: DedicatedExit | None = None
     if terms.resource_type == "dedicated":
         if exit_id is None:
@@ -301,6 +321,8 @@ async def list_services(
     total = int(
         await session.scalar(select(func.count()).select_from(UserService).where(*filters)) or 0
     )
+    if limit == 0:
+        return [], total
     rows = await session.execute(
         select(UserService, ServiceConnection, DedicatedExit)
         .outerjoin(ServiceConnection, ServiceConnection.service_id == UserService.id)

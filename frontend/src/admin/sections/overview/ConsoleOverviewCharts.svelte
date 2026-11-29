@@ -8,6 +8,7 @@
     tickets,
     stale,
     listFailed,
+    nodesPending,
     loading,
     at,
     onNode,
@@ -16,6 +17,7 @@
     tickets: components["schemas"]["AdminSupportTicketOut"][] | null;
     stale: boolean;
     listFailed: boolean;
+    nodesPending: boolean;
     loading: boolean;
     at: ConsoleNodesTranslate;
     onNode: (id: string) => void;
@@ -29,7 +31,7 @@
 </script>
 
 <div class="overview-charts">
-  <ConsoleNodeTrafficChart {nodes} {stale} {at} {onNode} />
+  <ConsoleNodeTrafficChart pending={nodesPending} {nodes} {stale} {at} {onNode} />
   <section class="topics" aria-label={at("console_visual_topics")}>
     <h3>{at("console_visual_topics")}</h3>
     <p>{at("console_visual_topics_scope")}</p>

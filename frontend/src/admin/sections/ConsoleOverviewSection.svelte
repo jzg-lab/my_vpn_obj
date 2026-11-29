@@ -16,6 +16,7 @@
     servicesRouteUrl,
     type ConsoleSummary,
   } from "$lib/admin/consoleServices";
+  import { readConsoleNodes } from "$lib/admin/readConsoleNodes";
   import ServiceTodo from "./operations/ServiceTodo.svelte";
   import {
     nodesRouteUrl,
@@ -43,6 +44,9 @@
   let localFailed = $state(false);
   let nodesFailed = $state(false);
   let loading = $state(true);
+  let nodesLoading = $state(true);
+  let summaryOpen = $state(false);
+  let summaryLoading = $state(false);
   let feedbackLoading = $state(true);
   let ticketsLoading = $state(true);
   let controller: AbortController | null = null;
@@ -136,6 +140,52 @@
     window.history.pushState(null, "", url);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }
+  async function read<T>(
+    token: number,
+    promise: Promise<T>,
+    apply: (value: T) => void,
+    fail: () => void
+  ) {
+    try {
+      const value = await promise;
+      if (token === request) apply(value);
+    } catch (error) {
+      if (token !== request) return;
+      if (consoleAccessDenied(error)) {
+        request++;
+        controller?.abort();
+        todos = null;
+        summary = null;
+        nodes = null;
+        supportStats = null;
+        tickets = null;
+        feedbackReadAt = null;
+        localFailed = nodesFailed = feedbackFailed = ticketsFailed = true;
+        loading = nodesLoading = summaryLoading = feedbackLoading = ticketsLoading = false;
+        return;
+      }
+      fail();
+    }
+  }
+
+  async function loadSummary() {
+    if (!controller || controller.signal.aborted || summaryLoading) return;
+    const token = request;
+    summaryLoading = true;
+    localFailed = false;
+    await read(
+      token,
+      api("/admin/console/summary", { signal: controller.signal }).then(unwrap),
+      (value) => {
+        summary = value;
+      },
+      () => {
+        localFailed = true;
+      }
+    );
+    if (token === request) summaryLoading = false;
+  }
+
   async function load(window: ConsoleNodeTrafficPreset = trafficWindow) {
     const token = ++request;
     controller?.abort();
@@ -144,46 +194,28 @@
     const signal = controller.signal;
     feedbackLoading = true;
     ticketsLoading = true;
-    async function read<T>(promise: Promise<T>, apply: (value: T) => void, fail: () => void) {
-      try {
-        const value = await promise;
-        if (token === request) apply(value);
-      } catch (error) {
-        if (token !== request) return;
-        if (consoleAccessDenied(error)) {
-          request++;
-          controller?.abort();
-          todos = null;
-          summary = null;
-          nodes = null;
-          supportStats = null;
-          tickets = null;
-          feedbackReadAt = null;
-          localFailed = nodesFailed = feedbackFailed = ticketsFailed = true;
-          loading = feedbackLoading = ticketsLoading = false;
-          return;
-        }
-        fail();
-      }
+    nodesLoading = true;
+    summaryLoading = false;
+    if (summaryOpen) void loadSummary();
+    else {
+      summary = null;
+      localFailed = false;
     }
     await Promise.all([
       read(
-        api("/admin/console/summary", { signal }).then(unwrap),
-        (value) => {
-          summary = value;
-          localFailed = false;
-        },
-        () => {
-          localFailed = true;
-        }
-      ),
-      read(
-        api(
+        token,
+        readConsoleNodes(
+          api,
           builtApiPath<"/api/admin/console/nodes">(
             `/admin/console/nodes?page_size=5&page=0&traffic_window=${window}`
           ),
-          { signal }
-        ).then(unwrap),
+          signal,
+          !nodes
+            ? (page) => {
+                if (token === request) nodes = page;
+              }
+            : undefined
+        ),
         (value) => {
           nodes = value;
           trafficWindow = window;
@@ -192,8 +224,11 @@
         () => {
           nodesFailed = true;
         }
-      ),
+      ).finally(() => {
+        if (token === request) nodesLoading = false;
+      }),
       read(
+        token,
         api("/admin/support/stats", { signal }).then(unwrap),
         (value) => {
           supportStats = value.stats;
@@ -209,6 +244,7 @@
         if (token === request) feedbackLoading = false;
       }),
       read(
+        token,
         api(
           buildAdminSupportTicketsPath(
             new URLSearchParams({
@@ -231,6 +267,7 @@
         if (token === request) ticketsLoading = false;
       }),
       read(
+        token,
         api(
           builtApiPath<"/api/admin/console/operations">(
             "/admin/console/operations?needs_attention=true&limit=4&queue=current"
@@ -299,10 +336,7 @@
         <AdminButton onclick={() => (pickingCustomer = false)}>{at("close")}</AdminButton>
       </p>{/await}
   {/if}
-  {#if loading}<p role="status">{at("loading")}</p>{/if}
-  {#if localFailed}<p role="alert">
-      {at(summary ? "console_refresh_failed" : "console_local_failed")}
-    </p>{/if}
+  {#if loading && !nodes && !todos && !supportStats}<p role="status">{at("loading")}</p>{/if}
   <section class="metric-section" data-overview-todos aria-label={at("console_visual_todos")}>
     <div class="todo-heading">
       <h3>{at("console_visual_todos")} · {todos?.total ?? at("console_unknown")}</h3>
@@ -360,6 +394,7 @@
           <p class="admin-muted">{at("console_node_sample", { count: nodes.nodes.length })}</p>
         </details>
         {#if nodes.nodes.length}<ConsoleNodeInventory
+            pending={nodesLoading && !nodes.traffic}
             compact
             nodes={nodes.nodes}
             traffic={nodes.traffic}
@@ -393,12 +428,23 @@
     {tickets}
     stale={nodesFailed}
     listFailed={ticketsFailed}
+    nodesPending={nodesLoading && !nodes?.traffic}
     loading={ticketsLoading}
     {at}
     onNode={openNode}
   />
-  <details class="overview-details">
+  <details
+    class="overview-details"
+    ontoggle={(event) => {
+      summaryOpen = event.currentTarget.open;
+      if (summaryOpen && (!summary || localFailed)) void loadSummary();
+    }}
+  >
     <summary>{at("console_visual_details")}</summary>
+    {#if summaryLoading}<p role="status">{at("loading")}</p>{/if}
+    {#if localFailed}<p role="alert">
+        {at(summary ? "console_refresh_failed" : "console_local_failed")}
+      </p>{/if}
     {#if summary}
       <p data-summary-observed-at>
         {at("console_observed_at")}: {serviceDate(summary.observed_at)}

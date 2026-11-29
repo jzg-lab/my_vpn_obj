@@ -105,14 +105,19 @@ async function installFixture(page: Page, language: Language, mode: Mode = "norm
         exit_verified: false,
         replacement_order_id: null,
       };
-      const other = { ...current, id: otherId, name: "Fixture untouched service" };
+      const other = {
+        ...current,
+        id: otherId,
+        plan_id: "2".repeat(32),
+        name: "Fixture untouched service",
+      };
       let created: typeof current | null = null;
       const plan: components["schemas"]["ServicePlanOut"] = {
-        id: current.plan_id,
+        id: "3".repeat(32),
         revision: 1,
         enabled: true,
         updated_at: time,
-        terms,
+        terms: { ...terms, name: "Fixture new plan" },
       };
       const order: components["schemas"]["ServiceOrderOut"] = {
         id: "fixture-activation-order",
@@ -232,7 +237,12 @@ async function installFixture(page: Page, language: Language, mode: Mode = "norm
                   const previous = structuredClone(current);
                   if (pathname === "/admin/services") {
                     if (customer.is_banned) return { ok: false, error: "account_banned" };
-                    created ??= { ...other, id: createdId, name: "Fixture newly created service" };
+                    created ??= {
+                      ...other,
+                      plan_id: plan.id,
+                      id: createdId,
+                      name: "Fixture newly created service",
+                    };
                     return { ok: true, service: created, duplicate: false };
                   }
                   const kind = pathname.split("/").at(-1);
@@ -588,12 +598,12 @@ for (const width of [1440, 390]) {
         await expect(plan).toBeEnabled();
         await plan.click();
         await expect(
-          page.getByRole("option", { name: "Fixture original terms", exact: true })
+          page.getByRole("option", { name: "Fixture new plan", exact: true })
         ).toBeVisible();
         await page.keyboard.press("Escape");
         await expect(plan).toBeFocused();
         await expect(activation).toBeVisible();
-        await choose(page, activation, label("services_choose_plan"), "Fixture original terms");
+        await choose(page, activation, label("services_choose_plan"), "Fixture new plan");
         await assertPortal(page, activation, info, "activation");
         await activation
           .getByRole("button", { name: label("services_activate"), exact: true })

@@ -100,6 +100,16 @@ def _register_contracts() -> None:
                 ),
                 models=(model,),
                 security=security,
+                query_parameters=(
+                    {
+                        "name": "count_only",
+                        "in": "query",
+                        "schema": {"type": "boolean", "default": False},
+                        "description": "为 true 时仅返回当前账号的套餐总数，服务列表为空。",
+                    },
+                )
+                if name == "user_services_route"
+                else (),
             ),
         )
     register_contract(
@@ -230,6 +240,8 @@ async def _list_services(request: web.Request, user_id: int | None, *, admin: bo
             return _error(404, "user_not_found")
         if not admin and user and user.is_banned:
             return _error(403, "account_banned")
+        if not admin and request.query.get("count_only") == "true":
+            limit = 0
         rows, total = await user_services_dal.list_services(
             session,
             user_id=user_id,

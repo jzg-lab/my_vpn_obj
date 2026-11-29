@@ -96,10 +96,8 @@ for (const width of [1440, 390]) {
         .getByRole("option", { name: index === 0 ? "Demo dedicated" : "Demo total", exact: true })
         .click();
       if (index === 0) {
-        await activation
-          .getByRole("button", { name: "Выберите свободный выход", exact: true })
-          .click();
-        await page.getByRole("option", { name: /Demo exit/ }).click();
+        await page.getByRole("button", { name: "Выберите свободный выход", exact: true }).click();
+        await page.getByRole("option", { name: "Demo exit · 192.0.2.10", exact: true }).click();
       }
       const preflight = activation.getByRole("region", { name: "Проверка перед активацией" });
       await expect(preflight).toContainText("Можно создать запись услуги, ожидающей выдачи.");
