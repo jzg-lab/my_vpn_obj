@@ -182,9 +182,14 @@ describe("node inventory presentation", () => {
         routePrefix: "/app",
       },
     }).body;
-    const encodedHref = html.match(/href="([^"]+)"/)?.[1];
-    expect(encodedHref).toBeDefined();
-    const url = new URL(encodedHref!.replaceAll("&amp;", "&"));
+    const links = [...html.matchAll(/href="([^"]+)"/g)].map(
+      ([, href]) => new URL(href!.replaceAll("&amp;", "&"))
+    );
+    const group = links.find((link) => link.pathname === "/app/admin/node-resources");
+    expect(group?.searchParams.get("resource_id")).toBe(
+      consoleServiceResourcesFixture.configured_group_ids[0]
+    );
+    const url = links.find((link) => link.pathname === "/app/admin/nodes")!;
     expect(url.pathname).toBe("/app/admin/nodes");
     expect(url.searchParams.get("node_id")).toBe(consoleNodeFixture.id);
     expect(url.searchParams.get("service_id")).toBe(consoleServiceResourcesFixture.service_id);

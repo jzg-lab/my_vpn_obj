@@ -48,6 +48,40 @@ for (const width of [1440, 390]) {
     await page.screenshot({ path: testInfo.outputPath(`plan-list-${width}.png`), fullPage: true });
     expect(errors).toEqual([]);
   });
+  test(`service plan keeps one selected squad after save and reopen at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.goto(adminUrl("service-plans"));
+    await page.getByRole("button", { name: "Новый тариф", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Название тарифа", { exact: true }).fill("Two squad plan");
+    await dialog.getByLabel(/^Лимит \(ГиБ\)/).fill("10");
+    await dialog.getByLabel("Срок (дни)", { exact: true }).fill("30");
+    await dialog.getByLabel("Цена", { exact: true }).fill("10.00");
+    await dialog.getByRole("checkbox", { name: "Base RU", exact: true }).click();
+    await dialog.getByRole("checkbox", { name: "Base EU", exact: true }).click();
+    await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+
+    const row = page.locator("tbody tr").filter({ hasText: "Two squad plan" });
+    await row.getByRole("button", { name: "Изменить тариф" }).click();
+    const editDialog = page.getByRole("dialog");
+    const removeSquad = editDialog.getByRole("checkbox", { name: "Base EU", exact: true });
+    await expect(removeSquad).toHaveAttribute("data-state", "checked");
+    await removeSquad.click();
+    await editDialog.getByRole("button", { name: "Сохранить", exact: true }).click();
+    await expect(editDialog).toHaveCount(0);
+
+    await row.getByRole("button", { name: "Изменить тариф" }).click();
+    const reopenedDialog = page.getByRole("dialog");
+    await expect(
+      reopenedDialog.getByRole("checkbox", { name: "Base RU", exact: true })
+    ).toHaveAttribute("data-state", "checked");
+    await expect(
+      reopenedDialog.getByRole("checkbox", { name: "Base EU", exact: true })
+    ).toHaveAttribute("data-state", "unchecked");
+  });
 
   test(`repeat activation renews the existing service at ${width}px`, async ({
     page,

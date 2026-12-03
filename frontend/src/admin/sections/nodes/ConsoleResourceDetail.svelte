@@ -1,4 +1,7 @@
 <script lang="ts">
+  import ConsoleServiceDetail from "../services/ConsoleServiceDetail.svelte";
+  import { servicesRouteUrl } from "$lib/admin/consoleServices";
+  import GroupReferencedServices from "./GroupReferencedServices.svelte";
   import { navigateConsoleLink } from "$lib/admin/consoleNavigation";
   import { tick } from "svelte";
   import Dialog from "$components/ui/dialog.svelte";
@@ -11,10 +14,17 @@
   import { copyTextToClipboard } from "$lib/webapp/clipboard";
   import ConsoleResourceRelations from "./ConsoleResourceRelations.svelte";
   import type { ApiClient } from "$lib/webapp/publicApi";
-  import type { CatalogResource, ResourceCatalog, ResourceKind } from "$lib/admin/consoleResources";
+  import {
+    catalogResources,
+    resourcesRouteUrl,
+    type CatalogResource,
+    type ResourceCatalog,
+    type ResourceKind,
+  } from "$lib/admin/consoleResources";
   import type { ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
   import { nodesRouteUrl, readNodesRoute } from "$lib/admin/consoleNodesNavigation";
   import { catalogAvailable } from "./resourceDraftPreview";
+  import ConsoleResourceCatalogStatus from "./ConsoleResourceCatalogStatus.svelte";
   import ConsoleResourceDraftPreview from "./ConsoleResourceDraftPreview.svelte";
   let {
     api,
@@ -45,6 +55,16 @@
   }
   const profile = $derived(catalog.profiles.find((item) => item.id === resource.profile_id));
   const inbounds = $derived(catalog.profiles.flatMap((profile) => profile.inbounds));
+  const sameInboundHosts = $derived(
+    kind === "host" && resource.profile_id && resource.inbound_ids.length === 1
+      ? catalogResources(catalog, "host").filter(
+          (host) =>
+            host.id !== resource.id &&
+            host.profile_id === resource.profile_id &&
+            host.inbound_ids.includes(resource.inbound_ids[0])
+        )
+      : []
+  );
   function nodeHref(id: string) {
     return nodesRouteUrl(
       currentUrl,
@@ -58,29 +78,62 @@
     await tick();
     content?.querySelector<HTMLButtonElement>(`[data-resource-action="${action}"]`)?.focus();
   }
+  let serviceId = $state("");
+  let groupReferences = $state<
+    import("$lib/api/openapi.generated").components["schemas"]["ConsoleResourcePreviewOut"] | null
+  >(null);
+  function serviceHref(id: string) {
+    return servicesRouteUrl(
+      currentUrl,
+      { q: "", status: "all", sort: "created_desc", page: 0, serviceId: id, userId: "" },
+      routePrefix
+    ).href;
+  }
+  function openService(id: string) {
+    serviceId = id;
+  }
+  async function closeService() {
+    const id = serviceId;
+    serviceId = "";
+    await tick();
+    content
+      ?.querySelector<HTMLAnchorElement>(`[data-group-service-id="${CSS.escape(id)}"]`)
+      ?.focus();
+  }
 </script>
 
 <Dialog
-  open={!preview}
+  open={!preview && !serviceId}
   portal
   size="wide"
   class="admin-dialog"
   title={at("console_catalog_detail")}
-  description={at("console_catalog_scope")}
+  description={at(kind === "group" ? "console_group_manage_help" : "console_host_entry_help")}
   closeLabel={at("close")}
   {onclose}
 >
   <div class="resource-detail" bind:this={content}>
     <h3>{resource.name}</h3>
-    <AdminCopyableValue
-      value={resource.id}
-      wrap
-      copyLabel={at("copy_value", { value: resource.id })}
-      oncopy={copyId}
-    />
-    {#if copyMessage}<p role="status">{copyMessage}</p>{/if}
     {#if kind === "host"}
       <p>{resource.address ?? at("console_unknown")} · {resource.port ?? at("console_unknown")}</p>
+      <p>{at("console_line_exit_unverified")}</p>
+      {#if sameInboundHosts.length}
+        <p role="status">{at("console_line_shared_inbound")}</p>
+        <ul>
+          {#each sameInboundHosts as host (host.id)}
+            <li>
+              <a
+                href={resourcesRouteUrl(
+                  currentUrl,
+                  { kind: "host", query: "", resourceId: host.id },
+                  routePrefix
+                ).href}
+                onclick={navigateConsoleLink}>{host.name}</a
+              >
+            </li>
+          {/each}
+        </ul>
+      {/if}
       <div class="resource-flags">
         <AdminBadge wrap variant={resource.is_disabled === true ? "warning" : "muted"}
           >{at(
@@ -118,10 +171,28 @@
         onclick={() => (preview = "delete")}>{at(`resource_ops_action_${kind}_delete`)}</AdminButton
       >
     </div>
-    {#if !catalogAvailable(catalog)}<p role="status">{at("console_draft_unavailable")}</p>{/if}
+    {#if !catalogAvailable(catalog)}
+      <p role="status">{at("console_draft_refresh_hint")}</p>
+      <ConsoleResourceCatalogStatus {catalog} {at} compact />
+    {/if}
     <ConsoleResourceRelations {catalog} {resource} {at} {currentUrl} {routePrefix} />
+    {#if kind === "group"}<GroupReferencedServices
+        {api}
+        {resource}
+        {at}
+        {serviceHref}
+        bind:preview={groupReferences}
+        onOpenService={openService}
+      />{/if}
     <details class="resource-technical">
       <summary>{at("console_rel_technical")}</summary>
+      <AdminCopyableValue
+        value={resource.id}
+        wrap
+        copyLabel={at("copy_value", { value: resource.id })}
+        oncopy={copyId}
+      />
+      {#if copyMessage}<p role="status">{copyMessage}</p>{/if}
       <AdminTable layout="fixed">
         <thead
           ><tr><th>{at("console_resource_field")}</th><th>{at("console_resource_current")}</th></tr
@@ -215,6 +286,14 @@
     {routePrefix}
     {onOpenUserCard}
     onclose={closePreview}
+  />{/if}
+{#if serviceId}<ConsoleServiceDetail
+    {api}
+    {at}
+    {routePrefix}
+    {onOpenUserCard}
+    {serviceId}
+    onclose={closeService}
   />{/if}
 
 <style>

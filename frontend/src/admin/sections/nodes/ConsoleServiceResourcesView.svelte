@@ -2,6 +2,7 @@
   import { navigateConsoleLink } from "$lib/admin/consoleNavigation";
   import { AdminEntityLink } from "$components/patterns/admin/index.js";
   import { nodesRouteUrl, readNodesRoute, nodeRelatedUrl } from "$lib/admin/consoleNodesNavigation";
+  import { resourcesRouteUrl } from "$lib/admin/consoleResources";
   import type { UserService } from "$lib/admin/servicePlans";
   import type {
     ConsoleServiceResources,
@@ -94,13 +95,30 @@
         {at(`console_nodes_coverage_${resources.coverage}`)}
       </p>{/if}
   {/if}
+  <div class="service-groups">
+    <h5>{at("console_service_configured_groups")}</h5>
+    {#each resources.configured_group_ids as id (id)}
+      {@const name = resources.groups.find((group) => group.id === id)?.name}
+      <p class="resource-id">
+        {#if name}
+          <a
+            href={resourcesRouteUrl(
+              currentUrl,
+              { kind: "group", query: "", resourceId: id },
+              routePrefix
+            ).href}
+            onclick={navigateConsoleLink}
+            ><AdminEntityLink kind="code" label={name} idText={id} /></a
+          >
+        {:else}
+          {at("console_unknown")} · {id}
+        {/if}
+      </p>
+    {:else}<p>{at("console_nodes_no_known_groups")}</p>{/each}
+  </div>
   <details open={!service}>
     <summary>{at("console_nodes_resources")}</summary>
     {#if !service}<p>{at(eligibilityLabel)}</p>{/if}
-    <h5>{at("console_nodes_groups")}</h5>
-    {#each resources.groups as group (group.id)}<p class="resource-id">
-        {group.name ?? at("console_unknown")} · {group.id}
-      </p>{:else}<p>{at("console_nodes_no_known_groups")}</p>{/each}
     <h5>{at("console_nodes_node")}</h5>
     {#each resources.nodes as node (node.id)}
       <a
@@ -138,6 +156,11 @@
   }
   .resource-id {
     overflow-wrap: anywhere;
+  }
+  .service-groups {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
   }
   .service-node-flow {
     display: grid;

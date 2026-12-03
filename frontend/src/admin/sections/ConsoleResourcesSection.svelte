@@ -169,12 +169,10 @@
         )}</AdminButton
       >{/snippet}
   </AdminListToolbar>
-  <p>{at("console_catalog_scope")}</p>
   <a href={resourceOperationsUrl(currentUrl, routePrefix).href}>{at("resource_ops_title")}</a>
   {#if loading}<p role="status">{at("loading")}</p>
   {:else if failed}<p role="alert">{at("console_catalog_load_failed")}</p>
   {:else if catalog}
-    <ConsoleResourceCatalogStatus {catalog} {at} compact />
     <div class="catalog-views" role="group" aria-label={at("console_catalog_view")}>
       <AdminButton size="sm" aria-pressed={!table} onclick={() => (table = false)}
         >{at("console_catalog_view_cards")}</AdminButton
@@ -206,6 +204,7 @@
     {#if route.resourceId && !resource}<p role="alert">{at("console_catalog_not_found")}</p>
       <div><AdminButton onclick={closeDetail}>{at("console_catalog_back")}</AdminButton></div>{/if}
   {/if}
+  {#if catalog}<ConsoleResourceCatalogStatus {catalog} {at} compact />{/if}
 </section>
 {#if resource && catalog && !createKind}{#key `${route.kind}:${resource.id}`}<ConsoleResourceDetail
       {api}

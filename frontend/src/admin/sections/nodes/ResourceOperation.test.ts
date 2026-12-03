@@ -41,6 +41,15 @@ describe("resource operation presentation", () => {
         props: { kind: "group", at, catalog, onReview: () => {} },
       }).body;
       expect(form).toContain(`aria-label="${groupName}"`);
+      for (const inbound of catalog.profiles.flatMap((profile) => profile.inbounds))
+        expect(form).toContain(`${inbound.tag} · ${inbound.id}`);
+      const hostForm = render(ResourceCreateForm, {
+        props: { kind: "host", at, catalog, onReview: () => {} },
+      }).body;
+      for (const node of catalog.nodes)
+        if (node.id) expect(hostForm).toContain(`${node.name} · ${node.id}`);
+      for (const group of catalog.groups)
+        if (group.id) expect(hostForm).toContain(`${group.name} · ${group.id}`);
       expect(form).not.toContain(at("services_name"));
       const review = render(ConsoleResourcePreviewResult, {
         props: {

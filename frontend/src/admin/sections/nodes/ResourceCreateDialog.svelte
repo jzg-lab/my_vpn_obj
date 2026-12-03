@@ -146,7 +146,7 @@
                 {at}
               /><AdminButton disabled={busy} onclick={load}>{at("refresh")}</AdminButton>
             </details>
-          {:else}<ConsoleResourceCatalogStatus {catalog} {at} />{/if}
+          {:else}<ConsoleResourceCatalogStatus {catalog} {at} compact />{/if}
           {#if kind === "node" && nodePath === "new" && !change}<NodeDeployment
               {api}
               {at}

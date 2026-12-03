@@ -9249,6 +9249,318 @@
         "title": "ConsoleCustomersMetric",
         "type": "object"
       },
+      "ConsoleEgressApplyOut": {
+        "properties": {
+          "applied_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Applied At"
+          },
+          "inbound_uuid": {
+            "format": "uuid",
+            "title": "Inbound Uuid",
+            "type": "string"
+          },
+          "node_uuid": {
+            "format": "uuid",
+            "title": "Node Uuid",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "applied",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "node_uuid",
+          "inbound_uuid",
+          "applied_at"
+        ],
+        "title": "ConsoleEgressApplyOut",
+        "type": "object"
+      },
+      "ConsoleEgressCapabilityOut": {
+        "properties": {
+          "reason_code": {
+            "enum": [
+              "available",
+              "executor_not_provisioned",
+              "route_not_authorized"
+            ],
+            "title": "Reason Code",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "unavailable"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "reason_code"
+        ],
+        "title": "ConsoleEgressCapabilityOut",
+        "type": "object"
+      },
+      "ConsoleEgressChangeOut": {
+        "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "field": {
+            "enum": [
+              "host",
+              "port",
+              "username",
+              "password"
+            ],
+            "title": "Field",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "before",
+          "after"
+        ],
+        "title": "ConsoleEgressChangeOut",
+        "type": "object"
+      },
+      "ConsoleEgressPreviewBody": {
+        "additionalProperties": false,
+        "properties": {
+          "host": {
+            "maxLength": 253,
+            "minLength": 1,
+            "title": "Host",
+            "type": "string"
+          },
+          "inbound_uuid": {
+            "format": "uuid",
+            "title": "Inbound Uuid",
+            "type": "string"
+          },
+          "node_uuid": {
+            "format": "uuid",
+            "title": "Node Uuid",
+            "type": "string"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Password"
+          },
+          "port": {
+            "maximum": 65535,
+            "minimum": 1,
+            "title": "Port",
+            "type": "integer"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Username"
+          }
+        },
+        "required": [
+          "node_uuid",
+          "inbound_uuid",
+          "host",
+          "port"
+        ],
+        "title": "ConsoleEgressPreviewBody",
+        "type": "object"
+      },
+      "ConsoleEgressPreviewOut": {
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/ConsoleEgressChangeOut"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "executable": {
+            "title": "Executable",
+            "type": "boolean"
+          },
+          "expected_exit_ip": {
+            "title": "Expected Exit Ip",
+            "type": "string"
+          },
+          "inbound_uuid": {
+            "format": "uuid",
+            "title": "Inbound Uuid",
+            "type": "string"
+          },
+          "node_uuid": {
+            "format": "uuid",
+            "title": "Node Uuid",
+            "type": "string"
+          },
+          "preview_token": {
+            "title": "Preview Token",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "unavailable"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preview_token",
+          "executable",
+          "state",
+          "node_uuid",
+          "inbound_uuid",
+          "expected_exit_ip",
+          "changes"
+        ],
+        "title": "ConsoleEgressPreviewOut",
+        "type": "object"
+      },
+      "ConsoleEgressProbeOut": {
+        "properties": {
+          "checked_at": {
+            "format": "date-time",
+            "title": "Checked At",
+            "type": "string"
+          },
+          "exit_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Exit Ip"
+          },
+          "expected_exit_ip": {
+            "title": "Expected Exit Ip",
+            "type": "string"
+          },
+          "failure_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failure Code"
+          },
+          "state": {
+            "enum": [
+              "verified",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "exit_ip",
+          "expected_exit_ip",
+          "checked_at",
+          "failure_code"
+        ],
+        "title": "ConsoleEgressProbeOut",
+        "type": "object"
+      },
+      "ConsoleEgressTokenBody": {
+        "additionalProperties": false,
+        "properties": {
+          "inbound_uuid": {
+            "format": "uuid",
+            "title": "Inbound Uuid",
+            "type": "string"
+          },
+          "node_uuid": {
+            "format": "uuid",
+            "title": "Node Uuid",
+            "type": "string"
+          },
+          "preview_token": {
+            "maxLength": 256,
+            "minLength": 32,
+            "pattern": "^[A-Za-z0-9_-]+$",
+            "title": "Preview Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_uuid",
+          "inbound_uuid",
+          "preview_token"
+        ],
+        "title": "ConsoleEgressTokenBody",
+        "type": "object"
+      },
       "ConsoleExitReplacementAcceptedOut": {
         "properties": {
           "accepted": {
@@ -31380,6 +31692,220 @@
           }
         ],
         "summary": "查询节点库存与运行状态",
+        "tags": [
+          "管理后台"
+        ]
+      }
+    },
+    "/api/admin/console/nodes/egress/apply": {
+      "post": {
+        "operationId": "post_admin_console_node_egress_apply_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsoleEgressTokenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ConsoleEgressApplyOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON 响应"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "应用已验证的线路代理出口",
+        "tags": [
+          "管理后台"
+        ]
+      }
+    },
+    "/api/admin/console/nodes/egress/capability": {
+      "get": {
+        "operationId": "get_admin_console_node_egress_capability_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ConsoleEgressCapabilityOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON 响应"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "查询线路出口配置能力",
+        "tags": [
+          "管理后台"
+        ]
+      }
+    },
+    "/api/admin/console/nodes/egress/preview": {
+      "post": {
+        "operationId": "post_admin_console_node_egress_preview_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsoleEgressPreviewBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ConsoleEgressPreviewOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON 响应"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "预览线路代理出口",
+        "tags": [
+          "管理后台"
+        ]
+      }
+    },
+    "/api/admin/console/nodes/egress/probe": {
+      "post": {
+        "operationId": "post_admin_console_node_egress_probe_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsoleEgressTokenBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ConsoleEgressProbeOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON 响应"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "验证指定线路的出口 IP",
         "tags": [
           "管理后台"
         ]

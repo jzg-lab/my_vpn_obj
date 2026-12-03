@@ -9,6 +9,7 @@
   } from "$components/patterns/admin/index.js";
   import { Pencil } from "$components/ui/icons.js";
   import { nodeRelatedUrl } from "$lib/admin/consoleNodesNavigation";
+  import { resourcesRouteUrl } from "$lib/admin/consoleResources";
   import { nodeControlStatus } from "./nodeSystemMetrics";
   import { serviceDate } from "$lib/webapp/independentServices";
   import type { ConsoleNodeDetail, ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
@@ -20,6 +21,7 @@
   import ConsoleNodeSources from "./ConsoleNodeSources.svelte";
   import ConsoleNodeTable from "./ConsoleNodeTable.svelte";
   import NodeSystemMetrics from "./NodeSystemMetrics.svelte";
+  import ConsoleNodeEgressDialog from "./ConsoleNodeEgressDialog.svelte";
   import ConsoleNodeResourcePreview from "./ConsoleNodeResourcePreview.svelte";
   import ConsoleResourceDraftPreview from "./ConsoleResourceDraftPreview.svelte";
   import ConsoleNodeMetadataDialog from "./ConsoleNodeMetadataDialog.svelte";
@@ -54,11 +56,24 @@
   let heading: HTMLHeadingElement | undefined;
   let draftTarget = $state<DraftTarget | null>(null);
   let draftTrigger: HTMLElement | null = null;
+  let egressTarget = $state<{ inboundId: string; name: string } | null>(null);
+  let egressTrigger: HTMLElement | null = null;
   let metadataOpen = $state(false);
   let metadataTrigger: HTMLElement | null = null;
   function openDraft(target: DraftTarget, event: MouseEvent) {
     draftTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
     draftTarget = target;
+  }
+
+  function openEgress(host: ConsoleNodeDetail["hosts"][number], event: MouseEvent) {
+    egressTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+    egressTarget = { inboundId: host.inbound_id, name: host.name ?? at("console_unknown") };
+  }
+
+  async function closeEgress() {
+    egressTarget = null;
+    await tick();
+    egressTrigger?.focus();
   }
   async function closeDraft() {
     draftTarget = null;
@@ -265,6 +280,73 @@
     {related}
     {stale}
   />
+  <section class="node-routes" aria-label={at("console_node_routes")}>
+    <h4>{at("console_node_routes")}</h4>
+    <p>{at("console_host_entry_help")}</p>
+    {#if stale || detail.coverage !== "complete"}
+      <p role="status">{at(`console_nodes_coverage_${stale ? "stale" : detail.coverage}`)}</p>
+    {/if}
+    <dl>
+      <div>
+        <dt>{at("console_nodes_groups")}</dt>
+        <dd>
+          {#each detail.groups as group (group.id)}
+            <div class="node-route-row">
+              <a
+                href={resourcesRouteUrl(
+                  currentUrl,
+                  { kind: "group", query: "", resourceId: group.id },
+                  routePrefix
+                ).href}
+                onclick={navigateConsoleLink}
+                ><AdminEntityLink
+                  kind="code"
+                  label={group.name ?? at("console_unknown")}
+                  idText={group.id}
+                /></a
+              >
+              <AdminButton
+                size="sm"
+                onclick={(event) => openDraft({ kind: "group", id: group.id }, event)}
+                >{at("console_draft_group_open")}</AdminButton
+              >
+            </div>
+          {:else}{at("console_nodes_no_known_groups")}{/each}
+        </dd>
+      </div>
+      <div>
+        <dt>{at("console_nodes_hosts")}</dt>
+        <dd>
+          {#each detail.hosts as host (host.id)}
+            <div class="node-route-row" data-node-route={host.id}>
+              <a
+                href={resourcesRouteUrl(
+                  currentUrl,
+                  { kind: "host", query: "", resourceId: host.id },
+                  routePrefix
+                ).href}
+                onclick={navigateConsoleLink}
+                ><AdminEntityLink
+                  kind="code"
+                  label={host.name ?? at("console_unknown")}
+                  idText={host.id}
+                /></a
+              >
+              <small>{at("console_line_exit_unverified")}</small>
+              <AdminButton size="sm" onclick={(event) => openEgress(host, event)}
+                >{at("console_egress_open")}</AdminButton
+              >
+              <AdminButton
+                size="sm"
+                onclick={(event) => openDraft({ kind: "host", id: host.id }, event)}
+                >{at("console_draft_host_open")}</AdminButton
+              >
+            </div>
+          {:else}{at("console_nodes_no_known_hosts")}{/each}
+        </dd>
+      </div>
+    </dl>
+  </section>
   <details class="node-configuration">
     <summary>{at("console_nodes_configuration")}</summary>
     <ConsoleNodeTable
@@ -283,26 +365,6 @@
         <dt>{at("console_nodes_inbounds")}</dt>
         <dd>{detail.node.inbound_ids.join(", ") || at("console_unknown")}</dd>
       </div>
-      <div>
-        <dt>{at("console_nodes_groups")}</dt>
-        <dd>
-          {#each detail.groups as group (group.id)}<span
-              >{group.name ?? at("console_unknown")} · {group.id}</span
-            ><AdminButton onclick={(event) => openDraft({ kind: "group", id: group.id }, event)}
-              >{at("console_draft_group_open")}</AdminButton
-            >{:else}{at("console_nodes_no_known_groups")}{/each}
-        </dd>
-      </div>
-      <div>
-        <dt>{at("console_nodes_hosts")}</dt>
-        <dd>
-          {#each detail.hosts as host (host.id)}<span
-              >{host.name ?? at("console_unknown")} · {host.id}</span
-            ><AdminButton onclick={(event) => openDraft({ kind: "host", id: host.id }, event)}
-              >{at("console_draft_host_open")}</AdminButton
-            >{:else}{at("console_nodes_no_known_hosts")}{/each}
-        </dd>
-      </div>
     </dl>
     <ConsoleNodeSources coverage={detail.coverage} sources={detail.sources} {at} />
   </details>
@@ -320,6 +382,16 @@
       onclose={closeDraft}
     />
   {/key}
+{/if}
+{#if egressTarget}
+  <ConsoleNodeEgressDialog
+    {api}
+    {at}
+    nodeId={detail.node.id}
+    inboundId={egressTarget.inboundId}
+    routeName={egressTarget.name}
+    onclose={closeEgress}
+  />
 {/if}
 {#if metadataOpen}
   <ConsoleNodeMetadataDialog
@@ -390,6 +462,24 @@
     padding-block: 10px;
     font-weight: 600;
   }
+  .node-routes,
+  .node-route-row {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+  }
+  .node-route-row {
+    justify-items: start;
+    margin-block: 8px 12px;
+  }
+  .node-route-row small {
+    color: var(--admin-muted);
+  }
+  .node-route-row :global(.admin-entity-link-id),
+  .node-route-row :global(.admin-entity-link-label) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
   .node-configuration[open] {
     display: grid;
     gap: 16px;
@@ -411,9 +501,6 @@
   dd {
     margin: 4px 0 0;
     overflow-wrap: anywhere;
-  }
-  dd span {
-    display: block;
   }
   .node-id {
     overflow-wrap: anywhere;

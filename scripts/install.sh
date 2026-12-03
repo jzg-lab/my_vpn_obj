@@ -3951,22 +3951,68 @@ nginx_certificate_pairs() {
     ' "$file"
 }
 
+openssl_certificate_covers_host() {
+    cert_input="$1"
+    host_input="$2"
+    native_output=$(openssl x509 -noout -checkhost "$host_input" -in "$cert_input" 2>&1)
+    native_status=$?
+    if printf '%s\n' "$native_output" | grep -F "does match certificate" >/dev/null; then
+        return 0
+    fi
+    if printf '%s\n' "$native_output" | grep -E 'does (NOT|not) match certificate' >/dev/null; then
+        return 1
+    fi
+    if ! printf '%s\n' "$native_output" | grep -Eiq 'unknown option.*checkhost|unknown option.*-checkhost|illegal option.*checkhost|unrecognized option.*checkhost'; then
+        return 1
+    fi
+    command -v python3 >/dev/null 2>&1 || return 1
+    python3 - "$cert_input" "$host_input" <<'PY'
+import ssl
+import sys
+
+try:
+    san = ssl._ssl._test_decode_cert(sys.argv[1]).get("subjectAltName", ())
+except (OSError, ssl.SSLError, ValueError):
+    raise SystemExit(1)
+
+host = sys.argv[2].lower().rstrip(".")
+for kind, value in san:
+    if kind != "DNS":
+        continue
+    name = value.lower().rstrip(".")
+    if name == host:
+        raise SystemExit(0)
+    if name.startswith("*.") and host.endswith(name[1:]):
+        prefix = host[:-len(name[1:])]
+        if prefix and "." not in prefix:
+            raise SystemExit(0)
+raise SystemExit(1)
+PY
+}
+
 container_certificate_covers_host() {
-    container="$1"
-    certificate="$2"
-    host="$3"
-    if docker exec "$container" sh -c '
+    container_input="$1"
+    certificate_input="$2"
+    host_input="$3"
+    if docker exec "$container_input" sh -c '
         command -v openssl >/dev/null 2>&1 || exit 127
         openssl x509 -in "$1" -noout -checkhost "$2" |
             grep -F "does match certificate" >/dev/null
-    ' sh "$certificate" "$host" >/dev/null 2>&1; then
+    ' sh "$certificate_input" "$host_input" >/dev/null 2>&1; then
         return 0
     fi
     command -v openssl >/dev/null 2>&1 || return 1
-    docker exec "$container" cat "$certificate" 2>/dev/null |
-        openssl x509 -noout -checkhost "$host" 2>/dev/null |
-        grep -F "does match certificate" >/dev/null
+    certificate_file=$(mktemp) || return 1
+    if ! docker exec "$container_input" cat "$certificate_input" 2>/dev/null >"$certificate_file"; then
+        rm -f "$certificate_file"
+        return 1
+    fi
+    openssl_certificate_covers_host "$certificate_file" "$host_input"
+    certificate_status=$?
+    rm -f "$certificate_file"
+    return "$certificate_status"
 }
+
 
 egames_certificate_pair_for_host() {
     container="$1"

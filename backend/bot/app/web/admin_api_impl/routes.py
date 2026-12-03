@@ -11,6 +11,7 @@ from bot.app.web.admin_console_global_operations_routes import (
 )
 from bot.app.web.admin_console_maintenance_routes import setup_admin_console_maintenance_routes
 from bot.app.web.admin_console_node_assets_routes import setup_admin_console_node_assets_routes
+from bot.app.web.admin_console_node_egress_routes import setup_admin_console_node_egress_routes
 from bot.app.web.admin_console_node_onboarding_routes import (
     setup_admin_console_node_onboarding_routes,
 )
@@ -222,6 +223,7 @@ def setup_admin_routes(app: web.Application) -> None:
     setup_admin_console_maintenance_routes(app)
     setup_admin_console_node_assets_routes(app)
     setup_admin_console_nodes_routes(app)
+    setup_admin_console_node_egress_routes(app)
     setup_admin_console_node_onboarding_routes(app)
     setup_admin_console_operations_routes(app)
     setup_admin_console_resource_routes(app)

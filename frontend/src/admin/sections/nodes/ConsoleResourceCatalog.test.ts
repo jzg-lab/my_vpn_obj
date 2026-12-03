@@ -127,7 +127,7 @@ describe("resource catalog presentation", () => {
       "ConsoleResourceCatalogTable.svelte",
       "ConsoleResourceDetail.svelte",
       "ConsoleResourceCards.svelte",
-      "ConsoleResourceRelations.svelte",
+      "GroupReferencedServices.svelte",
     ])
       for (const match of readFileSync(new URL(file, import.meta.url), "utf8").matchAll(
         /"(console_[a-z_]+)"/g

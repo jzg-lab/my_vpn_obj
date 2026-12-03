@@ -1233,6 +1233,74 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/console/nodes/egress/apply": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 应用已验证的线路代理出口 */
+    post: operations["post_admin_console_node_egress_apply_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/console/nodes/egress/capability": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 查询线路出口配置能力 */
+    get: operations["get_admin_console_node_egress_capability_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/console/nodes/egress/preview": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 预览线路代理出口 */
+    post: operations["post_admin_console_node_egress_preview_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/admin/console/nodes/egress/probe": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 验证指定线路的出口 IP */
+    post: operations["post_admin_console_node_egress_probe_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/console/nodes/onboarding/deployment": {
     parameters: {
       query?: never;
@@ -9899,6 +9967,138 @@ export interface components {
       total: number;
       /** With Services */
       with_services: number;
+    };
+    /** ConsoleEgressApplyOut */
+    ConsoleEgressApplyOut: {
+      /** Applied At */
+      applied_at: string | null;
+      /**
+       * Inbound Uuid
+       * Format: uuid
+       */
+      inbound_uuid: string;
+      /**
+       * Node Uuid
+       * Format: uuid
+       */
+      node_uuid: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "applied" | "failed";
+    };
+    /** ConsoleEgressCapabilityOut */
+    ConsoleEgressCapabilityOut: {
+      /**
+       * Reason Code
+       * @enum {string}
+       */
+      reason_code: "available" | "executor_not_provisioned" | "route_not_authorized";
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "ready" | "unavailable";
+    };
+    /** ConsoleEgressChangeOut */
+    ConsoleEgressChangeOut: {
+      /** After */
+      after: string | number | null;
+      /** Before */
+      before: string | number | null;
+      /**
+       * Field
+       * @enum {string}
+       */
+      field: "host" | "port" | "username" | "password";
+    };
+    /** ConsoleEgressPreviewBody */
+    ConsoleEgressPreviewBody: {
+      /** Host */
+      host: string;
+      /**
+       * Inbound Uuid
+       * Format: uuid
+       */
+      inbound_uuid: string;
+      /**
+       * Node Uuid
+       * Format: uuid
+       */
+      node_uuid: string;
+      /**
+       * Password
+       * @default null
+       */
+      password: string | null;
+      /** Port */
+      port: number;
+      /**
+       * Username
+       * @default null
+       */
+      username: string | null;
+    };
+    /** ConsoleEgressPreviewOut */
+    ConsoleEgressPreviewOut: {
+      /** Changes */
+      changes: components["schemas"]["ConsoleEgressChangeOut"][];
+      /** Executable */
+      executable: boolean;
+      /** Expected Exit Ip */
+      expected_exit_ip: string;
+      /**
+       * Inbound Uuid
+       * Format: uuid
+       */
+      inbound_uuid: string;
+      /**
+       * Node Uuid
+       * Format: uuid
+       */
+      node_uuid: string;
+      /** Preview Token */
+      preview_token: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "ready" | "unavailable";
+    };
+    /** ConsoleEgressProbeOut */
+    ConsoleEgressProbeOut: {
+      /**
+       * Checked At
+       * Format: date-time
+       */
+      checked_at: string;
+      /** Exit Ip */
+      exit_ip: string | null;
+      /** Expected Exit Ip */
+      expected_exit_ip: string;
+      /** Failure Code */
+      failure_code: string | null;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "verified" | "failed";
+    };
+    /** ConsoleEgressTokenBody */
+    ConsoleEgressTokenBody: {
+      /**
+       * Inbound Uuid
+       * Format: uuid
+       */
+      inbound_uuid: string;
+      /**
+       * Node Uuid
+       * Format: uuid
+       */
+      node_uuid: string;
+      /** Preview Token */
+      preview_token: string;
     };
     /** ConsoleExitReplacementAcceptedOut */
     ConsoleExitReplacementAcceptedOut: {
@@ -19372,6 +19572,110 @@ export interface operations {
             /** @constant */
             ok: true;
           } & components["schemas"]["ConsoleNodesListOut"];
+        };
+      };
+    };
+  };
+  post_admin_console_node_egress_apply_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConsoleEgressTokenBody"];
+      };
+    };
+    responses: {
+      /** @description JSON 响应 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["ConsoleEgressApplyOut"];
+        };
+      };
+    };
+  };
+  get_admin_console_node_egress_capability_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON 响应 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["ConsoleEgressCapabilityOut"];
+        };
+      };
+    };
+  };
+  post_admin_console_node_egress_preview_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConsoleEgressPreviewBody"];
+      };
+    };
+    responses: {
+      /** @description JSON 响应 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["ConsoleEgressPreviewOut"];
+        };
+      };
+    };
+  };
+  post_admin_console_node_egress_probe_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ConsoleEgressTokenBody"];
+      };
+    };
+    responses: {
+      /** @description JSON 响应 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["ConsoleEgressProbeOut"];
         };
       };
     };

@@ -105,6 +105,21 @@ async function installNodesApi(page: Page, mode = "normal", language = "ru") {
                     return { ok: true, node_id: nodeId, deleted: true };
                   }
                 }
+                if (request.pathname === "/admin/console/nodes/egress/capability")
+                  return mode === "egress-ready"
+                    ? { ok: true, state: "ready", reason_code: "available" }
+                    : { ok: true, state: "unavailable", reason_code: "executor_not_provisioned" };
+                if (request.pathname.endsWith("/egress/preview")) {
+                  const body = JSON.parse(String(options?.body || "{}")) as Record<string, unknown>;
+                  return { ok: true, preview_token: "fixture-preview-token", executable: true, state: "ready", node_uuid: body.node_uuid, inbound_uuid: body.inbound_uuid, expected_exit_ip: "198.51.100.25", changes: [{ field: "host", before: null, after: body.host }, { field: "port", before: null, after: body.port }, { field: "username", before: null, after: "redacted" }, { field: "password", before: null, after: "redacted" }] };
+                }
+                if (request.pathname.endsWith("/egress/probe"))
+                  return { ok: true, state: "verified", exit_ip: "198.51.100.25", expected_exit_ip: "198.51.100.25", checked_at: "2026-12-04T00:00:00Z", failure_code: null };
+                if (request.pathname.endsWith("/egress/apply")) {
+                  const body = JSON.parse(String(options?.body || "{}")) as Record<string, unknown>;
+                  sessionStorage.setItem("egress-apply", JSON.stringify(body));
+                  return { ok: true, state: "applied", node_uuid: body.node_uuid, inbound_uuid: body.inbound_uuid, applied_at: "2026-12-04T00:00:01Z" };
+                }
                 if (
                   mode === "visual" &&
                   request.pathname.endsWith(`/services/${"b".repeat(32)}/resources`)
@@ -113,6 +128,8 @@ async function installNodesApi(page: Page, mode = "normal", language = "ru") {
                     ok: true,
                     ...resources,
                     service_id: "b".repeat(32),
+                    configured_group_ids: ["41000000-0000-0000-0000-000000000001"],
+                    groups: [],
                     nodes: [{ ...node, id: "second", name: "Tokyo node" }],
                   };
                 if (mode === "visual" && request.pathname.endsWith("/traffic")) {
@@ -298,6 +315,45 @@ for (const width of [320, 1440]) {
   }
 }
 
+async function openEgress(page: Page, mode: string) {
+  await installNodesApi(page, mode);
+  await page.goto(url);
+  await page.locator("[data-node-card-id]").getByRole("button", { name: /HK inventory node/ }).click();
+  await page.getByRole("region", { name: label("console_nodes_detail") })
+    .getByRole("button", { name: label("console_egress_open") }).click();
+  return page.getByRole("dialog", { name: label("console_egress_title") });
+}
+
+test("egress unavailable remains read-only", async ({ page }) => {
+  const dialog = await openEgress(page, "normal");
+  await expect(dialog.getByText(label("console_egress_unavailable"))).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: label("console_egress_host") })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: label("console_egress_preview") })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: label("console_egress_apply") })).toHaveCount(0);
+});
+
+test("egress preview probe and confirmed apply stay route-scoped and redact credentials", async ({ page }) => {
+  const dialog = await openEgress(page, "egress-ready");
+  await dialog.getByRole("textbox", { name: label("console_egress_host") }).fill("proxy.example.test");
+  await dialog.getByRole("textbox", { name: label("console_egress_username") }).fill("fixture-user");
+  await dialog.locator('input[type="password"]').fill("fixture-secret");
+  await dialog.getByRole("button", { name: label("console_egress_preview") }).click();
+  await expect(dialog.getByRole("region", { name: label("console_egress_review") })).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: label("console_egress_username") })).toHaveValue("");
+  await expect(dialog.locator('input[type="password"]')).toHaveValue("");
+  await expect(dialog).not.toContainText("fixture-user");
+  await expect(dialog).not.toContainText("fixture-secret");
+  await expect(dialog.getByRole("button", { name: label("console_egress_apply") })).toHaveCount(0);
+  await dialog.getByRole("button", { name: label("console_egress_probe") }).click();
+  const apply = dialog.getByRole("button", { name: label("console_egress_apply") });
+  await expect(apply).toBeDisabled();
+  await dialog.getByRole("checkbox", { name: label("console_egress_confirm") }).check();
+  await apply.click();
+  await expect(dialog.getByText(label("console_egress_applied"))).toBeVisible();
+  const applied = await page.evaluate(() => JSON.parse(sessionStorage.getItem("egress-apply") || "{}"));
+  expect(applied).toEqual({ node_uuid: consoleNodeFixture.id, inbound_uuid: consoleNodeFixture.inbound_ids[0], preview_token: "fixture-preview-token" });
+});
+
 for (const [width, language] of [
   [1440, "ru"],
   [390, "ru"],
@@ -354,6 +410,18 @@ for (const [width, language] of [
       .click();
     const detail = page.getByRole("region", { name: label("console_nodes_detail") });
     await expect(detail).toBeVisible();
+    const routes = detail.getByRole("region", { name: label("console_node_routes"), exact: true });
+    await expect(routes.getByRole("link", { name: /Shared HK/ })).toHaveAttribute(
+      "href",
+      /resources_kind=group&resource_id=40000000-0000-0000-0000-000000000001/
+    );
+    const entry = routes.locator("[data-node-route]");
+    await expect(entry.getByRole("link", { name: /HK subscription entry/ })).toHaveAttribute(
+      "href",
+      /resources_kind=host&resource_id=50000000-0000-0000-0000-000000000001/
+    );
+    await expect(entry).toContainText(label("console_line_exit_unverified"));
+    await expect(routes).toContainText(label("console_host_entry_help"));
     await expect(detail.locator("[data-node-daily-traffic]")).toContainText(
       label("console_visual_history_missing")
     );
@@ -773,6 +841,16 @@ for (const width of [1440, 390]) {
     await expect(relations.locator(".relation-nodes a")).toHaveCount(2);
     await expect(relations).toContainText("Tokyo independent service");
     await expect(relations).toContainText("Tokyo node");
+    const sharedGroups = relations.locator(".service-branch").filter({ hasText: "Shared service" });
+    const tokyoGroups = relations
+      .locator(".service-branch")
+      .filter({ hasText: "Tokyo independent service" });
+    await expect(sharedGroups.getByRole("link", { name: /Shared HK/ })).toHaveAttribute(
+      "href",
+      /resources_kind=group&resource_id=40000000-0000-0000-0000-000000000001/
+    );
+    await expect(tokyoGroups).toContainText("41000000-0000-0000-0000-000000000001");
+    await expect(tokyoGroups.getByRole("link", { name: /Shared HK/ })).toHaveCount(0);
     await relations.screenshot({ path: testInfo.outputPath(`customer-relations-${width}.png`) });
     expect(await page.evaluate(() => document.body.scrollWidth - innerWidth)).toBeLessThanOrEqual(
       2

@@ -11,6 +11,7 @@ from sqlalchemy.orm import sessionmaker
 from bot.services.service_change_sync import ServiceChangeWorker
 from bot.services.service_delivery import deliver_service_identity, service_subscription
 from bot.services.service_provisioning import ServiceProvisioningWorker
+from config.service_periods import as_utc
 from db.dal.service_delivery_dal import request_service_delivery
 from db.dal.user_services_dal import ServiceConflict
 from db.models import User
@@ -74,6 +75,29 @@ class ServiceActivationDeliveryTests(ServiceChangeTestCase):
                 await service_subscription(session, user_id=1, service_id=service.id, panel=panel)
                 == remote["subscriptionUrl"]
             )
+
+    async def test_two_delivered_services_keep_separate_subscriptions_and_usage(self) -> None:
+        first, _, _ = await self.activate()
+        second, _, _ = await self.activate("second")
+        for service, used in ((first, 123), (second, 456)):
+            panel, remote = await self.prepare(service)
+            remote["userTraffic"] = {"usedTrafficBytes": used, "lifetimeUsedTrafficBytes": used}
+            remote["subscriptionUrl"] = f"https://subscription.example.test/{service.id}"
+            await self.sync(service, panel)
+            await self.request(service)
+            await deliver_service_identity(cast(sessionmaker, self.sessions), service.id, panel)
+
+        async with self.sessions() as session:
+            for service, used in ((first, 123), (second, 456)):
+                assert (
+                    await service_subscription(
+                        session, user_id=1, service_id=service.id, panel=self.panel
+                    )
+                    == f"https://subscription.example.test/{service.id}"
+                )
+                saved = await session.get(UserService, service.id)
+                assert saved and saved.used_bytes == used and saved.quota_bytes == 10_000
+                assert as_utc(saved.expires_at) == as_utc(service.expires_at)
 
     async def test_safe_disabled_result_with_unrepaired_terms_is_not_ready(self) -> None:
         service, _, _ = await self.activate()

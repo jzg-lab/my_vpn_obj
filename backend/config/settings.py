@@ -555,6 +555,11 @@ class Settings(
         description="Browser-facing Remnawave Panel URL; defaults to PANEL_API_URL when empty.",
     )
     PANEL_API_KEY: str | None = None
+    ADMIN_EGRESS_EXECUTOR_MANIFEST: str | None = Field(
+        default=None,
+        description="Root-owned manifest authorizing node/inbound SOCKS egress executors.",
+        exclude=True,
+    )
     PANEL_API_COOKIE: str | None = None
     USER_TRAFFIC_LIMIT_GB: float | None = Field(default=0.0)
     USER_TRAFFIC_STRATEGY: str = Field(default="NO_RESET")

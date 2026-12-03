@@ -17,7 +17,6 @@
     validDraft,
     type DraftTarget,
   } from "./resourceDraftPreview";
-
   let {
     api,
     target,
@@ -63,6 +62,12 @@
   const inbounds = $derived(
     catalog?.profiles.find((profile) => profile.id === host?.profile_id)?.inbounds ?? []
   );
+  const unavailableReason = $derived.by(() => {
+    if (!catalogAvailable(catalog) || change || target.kind !== "host") return null;
+    return resource
+      ? "console_draft_host_target_incomplete"
+      : "console_draft_host_target_not_found";
+  });
   function toggle(ids: string[], id: string, checked: boolean) {
     return checked ? [...new Set([...ids, id])].sort() : ids.filter((value) => value !== id);
   }
@@ -115,12 +120,11 @@
         )}
       </p>{/if}
     {#if catalog}
-      <ConsoleResourceCatalogStatus {catalog} {at} />
-      {#if !editable}<p role="alert">{at("console_draft_unavailable")}</p>{/if}
+      <ConsoleResourceCatalogStatus {catalog} {at} compact />
+      {#if !editable}<p role="alert">{at(unavailableReason ?? "console_draft_unavailable")}</p>{/if}
     {/if}
     {#if editable && catalog && change}
       {#if change.operation === "group_inbounds"}
-        <p>{at("console_group_edit_help")}</p>
         <AdminField label={at("console_group_name")}>
           <Input
             value={change.name ?? resource?.name ?? ""}
