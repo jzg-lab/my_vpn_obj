@@ -333,8 +333,8 @@
     {:else if detail}
       <ConsoleNodeDetail
         {api}
-        {detail}
         {at}
+        {detail}
         {currentUrl}
         {routePrefix}
         {onOpenUserCard}

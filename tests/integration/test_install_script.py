@@ -776,7 +776,13 @@ def test_shell_installer_validates_certificate_san_with_openssl(tmp_path: Path):
     certificate = tmp_path / "certificate.pem"
     private_key = tmp_path / "private-key.pem"
     openssl_config = tmp_path / "openssl.cnf"
-    openssl_config.write_text("[req]\ndistinguished_name=dn\n[dn]\n", encoding="utf-8")
+    openssl_config.write_text(
+        "[req]\ndistinguished_name=dn\nx509_extensions=extensions\n"
+        "[dn]\n[extensions]\nsubjectAltName=@names\n[names]\n"
+        "DNS.1=services.example.test\nDNS.2=*.wild.example.test\n"
+        "URI.1=urn:example,DNS:control.example.test\n",
+        encoding="utf-8",
+    )
     subprocess.run(
         [
             "openssl",
@@ -795,8 +801,6 @@ def test_shell_installer_validates_certificate_san_with_openssl(tmp_path: Path):
             "1",
             "-subj",
             "/CN=control.example.test",
-            "-addext",
-            "subjectAltName=DNS:services.example.test",
         ],
         check=True,
         capture_output=True,
@@ -816,6 +820,11 @@ docker() {{
     return 1
 }}
 container_certificate_covers_host edge-nginx /tls/certificate.pem services.example.test || exit 45
+container_certificate_covers_host edge-nginx /tls/certificate.pem api.wild.example.test || exit 49
+if container_certificate_covers_host edge-nginx /tls/certificate.pem nested.api.wild.example.test
+then
+    exit 50
+fi
 if container_certificate_covers_host edge-nginx /tls/certificate.pem control.example.test; then
     exit 46
 fi

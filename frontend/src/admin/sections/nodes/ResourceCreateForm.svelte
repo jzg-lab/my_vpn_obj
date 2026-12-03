@@ -82,6 +82,7 @@
   {#if kind === "group"}<p>{at("console_group_create_help")}</p>
     <p>{at("resource_ops_group_name_rule")}</p>
   {:else}
+    {#if kind === "host"}<p>{at("console_host_entry_help")}</p>{/if}
     <AdminField label={at("console_nodes_address")}
       ><Input
         bind:value={address}

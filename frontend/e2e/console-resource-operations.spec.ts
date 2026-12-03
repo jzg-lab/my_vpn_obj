@@ -159,35 +159,97 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         page,
       }, info) => {
         const fixture = await installResources(page, language);
+        const originalCatalog = structuredClone(fixture.catalog);
+        const originalHost = structuredClone(fixture.catalog.hosts[0]);
         fixture.catalog.coverage = "partial";
+        fixture.catalog.blockers = ["missing_group_inbound"];
         fixture.catalog.nodes = [];
         fixture.catalog.hosts[0].is_disabled = null;
         fixture.catalog.hosts[0].is_hidden = true;
+        const sharedRouteId = "50000000-0000-0000-0000-000000000099";
+        fixture.catalog.hosts.push({
+          ...originalHost,
+          id: sharedRouteId,
+          name: "Other route on the same inbound",
+        });
         await page.goto(`/demo/runtime/admin/node-resources${query}&resources_kind=host`);
         const root = page.locator(".console-resources");
-        const card = root.locator("[data-resource-card]");
+        const card = root.locator(`[data-resource-card="${originalHost.id}"]`);
         await expect(card).toContainText(label("console_rel_unknown_nodes"));
         await expect(card).toContainText(label("console_rel_state_unknown"));
         await expect(card).toContainText(label("console_rel_hidden"));
         await capture(page, root, info, "partial-cards");
         await card.locator("[data-resource-id] button").click();
         const detail = dialog(page, "console_catalog_detail");
+        await expect(detail).toContainText(label("console_line_shared_inbound"));
+        await expect(
+          detail.getByRole("link", { name: "Other route on the same inbound" })
+        ).toHaveAttribute("href", new RegExp(`resource_id=${sharedRouteId}$`));
+        await expect(button(detail, "console_draft_host_open")).toBeDisabled();
+        await expect(detail).toContainText(label("console_draft_refresh_hint"));
+        await expect(detail.getByRole("alert")).toContainText(
+          label("console_resource_blocker_missing_group_inbound")
+        );
         await expect(detail.locator(".resource-relations")).toContainText(
           label("console_rel_partial")
         );
         await detail.locator(".resource-technical summary").click();
         await capture(page, detail, info, "partial-technical-details");
         await button(detail, "close").click();
+        fixture.catalog.hosts.pop();
         fixture.catalog.coverage = "complete";
-        await page.reload();
+        fixture.catalog.blockers = [];
+        fixture.catalog.hosts[0].is_disabled = null;
+        await button(root, "refresh").click();
         await root.locator("[data-resource-id] button").click();
-        const previewTrigger = button(detail, "console_draft_host_open");
-        await previewTrigger.click();
+        const incompleteDetail = dialog(page, "console_catalog_detail");
+        await button(incompleteDetail, "console_draft_host_open").click();
         const preview = page.getByRole("dialog").filter({ has: page.locator(".resource-draft") });
-        await expect(preview).toBeVisible();
+        await expect(preview.getByRole("alert")).toContainText(
+          label("console_draft_host_target_incomplete")
+        );
         await button(preview, "close").click();
-        await expect(previewTrigger).toBeFocused();
+        await button(incompleteDetail, "close").click();
+
+        Object.assign(fixture.catalog, originalCatalog);
+        fixture.catalog.nodes = originalCatalog.nodes;
+        fixture.catalog.hosts[0] = originalHost;
+        await button(root, "refresh").click();
+        await root.locator("[data-resource-id] button").click();
+        const recoveredDetail = dialog(page, "console_catalog_detail");
+        const previewTrigger = button(recoveredDetail, "console_draft_host_open");
+        await previewTrigger.click();
+        const recoveredPreview = page
+          .getByRole("dialog")
+          .filter({ has: page.locator(".resource-draft") });
+        await expect(recoveredPreview).toBeVisible();
+        await expect(recoveredPreview.getByRole("alert")).toHaveCount(0);
+        const requestedName = `${originalHost.name}-preview`;
+        await field(recoveredPreview, "console_resource_name").fill(requestedName);
+        await button(recoveredPreview, "console_resource_preview").click();
+        await expect(recoveredPreview.locator(".resource-preview-result")).toBeVisible();
+        const previewRequest = fixture.trace.calls.find(
+          (call) => call.path === "/admin/console/resources/preview"
+        );
+        expect(previewRequest?.body).toMatchObject({
+          change: {
+            operation: "host_update",
+            target_id: originalHost.id,
+            patch: {
+              name: requestedName,
+              profile_id: originalHost.profile_id,
+              inbound_id: originalHost.inbound_ids[0],
+              node_ids: originalHost.node_ids,
+              group_ids: originalHost.group_ids,
+              group_mode: originalHost.group_mode,
+              is_disabled: originalHost.is_disabled,
+              is_hidden: originalHost.is_hidden,
+            },
+          },
+        });
         expect(fixture.writes()).toHaveLength(0);
+        await button(recoveredPreview, "close").click();
+        await expect(previewTrigger).toBeFocused();
         fixture.finish();
       });
 
