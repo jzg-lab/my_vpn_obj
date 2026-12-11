@@ -1,5 +1,6 @@
 <script lang="ts">
   import { AdminEntityLink, AdminTable } from "$components/patterns/admin";
+  import GroupActions from "./GroupActions.svelte";
   import type { CatalogResource, ResourceKind } from "$lib/admin/consoleResources";
   import type { ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
   let {
@@ -7,10 +8,12 @@
     kind,
     at,
     onOpen,
+    onEditGroup,
   }: {
     rows: CatalogResource[];
     kind: ResourceKind;
     at: ConsoleNodesTranslate;
+    onEditGroup?: (id: string, remove?: boolean) => void;
     onOpen: (id: string) => void;
   } = $props();
 </script>
@@ -22,7 +25,7 @@
         <th>{at("console_resource_name")}</th><th>{at("console_nodes_inbounds")}</th>
         {#if kind === "host"}<th>{at("console_catalog_endpoint")}</th><th
             >{at("console_catalog_host_flags")}</th
-          >{/if}
+          >{:else if onEditGroup}<th>{at("actions")}</th>{/if}
       </tr></thead
     >
     <tbody
@@ -51,7 +54,9 @@
                 row.is_hidden === null ? "console_unknown" : row.is_hidden ? "yes" : "no"
               )}</td
             >
-          {/if}
+          {:else if onEditGroup}<td data-label={at("actions")}
+              ><GroupActions id={row.id} {at} {onEditGroup} /></td
+            >{/if}
         </tr>{/each}</tbody
     >
   </AdminTable>

@@ -41,8 +41,10 @@
     onUncertain?: (version: number) => void;
   } = $props();
   const review = untrack(() => createResourcePreview(api));
+  const simpleGroup = $derived(change.operation === "group_create" && !retry && !recoveryOf);
   let busy = $state(false);
   let error = $state("");
+  let evidenceOpen = $state(false);
   let uncertain = $state(false);
   onMount(() => {
     review.setChange(change);
@@ -91,32 +93,43 @@
   {#if $review.busy}<p role="status">{at("loading")}</p>{/if}
   {#if $review.failed}<p role="alert">{at("resource_ops_error_incomplete")}</p>{/if}
   {#if error}<p role="alert">{at(error)}</p>{/if}
-  <div>
-    <AdminButton disabled={busy || uncertain || Boolean($review.busy)} onclick={() => review.load()}
-      >{at("console_resource_preview")}</AdminButton
-    >
-  </div>
+  {#if !simpleGroup || $review.failed}<div>
+      <AdminButton
+        disabled={busy || uncertain || Boolean($review.busy)}
+        onclick={() => review.load()}>{at("console_resource_preview")}</AdminButton
+      >
+    </div>{/if}
   {#if $review.preview}
-    <ConsoleResourcePreviewResult
-      preview={$review.preview}
-      {at}
-      {currentUrl}
-      {routePrefix}
-      {onOpenUserCard}
-      {onOpenService}
-      serviceHref={(serviceId) => nodeRelatedUrl(currentUrl, { serviceId }, routePrefix).href}
-    />
+    {@const result = $review.preview}
+    {#snippet evidence()}
+      <ConsoleResourcePreviewResult
+        preview={result}
+        {at}
+        {currentUrl}
+        {routePrefix}
+        {onOpenUserCard}
+        {onOpenService}
+        serviceHref={(serviceId) => nodeRelatedUrl(currentUrl, { serviceId }, routePrefix).href}
+      />
+    {/snippet}
+    {#if simpleGroup && !$review.preview.blockers.length}
+      <p>{$review.preview.proposed?.name}</p>
+      <details bind:open={evidenceOpen}>
+        <summary>{at("console_ops_chart_evidence")}</summary
+        >{#if evidenceOpen}{@render evidence()}{/if}
+      </details>
+    {:else}{@render evidence()}{/if}
     {#if retry && $review.preview.fingerprint !== retry.preview.fingerprint}<p role="alert">
         {at("resource_ops_retry_changed")}
       </p>{/if}
-    <label
-      ><Checkbox
-        checked={$review.confirmed}
-        disabled={busy || uncertain || !canReviewPreview($review.preview)}
-        ariaLabel={at("console_resource_confirm")}
-        onCheckedChange={(value) => review.confirm(value)}
-      /><span>{at("console_resource_confirm")}</span></label
-    >
+    {#if !simpleGroup}<label
+        ><Checkbox
+          checked={$review.confirmed}
+          disabled={busy || uncertain || !canReviewPreview($review.preview)}
+          ariaLabel={at("console_resource_confirm")}
+          onCheckedChange={(value) => review.confirm(value)}
+        /><span>{at("console_resource_confirm")}</span></label
+      >{/if}
     {#if retry}<div>
         <AdminButton
           disabled={busy ||
@@ -131,7 +144,9 @@
         {api}
         {at}
         preview={$review.preview}
-        confirmed={$review.confirmed && !$review.busy}
+        confirmed={(simpleGroup ? canReviewPreview($review.preview) : $review.confirmed) &&
+          !$review.busy}
+        onRefresh={() => review.load()}
         {recoveryOf}
         {routePrefix}
         {onAccepted}

@@ -3,6 +3,8 @@ import type { ResourcePreview } from "./resourcePreview";
 
 const blockerKeys = new Map<string, string>(
   Object.entries({
+    resource_create_conflict: "resource_block_create_conflict",
+    sources_changed_during_read: "resource_ops_error_changed",
     protected_group: "resource_block_protected_group",
     group_has_local_references: "resource_block_group_has_local_references",
     resource_has_related_hosts: "resource_block_resource_has_related_hosts",

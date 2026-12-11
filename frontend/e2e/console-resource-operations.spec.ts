@@ -42,8 +42,11 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         await field(target, "console_group_name").fill("QA-group");
         await expect(target).toContainText(label("console_group_create_help"));
         await target.locator(".resource-create-form").getByRole("checkbox").first().check();
-        await button(target.locator(".resource-create-form"), "console_resource_preview").click();
-        await expect(target.locator(".resource-preview-result")).toBeVisible();
+        await button(
+          target.locator(".resource-create-form"),
+          "resource_ops_action_group_create"
+        ).click();
+        await expect(button(target, "group_confirm_create")).toBeVisible();
         return { target, trigger };
       }
       async function confirm(target: Locator) {
@@ -90,7 +93,7 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         await button(root, "console_catalog_view_cards").click();
         const edit = root.locator(`[data-edit-group="${fixture.catalog.groups[0].id}"]`);
         await edit.click();
-        await expect(dialog(page, "console_draft_title")).toContainText(
+        await expect(dialog(page, "console_draft_group_open")).toContainText(
           label("console_group_edit_help")
         );
         await page.keyboard.press("Escape");
@@ -258,21 +261,22 @@ for (const language of ["en", "ru", "zh-hans"] as const)
       }, info) => {
         const fixture = await installResources(page, language);
         const { target } = await groupReview(page);
-        await expect(target).toContainText(label("console_resource_affected_services"));
-        await expect(target).toContainText(label("console_resource_affected_customers"));
-        await expect(button(target, "resource_ops_submit")).toBeDisabled();
+        await expect(button(target, "group_confirm_create")).toBeEnabled();
+        expect(startWrites(fixture)).toHaveLength(0);
         await capture(page, target, info, "group-confirmation");
         fixture.trace.fail = "reject";
-        await confirm(target);
+        await button(target, "group_confirm_create").click();
         await expect(target).toContainText(label("resource_ops_error_input"));
         expect(startWrites(fixture)).toHaveLength(1);
         await button(target, "resource_ops_edit_draft").click();
         await expect(field(target, "console_group_name")).toHaveValue("QA-group");
         await field(target, "console_group_name").fill("QA-corrected-group");
-        await button(target.locator(".resource-create-form"), "console_resource_preview").click();
-        await confirm(target);
-        await expect(target).toContainText(label("resource_ops_status_pending"));
-        await expect(target).toContainText(label("resource_ops_not_sent"));
+        await button(
+          target.locator(".resource-create-form"),
+          "resource_ops_action_group_create"
+        ).click();
+        await button(target, "group_confirm_create").click();
+        await expect(target).toContainText(label("group_result_group_create_pending"));
         await expect(button(target, "resource_ops_submit")).toHaveCount(0);
         expect(startWrites(fixture)).toHaveLength(2);
         expect(startWrites(fixture)[1].body.change).toMatchObject({
@@ -472,7 +476,7 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         const fixture = await installResources(page, language);
         const { target } = await groupReview(page);
         fixture.trace.fail = "after";
-        await confirm(target);
+        await button(target, "group_confirm_create").click();
         await expect(target).toContainText(label("resource_ops_pending_intent"));
         await expect(target).not.toContainText("private_response_lost");
         const original = startWrites(fixture)[0].body;
@@ -543,17 +547,14 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         const fixture = await installResources(page, language);
         fixture.trace.available = false;
         let { target } = await groupReview(page);
-        await target
-          .getByRole("checkbox", { name: label("console_resource_confirm"), exact: true })
-          .check();
-        await expect(button(target, "resource_ops_submit")).toBeDisabled();
-        await expect(target).toContainText(label("resource_ops_error_disabled"));
+        await expect(button(target, "group_confirm_create")).toBeDisabled();
+        await expect(target).toContainText(label("resource_read_only"));
         expect(startWrites(fixture)).toHaveLength(0);
         fixture.trace.available = true;
         await button(target, "close").click();
         ({ target } = await groupReview(page));
         fixture.trace.drift = true;
-        await confirm(target);
+        await button(target, "group_confirm_create").click();
         await expect(target).toContainText(label("resource_ops_error_changed"));
         expect(startWrites(fixture)).toHaveLength(0);
         fixture.trace.drift = false;

@@ -41,11 +41,11 @@ for (const width of [390, 1440]) {
     await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "zh-hans"));
     await page.goto("/demo/runtime/app/?mock=services&theme_preview=dark");
     await expect(page.locator(".services-home")).toContainText("12 份套餐将在 7 天内到期");
-    await page.locator(".summary-actions button").last().click();
+    await page.locator(".summary-actions button").click();
     await expect(page.locator("[data-service-id]").first()).toContainText("即将到期");
   });
   for (const [kind, label] of [
-    ["group", "删除授权组"],
+    ["group", "删除节点组"],
     ["host", "删除线路"],
   ]) {
     test(`blocked ${kind} deletion shows impact at ${width}px`, async ({ page }, info) => {
@@ -58,7 +58,10 @@ for (const width of [390, 1440]) {
       await page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
       const dialog = page.getByRole("dialog", { name: label, exact: true });
       await expect(dialog).toContainText("请先处理直接关联的客户服务");
-      await expect(dialog.getByRole("checkbox")).toBeDisabled();
+      if (kind === "group") {
+        await expect(dialog.getByRole("button", { name: "确认删除" })).toBeDisabled();
+        await expect(dialog).not.toContainText("dry-run");
+      } else await expect(dialog.getByRole("checkbox")).toBeDisabled();
       expect(await dialog.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(2);
       await dialog.screenshot({
         animations: "disabled",
@@ -73,33 +76,44 @@ for (const width of [390, 1440]) {
   test(`group deletion explicitly confirms profile restarts at ${width}px`, async ({ page }) => {
     const harness = await installResources(page, "zh-hans");
     await page.setViewportSize({ width, height: 900 });
-    await page.goto(
-      `/demo/runtime/admin/node-resources?mock=services&resources_kind=group&resource_id=${harness.catalog.groups[1].id}`
-    );
-    await page.getByRole("button", { name: "删除授权组", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "删除授权组", exact: true });
+    await page.goto(`/demo/runtime/admin/node-resources?mock=services&resources_kind=group`);
+    await page.locator(`[data-delete-group="${harness.catalog.groups[1].id}"]`).click();
+    const dialog = page.getByRole("dialog", { name: "删除节点组", exact: true });
+    await expect(dialog.locator(".resource-preview-result")).toHaveCount(0);
+    await dialog.locator("details[data-resource-evidence] > summary").click();
     await expect(dialog).toContainText(harness.catalog.nodes[0].id!);
+    await dialog.locator("details[data-resource-evidence] > summary").click();
     const submit = dialog.locator(".resource-submit button").first();
-    await expect(submit).toBeDisabled();
-    await dialog.getByRole("checkbox", { name: /允许面板重启/ }).check();
+    await expect(dialog).toContainText("可能重启");
+    await expect(submit).toBeEnabled();
+    expect(harness.writes()).toHaveLength(0);
     await submit.click();
     await expect.poll(() => harness.writes().length).toBe(1);
     expect(harness.writes()[0].body.change).toEqual({
       operation: "group_delete",
       target_id: harness.catalog.groups[1].id,
     });
+    await expect(dialog).toContainText("正在删除节点组");
+    const removed = harness.catalog.groups[1].id;
+    harness.catalog.groups = harness.catalog.groups.filter((group) => group.id !== removed);
+    harness.seed({ ...(await harness.row()), status: "succeeded" });
+    await expect(dialog).toContainText("节点组已删除");
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".console-resources")).toHaveAttribute("aria-busy", "false");
+    await expect(page.locator(`[data-delete-group="${removed}"]`)).toHaveCount(0);
   });
   test(`connect navigation chooses the correct service at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "zh-hans"));
     await page.goto("/demo/runtime/services?mock=services&delivery=1&theme_preview=dark");
-    await page.locator("[data-nav-level=primary]").filter({ hasText: "安装与连接" }).click();
+    await page.getByRole("button", { name: "安装与连接", exact: true }).click();
     await expect(page.getByRole("heading", { name: "安装与连接" })).toBeVisible();
     const choice = page.getByRole("button", { name: /00000012/ });
     await choice.click();
+    await page.getByRole("button", { name: "导入订阅", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "导入订阅" })).toHaveValue(/12$/);
     await page.getByRole("button", { name: /00000013/ }).click();
-    await expect(page.getByRole("textbox", { name: "导入订阅" })).toHaveValue(/13$/);
+    await expect(page.getByRole("textbox", { name: "导入订阅" })).toHaveCount(0);
     await page.screenshot({
       animations: "disabled",
       path: info.outputPath(`connect-${width}.png`),
