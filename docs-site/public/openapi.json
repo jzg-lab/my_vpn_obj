@@ -12664,6 +12664,19 @@
             ],
             "title": "Fingerprint"
           },
+          "group_member_count": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Group Member Count"
+          },
           "observed_at": {
             "format": "date-time",
             "title": "Observed At",

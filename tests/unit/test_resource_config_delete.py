@@ -8,6 +8,7 @@ from bot.services.resource_operation_runner import run_pending_resource_operatio
 from bot.services.resource_operations import CHANGE_ADAPTER
 from bot.services.resource_preview_read import read_resource_preview
 from db.dal.user_services_dal import ServiceConflict, create_exit, save_plan
+from db.service_models import DedicatedExit, ServicePlan, UserService
 from tests.unit.test_admin_console_resource_preview import G1, G2, H1, N1, N2
 from tests.unit.test_resource_operations import ResourceOperationDatabaseCase
 from tests.unit.test_user_services import sample_terms
@@ -32,17 +33,14 @@ class ConfigRemovalTests(ResourceOperationDatabaseCase):
                 session, label="unused", ip_address="192.0.2.5", resource_pool="test", squad_uuid=G1
             )
         preview = await self.preview("group_delete", G1)
-        assert set(preview.blockers) >= {
-            "group_has_local_references",
-            "group_has_members",
-            "resource_has_related_hosts",
-        }
+        assert preview.blockers == []
+        assert preview.group_member_count == 1
         assert preview.related_plan_ids == [self.plan.id] and preview.related_exit_ids == [
             resource.id
         ]
         assert [host.id for host in preview.related_hosts] == [H1]
         assert preview.direct.node_ids == [N1] and preview.possible_reload.node_ids == [N1, N2]
-        assert preview.fingerprint is None
+        assert preview.fingerprint
         assert "group_members_unknown" in (await self.preview("group_delete", G2)).blockers
 
     async def test_group_removal_checks_members_again_before_single_write(self) -> None:
@@ -104,3 +102,44 @@ class ConfigRemovalTests(ResourceOperationDatabaseCase):
             )
             self.panel._request_once.assert_awaited_once()
             assert self.panel._request_once.await_args.args == ("DELETE", f"{path}/{target}")
+
+    async def test_used_shared_group_detaches_after_readback(self) -> None:
+        service, _, _ = await self.activate()
+        groups = self.rows("/internal-squads", "internalSquads")
+        groups[0]["info"] = {"membersCount": 9}
+        async with self.sessions.begin() as session:
+            resource = await create_exit(
+                session, label="West", ip_address="192.0.2.5", resource_pool="test", squad_uuid=G1
+            )
+            other_plan = await save_plan(
+                session, terms=sample_terms(squad_uuids=[G1, G2]), actor_id=1, enabled=True
+            )
+        submitted = await self.submit({"operation": "group_delete", "target_id": G1})
+        assert submitted.preview.group_member_count == 9
+        assert submitted.preview.direct.service_total == 1
+
+        async def remove(method, endpoint, **kwargs):
+            assert method == "DELETE" and endpoint == f"/internal-squads/{G1}"
+            self.payloads["/internal-squads"] = {
+                "total": len(groups) - 1,
+                "internalSquads": groups[1:],
+            }
+            return {"status_code": 204}
+
+        self.panel._request_once = AsyncMock(side_effect=remove)
+        await run_pending_resource_operation(self.sessions, self.panel)
+        assert (await self.output(submitted.id)).status == "succeeded"
+        async with self.sessions.begin() as session:
+            first = await session.get(ServicePlan, self.plan.id)
+            second = await session.get(ServicePlan, other_plan.id)
+            current = await session.get(UserService, service.id)
+            retired = await session.get(DedicatedExit, resource.id)
+            assert retired and not retired.enabled and retired.verified_at is None
+            assert first and first.terms["squad_uuids"] == [] and not first.enabled
+            assert second and second.terms["squad_uuids"] == [G2] and second.enabled
+            assert current and current.terms["squad_uuids"] == []
+            assert current.quota_bytes == service.quota_bytes
+            with pytest.raises(ServiceConflict, match="resource_target_removed"):
+                await save_plan(
+                    session, terms=sample_terms(squad_uuids=[G1]), actor_id=1, enabled=True
+                )

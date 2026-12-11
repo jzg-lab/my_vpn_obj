@@ -11301,6 +11301,11 @@ export interface components {
       /** Fingerprint */
       fingerprint: string | null;
       /**
+       * Group Member Count
+       * @default null
+       */
+      group_member_count: number | null;
+      /**
        * Observed At
        * Format: date-time
        */

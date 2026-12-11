@@ -30,14 +30,10 @@
           <AdminEntityLink
             kind="code"
             label={row.name}
-            idText={`…${row.id.slice(-8)}`}
-            title={`${at("console_catalog_detail")} · ${row.id}`}
+            title={`${at("console_catalog_detail")} · ${row.name}`}
             onclick={() => onOpen(row.id)}
           />
         </div>
-        <AdminBadge wrap
-          >{at(kind === "group" ? "console_rel_group" : "console_rel_host")}</AdminBadge
-        >
       </header>
       {#if kind === "host"}
         <p class="endpoint">
@@ -64,17 +60,7 @@
           >
         </div>
       {/if}
-      <div class="inbound-tags">
-        {#each relations.branches.slice(0, 3) as branch (branch.id)}<span title={branch.id}
-            >{branch.inbound?.tag ?? at("console_unknown")}</span
-          >{/each}
-        {#if relations.branches.length > 3}<span>+{relations.branches.length - 3}</span>{/if}
-      </div>
       <dl>
-        <div>
-          <dt>{at("console_rel_inbounds")}</dt>
-          <dd>{relations.branches.length}</dd>
-        </div>
         <div>
           <dt>{at("console_rel_known_nodes")}</dt>
           <dd>{relations.nodes.length}</dd>
@@ -132,23 +118,15 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
-  .inbound-tags,
   .flags {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     min-width: 0;
   }
-  .inbound-tags span {
-    padding: 5px 8px;
-    border-radius: 6px;
-    background: var(--admin-surface-2);
-    font-size: 12px;
-    overflow-wrap: anywhere;
-  }
   dl {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
     padding-block: 16px;
     border-block: 1px solid var(--admin-border);

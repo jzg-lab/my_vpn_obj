@@ -255,15 +255,11 @@ def build_resource_preview(
                     blockers.add("protected_group")
                 if group_references is None:
                     blockers.add("services_unavailable")
-                elif any(group_references):
-                    blockers.add("group_has_local_references")
                 related_hosts = [
                     host_values(host, blockers)
                     for host in inventory.hosts.rows
                     if group.uuid in host.internalSquads.squads
                 ]
-                if related_hosts:
-                    blockers.add("resource_has_related_hosts")
             else:
                 after = set(change.inbound_ids)
                 if change.name is not None and any(
@@ -411,13 +407,13 @@ def build_resource_preview(
     if change.operation == "node_delete" and (direct.service_total or reload.service_total):
         blockers.add("node_has_related_services")
     if isinstance(change, (ResourceGroupDelete, ResourceHostDelete)):
-        if direct.service_total:
+        if isinstance(change, ResourceHostDelete) and direct.service_total:
             blockers.add("resource_has_related_services")
         for scope in inventory.groups.rows:
             if scope.uuid in direct_groups:
                 if scope.info is None:
                     blockers.add("group_members_unknown")
-                elif scope.info.membersCount:
+                elif isinstance(change, ResourceHostDelete) and scope.info.membersCount:
                     blockers.add("group_has_members")
     now = datetime.now(UTC)
     fingerprint = (
@@ -426,6 +422,11 @@ def build_resource_preview(
         else digest(
             {
                 "inventory": inventory.fingerprint,
+                **(
+                    {"references": group_references}
+                    if isinstance(change, ResourceGroupDelete)
+                    else {}
+                ),
                 "services": revisions,
                 "authorizations": {key: _ids(value) for key, value in authorizations.groups.items()}
                 if authorizations
@@ -451,6 +452,9 @@ def build_resource_preview(
             }
         ),
         affected_customer_ids=sorted(set(direct.customer_ids + reload.customer_ids)),
+        group_member_count=group.info.membersCount
+        if isinstance(change, ResourceGroupDelete) and group and group.info
+        else None,
         related_plan_ids=group_references[0] if group_references else [],
         related_exit_ids=group_references[1] if group_references else [],
         related_hosts=sorted(related_hosts, key=lambda host: host.id or ""),

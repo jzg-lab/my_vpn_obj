@@ -10,6 +10,7 @@ from bot.services.resource_operation_panel import dispatch_resource, require_res
 from bot.services.resource_operation_reconciliation import observe_resource_operation
 from bot.services.resource_operations import CHANGE_ADAPTER, require_preview
 from bot.services.resource_preview_read import stable_resource_preview
+from db.dal.deleted_group_dal import detach_deleted_group
 from db.dal.resource_operations_dal import finish_resource_operation, locked_resource_operation
 from db.dal.user_services_dal import ServiceConflict
 from db.resource_operation_models import ResourceOperation
@@ -73,6 +74,7 @@ async def run_resource_operation(
             observation = await observe_resource_operation(panel, row)
             row.observation = observation.model_dump(mode="json")
             if receipt.result == "accepted" and observation.configuration == "matched":
+                await detach_deleted_group(session, row)
                 finish_resource_operation(row, success=True)
             elif observation.configuration == "different":
                 row.error_code = "resource_partial_write"

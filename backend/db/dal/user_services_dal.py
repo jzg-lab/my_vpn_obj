@@ -49,6 +49,8 @@ async def save_plan(
     quota_change_reason: str | None = None,
     expected_impact: str | None = None,
 ) -> ServicePlan:
+    if terms.resource_type == "shared" and not terms.squad_uuids:
+        raise ServiceConflict("shared_plan_requires_squads_only", 400)
     await protect_group_references(session, [str(group_id) for group_id in terms.squad_uuids])
     now = datetime.now(UTC)
     if plan_id is None:

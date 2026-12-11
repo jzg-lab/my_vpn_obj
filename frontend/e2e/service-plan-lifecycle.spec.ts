@@ -48,20 +48,24 @@ for (const width of [390, 1440]) {
     ["group", "删除节点组"],
     ["host", "删除线路"],
   ]) {
-    test(`blocked ${kind} deletion shows impact at ${width}px`, async ({ page }, info) => {
+    test(`${kind} deletion shows impact at ${width}px`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "zh-hans"));
+      if (kind === "group") await installResources(page, "zh-hans");
       await page.goto(
         `/demo/runtime/admin/node-resources?mock=services&theme_preview=dark&resources_kind=${kind}`
       );
       await page.locator("[data-resource-id] button").first().click();
       await page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
       const dialog = page.getByRole("dialog", { name: label, exact: true });
-      await expect(dialog).toContainText("请先处理直接关联的客户服务");
       if (kind === "group") {
-        await expect(dialog.getByRole("button", { name: "确认删除" })).toBeDisabled();
+        await expect(dialog).toContainText("有 9 个账号使用这个组");
+        await expect(dialog.getByRole("button", { name: "确认删除" })).toBeEnabled();
         await expect(dialog).not.toContainText("dry-run");
-      } else await expect(dialog.getByRole("checkbox")).toBeDisabled();
+      } else {
+        await expect(dialog).toContainText("请先处理直接关联的客户服务");
+        await expect(dialog.getByRole("checkbox")).toBeDisabled();
+      }
       expect(await dialog.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(2);
       await dialog.screenshot({
         animations: "disabled",

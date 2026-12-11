@@ -73,7 +73,7 @@ async def service_squads(session: AsyncSession, service: UserService) -> list[st
         return None
     terms = ServicePlanTerms.model_validate(service.terms)
     if terms.resource_type == "shared":
-        return [str(value) for value in terms.squad_uuids]
+        return [str(value) for value in terms.squad_uuids] or None
     resource = await session.scalar(
         select(DedicatedExit).where(DedicatedExit.service_id == service.id)
     )

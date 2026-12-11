@@ -4,7 +4,7 @@ import asyncio
 from datetime import UTC, datetime
 from weakref import WeakKeyDictionary
 
-from sqlalchemy import event, select, text
+from sqlalchemy import event, or_, select, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import Session, SessionTransaction
@@ -91,14 +91,23 @@ async def protect_group_references(session: AsyncSession, group_ids: list[str]) 
     from db.dal.user_services_dal import ServiceConflict
 
     await coordinate_resources(session)
-    if group_ids and await session.scalar(
-        select(ResourceOperation.id).where(
-            ResourceOperation.gate_key == PANEL_GATE,
+    if not group_ids:
+        return
+    matches = await session.scalars(
+        select(ResourceOperation.status).where(
+            or_(
+                ResourceOperation.gate_key == PANEL_GATE,
+                ResourceOperation.status == "succeeded",
+                ResourceOperation.error_code == "resource_target_removed",
+            ),
             ResourceOperation.operation == "group_delete",
             ResourceOperation.target_id.in_(group_ids),
         )
-    ):
-        raise ServiceConflict("resource_operation_in_progress")
+    )
+    for status in matches:
+        if status in {"pending", "unknown"}:
+            raise ServiceConflict("resource_operation_in_progress")
+        raise ServiceConflict("resource_target_removed")
 
 
 async def require_resource_authorization(session: AsyncSession) -> None:

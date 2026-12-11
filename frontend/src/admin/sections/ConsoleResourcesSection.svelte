@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, onDestroy, tick } from "svelte";
+  import { useQueryClient } from "@tanstack/svelte-query";
   import Input from "$components/ui/input.svelte";
   import {
     AdminButton,
@@ -24,6 +25,7 @@
   import ConsoleResourceDraftPreview from "./nodes/ConsoleResourceDraftPreview.svelte";
   import ConsoleResourceDetail from "./nodes/ConsoleResourceDetail.svelte";
   import ResourceCreateDialog from "./nodes/ResourceCreateDialog.svelte";
+  import { navigateConsoleLink } from "$lib/admin/consoleNavigation";
   import { resourceOperationsUrl } from "$lib/admin/resourceOperations";
   let {
     api,
@@ -44,7 +46,14 @@
   let currentUrl = $state(
     typeof window === "undefined" ? "http://localhost/admin/node-resources" : window.location.href
   );
-  let catalog = $state<ResourceCatalog | null>(null);
+  const cache = typeof window === "undefined" ? null : useQueryClient();
+  const catalogKey = ["console-resource-catalog"] as const;
+  const previous = cache?.getQueryState<ResourceCatalog>(catalogKey);
+  let catalog = $state<ResourceCatalog | null>(
+    !initialRoute.resourceId && previous?.data && Date.now() - previous.dataUpdatedAt < 30_000
+      ? previous.data
+      : null
+  );
   let loading = $state(true);
   let failed = $state(false);
   let table = $state(false);
@@ -56,6 +65,7 @@
   }
   let editingGroup = $state("");
   async function closeGroupEditor() {
+    cache?.removeQueries({ queryKey: catalogKey });
     const id = editingGroup;
     editingGroup = "";
     await load();
@@ -68,6 +78,7 @@
   }
   let createTrigger: HTMLElement | null = null;
   async function closeCreate() {
+    cache?.removeQueries({ queryKey: catalogKey });
     createKind = null;
     await load();
     await tick();
@@ -104,14 +115,19 @@
     controller = new AbortController();
     loading = true;
     failed = false;
-    catalog = null;
     try {
       const result = unwrap(
         await api("/admin/console/resources/catalog", { signal: controller.signal })
       );
-      if (token === request) catalog = result;
+      if (token !== request) return;
+      catalog = result;
+      if (result.coverage === "complete") cache?.setQueryData(catalogKey, result);
+      else cache?.removeQueries({ queryKey: catalogKey });
     } catch {
-      if (token === request) failed = true;
+      if (token !== request) return;
+      failed = true;
+      catalog = null;
+      cache?.removeQueries({ queryKey: catalogKey });
     } finally {
       if (token === request) loading = false;
     }
@@ -139,6 +155,7 @@
   aria-label={at("console_catalog_title")}
   aria-busy={loading}
 >
+  <p>{at("console_catalog_scope")}</p>
   <AdminListToolbar
     compact
     columns={1}
@@ -179,8 +196,10 @@
         )}</AdminButton
       >{/snippet}
   </AdminListToolbar>
-  <a href={resourceOperationsUrl(currentUrl, routePrefix).href}>{at("resource_ops_title")}</a>
-  {#if loading}<p role="status">{at("loading")}</p>
+  <a href={resourceOperationsUrl(currentUrl, routePrefix).href} onclick={navigateConsoleLink}
+    >{at("resource_ops_title")}</a
+  >
+  {#if loading && !catalog}<p role="status">{at("loading")}</p>
   {:else if failed}<p role="alert">{at("console_catalog_load_failed")}</p>
   {:else if catalog}
     <div class="catalog-views" role="group" aria-label={at("console_catalog_view")}>

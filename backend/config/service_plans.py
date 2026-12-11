@@ -26,7 +26,7 @@ class ServicePlanTerms(BaseModel):
         if len(set(self.squad_uuids)) != len(self.squad_uuids):
             raise ValueError("duplicate_squad")
         if self.resource_type == "shared":
-            if not self.squad_uuids or self.resource_pool is not None:
+            if self.resource_pool is not None:
                 raise ValueError("shared_plan_requires_squads_only")
         elif self.squad_uuids or not self.resource_pool:
             raise ValueError("dedicated_plan_requires_resource_pool_only")
