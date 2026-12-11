@@ -258,7 +258,7 @@ docker compose logs --since 10m --tail 100 backend worker
 | 管理入口 | TCP 2222，仅中央服务器 38.76.215.26；nft 表 `inet remnawave_management` |
 | Profile | `Parallel Reality 103`、`Parallel Reality 93` |
 | Host | `Reality - 103.214.68.94`、`Reality - 93.115.10.171` |
-| 授权组 | `Parallel Nodes`、`Default-Squad`，默认组保留原入站 |
+| 授权组 | `Default-Squad`（`Parallel Nodes` 已于 2026-12-12 删除） |
 | 兼容配置 | 两个新配置 `minClientVer=0.0.0`，SNI／目标 `www.cloudflare.com`，认证和加密保留 |
 
 容器使用 host 网络、内存上限 320 MiB、无额外 swap、CPU shares 256、PID 上限 256、日志 10 MiB × 3。检查可用 `ssh vpn-node-103 'systemctl status remnawave-node --no-pager'`，另一台替换 SSH 别名。旧 3x-ui 身份、订阅、用量及到期由旧系统独立维护；不要在未确认端口影响前替换旧配置。
