@@ -133,6 +133,10 @@ SSH 公钥认证原本关闭，本轮已启用并通过不复用旧连接的密�
 
 ### 当前发布（2026-12-12，北京时间）
 
+前端、后端和 worker 运行 `a03b97f0`，镜像标签 `a03b97f0-resource-result-refresh-20261212`，迁移版本仍为 `0126_service_plan_archive`。切换前应用及数据库备份位于 `/opt/my-vps-obj/backups/pre-a03b97f0-resource-result-refresh-20261212-final`；源码和构建材料位于 `/opt/my-vps-obj/releases/a03b97f0-resource-result-refresh-20261212`。见[节点组删除结果刷新验收](../implementation-plan.md#resource-result-refresh-production-20261212)。
+
+### 上一发布（2026-12-12，北京时间）
+
 前端、后端和 worker 运行 `551aa6b0`，镜像标签为 `551aa6b0-groups-20261211`。上一个运行版本为 `b44cf0c7`。迁移版本仍为 `0126_service_plan_archive`。见[节点组一键确认与管理台简化上线验收](../implementation-plan.md#group-actions-simple-production-20261212)。
 
 ### 历史发布（2026-12-11，北京时间）
