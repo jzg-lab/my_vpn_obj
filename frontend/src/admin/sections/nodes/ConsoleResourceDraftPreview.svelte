@@ -150,10 +150,9 @@
       {#if catalog && (!target.remove || !editable)}
         {#if target.kind === "group" && editable}
           <details>
-            <summary>{at("console_ops_chart_evidence")}</summary><ConsoleResourceCatalogStatus
-              {catalog}
-              {at}
-            />{@render reloadCatalog()}
+            <summary
+              >{at(target.remove ? "group_delete_details" : "console_ops_chart_evidence")}</summary
+            ><ConsoleResourceCatalogStatus {catalog} {at} />{@render reloadCatalog()}
           </details>
         {:else}<ConsoleResourceCatalogStatus {catalog} {at} compact />{/if}
         {#if !editable}<p role="alert">
@@ -338,6 +337,14 @@
           />
         {/snippet}
         {#if target.kind === "group"}
+          {#if target.remove && result.group_member_count != null && result.group_member_count > 0}
+            <p>{at("group_delete_members_notice", { count: result.group_member_count })}</p>
+          {:else if target.remove && (result.direct.service_total || result.related_plan_ids?.length)}
+            <p>{at("group_delete_detach_notice")}</p>
+          {/if}
+          {#if target.remove && result.related_exit_ids?.length}<p>
+              {at("group_delete_exit_notice", { count: result.related_exit_ids.length })}
+            </p>{/if}
           {#if target.remove && $draft.preview.current?.inbound_ids.length}<p>
               {at("group_delete_restart_notice")}
             </p>{/if}
@@ -345,7 +352,8 @@
               {resourceBlockerText(code, at)}
             </p>{/each}
           <details bind:open={evidenceOpen} data-resource-evidence>
-            <summary>{at("console_ops_chart_evidence")}</summary
+            <summary
+              >{at(target.remove ? "group_delete_details" : "console_ops_chart_evidence")}</summary
             >{#if evidenceOpen}{@render evidence()}{/if}
             <AdminButton disabled={!reviewable} onclick={() => draft.revalidate()}
               >{at("console_resource_revalidate")}</AdminButton

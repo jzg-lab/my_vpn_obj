@@ -35,6 +35,8 @@ def service_status(
     ):
         return "pending"
     terms = ServicePlanTerms.model_validate(service.terms)
+    if terms.resource_type == "shared" and not terms.squad_uuids:
+        return "pending"
     if terms.resource_type == "dedicated" and (
         resource is None
         or resource.verified_at is None

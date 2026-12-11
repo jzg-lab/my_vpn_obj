@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from bot.app.web.admin_api_impl.auth import admin_auth_middleware
 from bot.app.web.context import SESSION_FACTORY, SETTINGS
 from bot.app.web.service_routes import setup_service_admin_routes, setup_service_user_routes
-from bot.app.web.service_schemas import DedicatedExitBody, UserServiceOut
+from bot.app.web.service_schemas import DedicatedExitBody, ServicePlanBody, UserServiceOut
 from bot.app.web.webapp_auth import create_webapp_session_token
 from config.service_periods import SERVICE_TIMEZONE, as_utc, month_boundary, monthly_period
 from config.service_plans import ServicePlanTerms
@@ -94,7 +94,6 @@ def test_ipv4_mapped_exit_cannot_claim_a_second_address() -> None:
         {"price": "-1"},
         {"price": "1.001"},
         {"price": "NaN"},
-        {"squad_uuids": []},
         {"squad_uuids": [str(UUID(int=1)), str(UUID(int=1))]},
         {"resource_type": "dedicated"},
         {"resource_pool": "private"},
@@ -103,6 +102,12 @@ def test_ipv4_mapped_exit_cannot_claim_a_second_address() -> None:
 def test_plan_terms_reject_ambiguous_or_invalid_entitlements(changes: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         sample_terms(**changes)
+
+
+def test_empty_shared_groups_can_be_read_but_not_submitted_as_a_plan() -> None:
+    terms = sample_terms(squad_uuids=[])
+    with pytest.raises(ValidationError):
+        ServicePlanBody(terms=terms, enabled=True)
 
 
 class ServiceDatabaseTestCase(IsolatedAsyncioTestCase):

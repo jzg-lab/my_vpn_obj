@@ -1,4 +1,4 @@
-import { QueryClient } from "@tanstack/svelte-query";
+import { QueryClient, setQueryClientContext } from "@tanstack/svelte-query";
 import { createAdsStore } from "../lib/admin/stores/adsStore.js";
 import { createBackupsStore } from "../lib/admin/stores/backupsStore.js";
 import { createBroadcastStore } from "../lib/admin/stores/broadcastStore.js";
@@ -70,6 +70,7 @@ export function createAdminStores({
       },
     },
   });
+  setQueryClientContext(adminQueryClient);
   // Keep each store's narrower endpoint contract at this composition boundary.
   // Expanding every route into one contextual union exceeds TypeScript's
   // representable-union limit as the generated OpenAPI surface grows.

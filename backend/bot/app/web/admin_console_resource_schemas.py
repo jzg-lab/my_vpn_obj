@@ -278,6 +278,7 @@ class ConsoleResourcePreviewOut(HttpResponseModel):
     possible_reload: ResourceImpactOut
     affected_service_ids: list[str]
     affected_customer_ids: list[int]
+    group_member_count: int | None = Field(default=None, ge=0)
     related_plan_ids: list[str] = Field(default_factory=list)
     related_exit_ids: list[str] = Field(default_factory=list)
     related_hosts: list[ResourceValuesOut] = Field(default_factory=list)

@@ -28,6 +28,7 @@ from bot.services.resource_preview_values import (
     topology_problems,
 )
 from config.service_periods import as_utc
+from db.dal.deleted_group_dal import detach_deleted_group
 from db.dal.resource_operations_dal import finish_resource_operation, locked_resource_operation
 from db.dal.user_services_dal import ServiceConflict
 from db.resource_operation_models import ResourceOperation
@@ -234,6 +235,7 @@ async def reconcile_resource_operation(
     # Matching configuration alone cannot prove an unanswered request has finished.
     accepted = bool(row.attempts and row.attempts[-1].get("receipt") == "accepted")
     if accepted and observation.configuration == "matched":
+        await detach_deleted_group(session, row)
         finish_resource_operation(row, success=True)
     else:
         row.error_code = (
@@ -262,6 +264,8 @@ async def accept_resource_evidence(
         raise ServiceConflict("resource_evidence_invalid")
     target = str(body.target_id) if body.target_id is not None else None
     if row.operation.endswith("_create") and body.result != "not_applied" and target is None:
+        raise ServiceConflict("resource_evidence_invalid")
+    if row.operation == "group_delete" and target is not None and target != row.target_id:
         raise ServiceConflict("resource_evidence_invalid")
     removed = body.result == "externally_removed"
     if removed:
@@ -310,6 +314,8 @@ async def accept_resource_evidence(
     row.observation = observation.model_dump(mode="json")
     if target is not None:
         row.target_id = target
+    if removed or body.result == "applied":
+        await detach_deleted_group(session, row)
     finish_resource_operation(
         row,
         success=body.result == "applied",

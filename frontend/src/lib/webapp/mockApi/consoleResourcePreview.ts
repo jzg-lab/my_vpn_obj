@@ -86,6 +86,7 @@ export function consoleResourcePreviewFixture(change: NodeChange): Preview {
     },
     affected_service_ids: found ? direct.services.map((service) => service.service_id) : [],
     affected_customer_ids: found ? direct.customer_ids : [],
+    group_member_count: null,
     related_hosts: [],
     association_basis: "configured_and_observed_scope_not_live_connections",
     blockers: !found ? ["target_not_found"] : blockedDeletion ? ["node_has_related_services"] : [],
@@ -219,9 +220,15 @@ export function consoleResourceDraftPreviewFixture(change: DraftChange): Preview
         : preview.direct,
       proposed: null,
       recovery: "removed_resource_requires_recreation",
-      blockers: unusedGroup ? [] : [current ? "resource_has_related_services" : "target_not_found"],
-      coverage: unusedGroup ? "complete" : "partial",
-      fingerprint: unusedGroup ? "e".repeat(64) : null,
+      group_member_count:
+        change.operation === "group_delete" && current ? (unusedGroup ? 0 : 9) : null,
+      blockers: !current
+        ? ["target_not_found"]
+        : change.operation === "group_delete"
+          ? []
+          : ["resource_has_related_services"],
+      coverage: current && change.operation === "group_delete" ? "complete" : "partial",
+      fingerprint: current && change.operation === "group_delete" ? "e".repeat(64) : null,
       possible_reload:
         change.operation === "group_delete" && current?.inbound_ids.length
           ? preview.direct

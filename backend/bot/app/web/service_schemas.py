@@ -44,6 +44,13 @@ class ServicePlanBody(HttpBodyModel):
     terms: ServicePlanTerms
     enabled: StrictBool
 
+    @field_validator("terms")
+    @classmethod
+    def require_shared_groups(cls, terms: ServicePlanTerms) -> ServicePlanTerms:
+        if terms.resource_type == "shared" and not terms.squad_uuids:
+            raise ValueError("shared_plan_requires_squads_only")
+        return terms
+
 
 class ServicePlanUpdateBody(ServicePlanBody):
     impact_signature: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")

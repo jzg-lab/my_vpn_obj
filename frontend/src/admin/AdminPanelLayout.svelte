@@ -257,10 +257,6 @@
     languageOptions.find((option) => option.value === currentLang) || languageOptions[0]
   );
 
-  function sectionFade() {
-    return { duration: prefersReducedMotion.current ? 0 : 200 };
-  }
-
   function sidebarBackdropFade() {
     return { duration: prefersReducedMotion.current ? 0 : 180 };
   }
@@ -668,11 +664,7 @@
       >
         <ConfigAlertsBanner {at} section={active} onNavigate={onSetActive} />
         {#key `${active}:${runtimeSectionEntry}`}
-          <div
-            class="admin-section-stage"
-            data-admin-active-section={active}
-            in:fade={sectionFade()}
-          >
+          <div class="admin-section-stage" data-admin-active-section={active}>
             <AdminSectionTabs
               sectionId={active}
               {currentLang}
