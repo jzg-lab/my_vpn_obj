@@ -129,7 +129,7 @@ for (const language of ["en", "ru", "zh-hans"] as const)
           info,
           true
         );
-        await root.locator("[data-resource-id] button").click();
+        await root.locator("[data-resource-id] button").first().click();
         detail = dialog(page, "console_catalog_detail");
         await expect(detail).toContainText("hk.example.test");
         await capture(page, detail, info, "host-detail");
@@ -204,7 +204,7 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         fixture.catalog.blockers = [];
         fixture.catalog.hosts[0].is_disabled = null;
         await button(root, "refresh").click();
-        await root.locator("[data-resource-id] button").click();
+        await root.locator("[data-resource-id] button").first().click();
         const incompleteDetail = dialog(page, "console_catalog_detail");
         await button(incompleteDetail, "console_draft_host_open").click();
         const preview = page.getByRole("dialog").filter({ has: page.locator(".resource-draft") });
