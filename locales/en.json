@@ -491,6 +491,8 @@
   "admin_group_result_group_inbounds_pending": "Saving node group…",
   "admin_group_result_group_inbounds_succeeded": "Node group saved",
   "admin_group_result_retrying": "Checking the result again…",
+  "admin_group_result_checking": "Checking…",
+  "admin_group_result_refresh": "Refresh result",
   "admin_group_confirm_save": "Confirm changes",
   "admin_resource_block_create_conflict": "A resource already uses this name or address. Choose a different one.",
   "admin_console_group_name": "Node group name",

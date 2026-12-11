@@ -491,6 +491,8 @@
   "admin_group_result_group_inbounds_pending": "正在保存节点组…",
   "admin_group_result_group_inbounds_succeeded": "节点组已保存",
   "admin_group_result_retrying": "暂时无法读取结果，正在重试…",
+  "admin_group_result_checking": "正在检查…",
+  "admin_group_result_refresh": "刷新结果",
   "admin_group_confirm_save": "确认保存",
   "admin_resource_block_create_conflict": "名称或地址已被使用，请换一个再保存。",
   "admin_console_group_name": "节点组名称",

@@ -491,6 +491,8 @@
   "admin_group_result_group_inbounds_pending": "Сохраняем группу узлов…",
   "admin_group_result_group_inbounds_succeeded": "Группа узлов сохранена",
   "admin_group_result_retrying": "Повторяем проверку результата…",
+  "admin_group_result_checking": "Проверяем…",
+  "admin_group_result_refresh": "Обновить результат",
   "admin_group_confirm_save": "Подтвердить изменения",
   "admin_resource_block_create_conflict": "Ресурс с таким названием или адресом уже существует. Выберите другое значение.",
   "admin_console_group_name": "Название группы узлов",

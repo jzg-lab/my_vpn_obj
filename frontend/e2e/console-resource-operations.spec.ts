@@ -256,6 +256,47 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         fixture.finish();
       });
 
+      test("unknown group deletion refreshes its result without submitting again", async ({
+        page,
+      }) => {
+        const fixture = await installResources(page, language);
+        await page.goto(`/demo/runtime/admin/node-resources${query}&resources_kind=group`);
+        const root = page.locator(".console-resources");
+        await expect(root).toHaveAttribute("aria-busy", "false");
+        const groupId = fixture.catalog.groups[1].id;
+        if (!groupId) throw new Error("The deletion fixture needs a node group UUID");
+        await root.locator(`[data-delete-group="${groupId}"]`).click();
+        const target = dialog(page, "resource_ops_action_group_delete");
+        await expect(target.locator(".resource-draft")).toHaveAttribute("aria-busy", "false");
+        await button(target, "btn_confirm_delete").click();
+        await expect(target).toContainText(label("group_result_group_delete_pending"));
+        expect(startWrites(fixture)).toHaveLength(1);
+
+        fixture.seed(observed(await fixture.row(), "unknown"));
+        await expect(target).toContainText(label("resource_ops_status_unknown"), { timeout: 7000 });
+        await expect(button(target, "group_result_refresh")).toBeEnabled();
+        const operationId = (await fixture.row()).id;
+        const readCount = () =>
+          fixture.trace.calls.filter(
+            (call) => call.method === "GET" && call.path.endsWith(operationId)
+          ).length;
+        const readsBefore = readCount();
+        await button(target, "group_result_refresh").click();
+        await expect.poll(readCount).toBeGreaterThan(readsBefore);
+        expect(fixture.writes()).toHaveLength(1);
+
+        fixture.seed(observed(await fixture.row(), "succeeded"));
+        await expect(target).toContainText(label("group_result_group_delete_succeeded"), {
+          timeout: 7000,
+        });
+        expect(fixture.writes()).toHaveLength(1);
+        expect(startWrites(fixture)[0].body.change).toMatchObject({
+          operation: "group_delete",
+          target_id: groupId,
+        });
+        fixture.finish();
+      });
+
       test("group creation permits correction after explicit rejection and records pending only", async ({
         page,
       }, info) => {
