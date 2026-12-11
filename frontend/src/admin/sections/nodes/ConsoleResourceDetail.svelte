@@ -44,7 +44,7 @@
     at: ConsoleNodesTranslate;
     currentUrl: string;
     routePrefix?: string;
-    onclose: () => void;
+    onclose: (submitted?: boolean) => void;
     onOpenUserCard: (id: unknown) => void;
   } = $props();
   let preview = $state<"edit" | "delete" | null>(null);
@@ -72,7 +72,8 @@
       routePrefix
     ).href;
   }
-  async function closePreview() {
+  async function closePreview(submitted = false) {
+    if (submitted) return onclose(true);
     const action = preview;
     preview = null;
     await tick();
@@ -157,7 +158,7 @@
     {/if}
     <div class="resource-preview-trigger">
       <AdminButton
-        disabled={!catalogAvailable(catalog)}
+        disabled={kind !== "group" && !catalogAvailable(catalog)}
         data-resource-action="edit"
         onclick={() => (preview = "edit")}
         >{at(
@@ -166,7 +167,7 @@
       >
       <AdminButton
         variant="danger"
-        disabled={!catalogAvailable(catalog)}
+        disabled={kind !== "group" && !catalogAvailable(catalog)}
         data-resource-action="delete"
         onclick={() => (preview = "delete")}>{at(`resource_ops_action_${kind}_delete`)}</AdminButton
       >
@@ -281,6 +282,7 @@
 {#if preview}<ConsoleResourceDraftPreview
     {api}
     {at}
+    initialCatalog={preview === "delete" ? catalog : undefined}
     target={{ kind, id: resource.id, remove: preview === "delete" }}
     {currentUrl}
     {routePrefix}

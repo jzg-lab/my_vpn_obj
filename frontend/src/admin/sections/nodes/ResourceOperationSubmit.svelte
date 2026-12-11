@@ -14,6 +14,7 @@
     recoveryOf = null,
     routePrefix = "",
     onAccepted,
+    onRefresh,
   }: {
     api: ApiClient["api"];
     at: ConsoleNodesTranslate;
@@ -21,6 +22,7 @@
     confirmed?: boolean;
     recoveryOf?: string | null;
     routePrefix?: string;
+    onRefresh?: () => void;
     onAccepted?: (operation: ResourceOperation) => void;
   } = $props();
   let intent = $state<ReturnType<typeof createResourceIntent> | null>(null);
@@ -62,8 +64,14 @@
     >
     <a {href}>{at("resource_ops_title")}</a>
   {:else if preview}
-    {#if !preview.execution_available}<p role="status">{at("resource_ops_error_disabled")}</p>{/if}
+    {#if !preview.execution_available && !preview.blockers.length}<p role="status">
+        {at("resource_read_only")}
+      </p>{/if}
+    {#if $intent?.needsPreview && onRefresh}
+      <AdminButton onclick={onRefresh}>{at("refresh")}</AdminButton>
+    {/if}
     <AdminButton
+      variant={preview.change.operation === "group_delete" ? "danger" : "default"}
       disabled={!$intent?.ready ||
         $intent.busy ||
         $intent.needsPreview ||
@@ -71,7 +79,16 @@
         !preview.execution_available}
       onclick={() => {
         if (preview) void intent?.submit(preview, confirmed, recoveryOf);
-      }}>{at("resource_ops_submit")}</AdminButton
+      }}
+      >{at(
+        preview.change.operation === "group_delete"
+          ? "btn_confirm_delete"
+          : preview.change.operation === "group_create" && !recoveryOf
+            ? "group_confirm_create"
+            : preview.change.operation === "group_inbounds" && !recoveryOf
+              ? "group_confirm_save"
+              : "resource_ops_submit"
+      )}</AdminButton
     >
   {/if}
   {#if $intent && !$intent.ready && !$intent.busy}<AdminButton onclick={() => intent?.initialize()}

@@ -151,8 +151,11 @@ export function createResourcePreview(api: ApiClient["api"]) {
       if (
         !sameChange(change, preview.change) ||
         ("target_id" in change &&
-          ((preview.current && preview.current.id !== change.target_id) ||
-            (preview.proposed && preview.proposed.id !== change.target_id)))
+          [preview.current, preview.proposed].some(
+            (item) =>
+              item &&
+              (item.id !== change.target_id || !change.operation.startsWith(item.kind + "_"))
+          ))
       )
         throw new Error("resource_preview_target_mismatch");
       publish({ preview, validation, confirmed });

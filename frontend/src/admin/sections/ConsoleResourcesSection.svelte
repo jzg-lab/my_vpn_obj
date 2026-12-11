@@ -49,13 +49,22 @@
   let failed = $state(false);
   let table = $state(false);
   let createKind = $state<"group" | "host" | null>(null);
+  let removingGroup = $state(false);
+  function editGroup(id: string, remove = false) {
+    editingGroup = id;
+    removingGroup = remove;
+  }
   let editingGroup = $state("");
   async function closeGroupEditor() {
     const id = editingGroup;
     editingGroup = "";
     await load();
     await tick();
-    content?.querySelector<HTMLButtonElement>(`[data-edit-group="${CSS.escape(id)}"]`)?.focus();
+    (
+      content?.querySelector<HTMLButtonElement>(
+        `[data-${removingGroup ? "delete" : "edit"}-group="${CSS.escape(id)}"]`
+      ) ?? content?.querySelector<HTMLInputElement>("input")
+    )?.focus();
   }
   let createTrigger: HTMLElement | null = null;
   async function closeCreate() {
@@ -79,9 +88,10 @@
     window.history.pushState(null, "", url);
     currentUrl = url.href;
   }
-  async function closeDetail() {
+  async function closeDetail(refresh = false) {
     const id = route.resourceId;
     navigate({ resourceId: "" });
+    if (refresh) await load();
     await tick();
     const trigger = content?.querySelector<HTMLButtonElement>(
       `[data-resource-id="${CSS.escape(id)}"] button`
@@ -182,12 +192,13 @@
       >
     </div>
     {#if rows.length}{#if table}<ConsoleResourceCatalogTable
+          onEditGroup={editGroup}
           {rows}
           kind={route.kind}
           {at}
           onOpen={(resourceId) => navigate({ resourceId })}
         />{:else}<ConsoleResourceCards
-          onEditGroup={(id) => (editingGroup = id)}
+          onEditGroup={editGroup}
           {rows}
           {catalog}
           kind={route.kind}
@@ -202,7 +213,9 @@
         )}</AdminEmptyState
       >{/if}
     {#if route.resourceId && !resource}<p role="alert">{at("console_catalog_not_found")}</p>
-      <div><AdminButton onclick={closeDetail}>{at("console_catalog_back")}</AdminButton></div>{/if}
+      <div>
+        <AdminButton onclick={() => closeDetail()}>{at("console_catalog_back")}</AdminButton>
+      </div>{/if}
   {/if}
   {#if catalog}<ConsoleResourceCatalogStatus {catalog} {at} compact />{/if}
 </section>
@@ -224,7 +237,8 @@
     {currentUrl}
     {routePrefix}
     {onOpenUserCard}
-    target={{ kind: "group", id: editingGroup }}
+    initialCatalog={removingGroup ? (catalog ?? undefined) : undefined}
+    target={{ kind: "group", id: editingGroup, remove: removingGroup }}
     onclose={closeGroupEditor}
   />{/if}
 

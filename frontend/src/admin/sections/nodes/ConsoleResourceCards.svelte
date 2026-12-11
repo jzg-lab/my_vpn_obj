@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { AdminBadge, AdminButton, AdminEntityLink } from "$components/patterns/admin";
+  import { AdminBadge, AdminEntityLink } from "$components/patterns/admin";
   import type { CatalogResource, ResourceCatalog, ResourceKind } from "$lib/admin/consoleResources";
   import type { ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
   import { resourceRelations } from "$lib/admin/resourceRelations";
-  import { catalogAvailable } from "./resourceDraftPreview";
+  import GroupActions from "./GroupActions.svelte";
   let {
     rows,
     catalog,
@@ -16,7 +16,7 @@
     catalog: ResourceCatalog;
     kind: ResourceKind;
     at: ConsoleNodesTranslate;
-    onEditGroup: (id: string) => void;
+    onEditGroup: (id: string, remove?: boolean) => void;
     onOpen: (id: string) => void;
   } = $props();
 </script>
@@ -95,14 +95,7 @@
           · +{relations.nodes.length - 3}{/if}
       </p>
       {#if !relations.complete}<p class="partial">{at("console_rel_partial")}</p>{/if}
-      {#if kind === "group"}<div>
-          <AdminButton
-            size="sm"
-            data-edit-group={row.id}
-            disabled={!catalogAvailable(catalog)}
-            onclick={() => onEditGroup(row.id)}>{at("console_draft_group_open")}</AdminButton
-          >
-        </div>{/if}
+      {#if kind === "group"}<GroupActions id={row.id} {at} {onEditGroup} />{/if}
     </article>
   {/each}
 </div>

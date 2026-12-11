@@ -659,7 +659,7 @@ for (const width of [1440, 390]) {
         exact: true,
       });
       await groupEntry.click();
-      const dialog = page.getByRole("dialog", { name: text("console_draft_title") });
+      const dialog = page.getByRole("dialog").filter({ has: page.locator(".resource-draft") });
       const generate = dialog.getByRole("button", {
         name: text("console_resource_preview"),
         exact: true,
@@ -669,7 +669,7 @@ for (const width of [1440, 390]) {
         exact: true,
       });
       const firstInbound = dialog.getByRole("checkbox", {
-        name: `HK profile · vless-main · ${consoleNodeFixture.inbound_ids[0]}`,
+        name: `${consoleNodeFixture.name} · vless-main · HK profile`,
         exact: true,
       });
       await expect(firstInbound).toBeChecked();
@@ -682,13 +682,12 @@ for (const width of [1440, 390]) {
       });
       await firstInbound.uncheck();
       await expect(dialog).toContainText(text("console_draft_empty_inbounds"));
-      await generate.click();
-      await confirmation.check();
-      await expect(confirmation).toBeChecked();
+      await dialog.getByRole("button", { name: text("save"), exact: true }).click();
+      await expect(dialog.getByRole("button", { name: text("group_confirm_save") })).toBeDisabled();
       await firstInbound.check();
       await expect(confirmation).toHaveCount(0);
-      await generate.click();
-      await expect(confirmation).not.toBeChecked();
+      await dialog.getByRole("button", { name: text("save"), exact: true }).click();
+      await dialog.locator("details[data-resource-evidence]").locator("summary").click();
       const service = dialog.locator(`[data-resource-service-id="${serviceId}"]`).first();
       await service.click();
       const serviceDialog = page.getByRole("dialog", { name: text("console_service_detail") });
@@ -848,15 +847,14 @@ for (const mode of ["partial", "unavailable", "failed"] as const) {
     await page
       .getByRole("button", { name: label("console_draft_group_open"), exact: true })
       .click();
-    const dialog = page.getByRole("dialog", { name: label("console_draft_title") });
-    await dialog
-      .getByRole("button", { name: label("console_resource_preview"), exact: true })
-      .click();
-    const confirmation = dialog.getByRole("checkbox", {
-      name: label("console_resource_confirm"),
+    const dialog = page.getByRole("dialog", { name: label("console_draft_group_open") });
+    await dialog.getByRole("button", { name: label("save"), exact: true }).click();
+    const confirmation = dialog.getByRole("button", {
+      name: label("group_confirm_save"),
       exact: true,
     });
-    await confirmation.check();
+    await expect(confirmation).toBeDisabled();
+    await dialog.locator("details:has(.catalog-status) > summary").click();
     await page.evaluate((mode) => {
       window.__resourcePreviewHarness.catalogMode = mode;
     }, mode);
@@ -865,16 +863,12 @@ for (const mode of ["partial", "unavailable", "failed"] as const) {
       label(mode === "failed" ? "services_request_failed" : "console_draft_unavailable")
     );
     await expect(confirmation).toHaveCount(0);
-    await expect(
-      dialog.getByRole("button", { name: label("console_resource_preview"), exact: true })
-    ).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: label("save"), exact: true })).toHaveCount(0);
     await page.evaluate(() => {
       window.__resourcePreviewHarness.catalogMode = "complete";
     });
     await dialog.getByRole("button", { name: label("console_draft_reload"), exact: true }).click();
-    await expect(
-      dialog.getByRole("button", { name: label("console_resource_preview"), exact: true })
-    ).toBeEnabled();
+    await expect(dialog.getByRole("button", { name: label("save"), exact: true })).toBeEnabled();
     await expect(confirmation).toHaveCount(0);
   });
 }

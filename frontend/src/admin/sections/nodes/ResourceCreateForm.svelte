@@ -1,4 +1,5 @@
 <script lang="ts">
+  import GroupEntries from "./GroupEntries.svelte";
   import { Input, Checkbox } from "$components/ui";
   import { AdminButton, AdminField, AdminSelect } from "$components/patterns/admin";
   import type { ResourceCatalog } from "$lib/admin/consoleResources";
@@ -76,7 +77,7 @@
       required
       minlength={kind === "node" ? 3 : kind === "group" ? 2 : 1}
       maxlength={kind === "host" ? 100 : 30}
-      pattern={kind === "group" ? "[A-Za-z0-9_\\s-]+" : undefined}
+      pattern={kind === "group" ? "[A-Za-z0-9_\\s\\-]+" : undefined}
     /></AdminField
   >
   {#if kind === "group"}<p>{at("console_group_create_help")}</p>
@@ -178,12 +179,12 @@
         >{at("console_draft_hidden")}</span
       ></label
     >
+  {:else if kind === "group"}
+    <GroupEntries {catalog} {at} selected={inboundIds} onchange={(ids) => (inboundIds = ids)} />
   {:else}
     <fieldset>
-      <legend>{at(kind === "group" ? "console_group_lines" : "console_nodes_inbounds")}</legend>
-      {#if kind === "group"}<p>{at("console_group_lines_help")}</p>{/if}
-      {#each kind === "group" ? catalog.profiles : catalog.profiles.filter((profile) => profile.id === profileId) as profile}<p
-        >
+      <legend>{at("console_nodes_inbounds")}</legend>
+      {#each catalog.profiles.filter((profile) => profile.id === profileId) as profile}<p>
           {profile.name}
         </p>
         {#each profile.inbounds as inbound}<label
@@ -200,7 +201,11 @@
   {/if}
   {#if !valid}<p role="status">{at("resource_ops_complete_fields")}</p>{/if}
   <div>
-    <AdminButton type="submit" disabled={!valid}>{at("console_resource_preview")}</AdminButton>
+    <AdminButton type="submit" disabled={!valid}
+      >{at(
+        kind === "group" ? "resource_ops_action_group_create" : "console_resource_preview"
+      )}</AdminButton
+    >
   </div>
 </form>
 

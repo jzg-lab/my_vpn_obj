@@ -13,6 +13,7 @@
   } from "$lib/admin/resourceOperations";
   import { catalogAvailable } from "./resourceDraftPreview";
   import type { ResourceChange } from "./resourcePreview";
+  import GroupOperationResult from "./GroupOperationResult.svelte";
   import ResourceCreateForm from "./ResourceCreateForm.svelte";
   import ResourceOperationReview from "./ResourceOperationReview.svelte";
   import ResourceOperationStatus from "./ResourceOperationStatus.svelte";
@@ -96,7 +97,12 @@
       </ol>{/if}
     {#if error}<p role="alert">{at(error)}</p>{/if}
     {#if busy}<p role="status">{at("loading")}</p>{/if}
-    {#if operation}<ResourceOperationStatus {operation} {at} /><a
+    {#if operation && kind === "group" && operation.change.operation === "group_create"}<GroupOperationResult
+        {api}
+        {at}
+        {operation}
+        {routePrefix}
+      />{:else if operation}<ResourceOperationStatus {operation} {at} /><a
         href={resourceOperationsUrl(currentUrl, routePrefix, operation.id).href}
         >{at("resource_ops_open_record")}</a
       >
@@ -146,7 +152,11 @@
                 {at}
               /><AdminButton disabled={busy} onclick={load}>{at("refresh")}</AdminButton>
             </details>
-          {:else}<ConsoleResourceCatalogStatus {catalog} {at} compact />{/if}
+          {:else if kind !== "group" || !catalogAvailable(catalog)}<ConsoleResourceCatalogStatus
+              compact
+              {catalog}
+              {at}
+            />{/if}
           {#if kind === "node" && nodePath === "new" && !change}<NodeDeployment
               {api}
               {at}

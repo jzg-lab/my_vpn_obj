@@ -240,7 +240,13 @@ describe("resource operation presentation", () => {
       }).body;
       expect(html).toContain("resource_ops_complete_fields");
       expect(html).toMatch(/type="submit"[^>]*disabled/);
-      if (kind === "group") expect(html).toContain('pattern="[A-Za-z0-9_\\s-]+"');
+      if (kind === "group") {
+        const pattern = html.match(/pattern="([^"]+)"/)?.[1];
+        expect(pattern).toBeTruthy();
+        const validName = new RegExp(`^(?:${pattern})$`, "v");
+        expect(validName.test("QA group-2")).toBe(true);
+        expect(validName.test("QA/group")).toBe(false);
+      }
     }
     const source = readFileSync(new URL("NodeDeployment.svelte", import.meta.url), "utf8");
     expect(source).toContain("<Textarea");

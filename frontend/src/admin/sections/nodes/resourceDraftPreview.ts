@@ -1,7 +1,7 @@
 import { writable } from "svelte/store";
 import type { components } from "$lib/api/openapi.generated";
 import { unwrap, type ApiClient } from "$lib/webapp/publicApi";
-import { canReviewPreview, type ResourcePreview } from "./resourcePreview";
+import { createResourcePreview, type ResourcePreview } from "./resourcePreview";
 import { validResourceChange } from "$lib/admin/resourceIntent";
 
 export type ResourceCatalog = components["schemas"]["ConsoleResourceCatalogOut"];
@@ -133,169 +133,70 @@ export function validDraft(catalog: ResourceCatalog | null, change: DraftChange 
   );
 }
 
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return JSON.stringify([...value].sort());
-  if (value && typeof value === "object")
-    return JSON.stringify(
-      Object.entries(value)
-        .filter(([, item]) => item !== null && item !== undefined)
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([key, item]) => [key, canonical(item)])
-    );
-  return JSON.stringify(value);
-}
-
-export function createResourceDraftPreview(api: ApiClient["api"], target: DraftTarget) {
-  let state: State = {
-    catalog: null,
-    change: null,
-    preview: null,
-    busy: null,
-    failed: false,
-    confirmed: false,
-    validation: null,
-  };
-  const store = writable(state);
-  let sequence = 0;
+export function createResourceDraftPreview(
+  api: ApiClient["api"],
+  target: DraftTarget,
+  initialCatalog?: ResourceCatalog
+) {
+  const review = createResourcePreview(api);
   let controller: AbortController | null = null;
   let destroyed = false;
-  const publish = (patch: Partial<State>) => {
-    state = { ...state, ...patch };
-    store.set(state);
-  };
-  function invalidate() {
-    sequence++;
-    controller?.abort();
-    controller = null;
+  let catalog = initialCatalog ?? null;
+  let change: DraftChange | null = null;
+  const store = writable<State>();
+  const unsubscribe = review.subscribe((value) => {
+    store.set({ ...value, catalog, change });
+  });
+
+  function setChange(next: DraftChange | null) {
+    if (destroyed || controller) return;
+    change = next;
+    const valid =
+      next &&
+      next.target_id === target.id &&
+      next.operation.startsWith(target.kind + "_") &&
+      next.operation.endsWith("_delete") === Boolean(target.remove) &&
+      validDraft(catalog, next);
+    review.setChange(valid ? next : null);
+    store.update((value) => ({ ...value, catalog, change }));
   }
-  const reviewable = () =>
-    validDraft(state.catalog, state.change) &&
-    canReviewPreview(state.preview) &&
-    !state.busy &&
-    state.validation !== "incomplete" &&
-    state.validation !== "failed";
+  if (catalog) setChange(initialDraft(catalog, target));
 
   async function loadCatalog() {
     if (destroyed) return;
-    invalidate();
-    const token = sequence;
-    controller = new AbortController();
-    publish({
-      catalog: null,
-      change: null,
-      preview: null,
-      busy: "catalog",
-      failed: false,
-      confirmed: false,
-      validation: null,
-    });
+    controller?.abort();
+    const request = new AbortController();
+    controller = request;
+    catalog = null;
+    change = null;
+    review.setChange(null);
+    store.update((value) => ({ ...value, catalog, change, busy: "catalog", failed: false }));
     try {
-      const catalog = unwrap(
-        await api("/admin/console/resources/catalog", { signal: controller.signal })
+      const result = unwrap(
+        await api("/admin/console/resources/catalog", { signal: request.signal })
       );
-      if (!destroyed && token === sequence)
-        publish({ catalog, change: initialDraft(catalog, target) });
+      if (request.signal.aborted) return;
+      controller = null;
+      catalog = result;
+      setChange(initialDraft(result, target));
+      store.update((value) => ({ ...value, busy: null }));
     } catch {
-      if (!destroyed && token === sequence) publish({ failed: true });
-    } finally {
-      if (!destroyed && token === sequence) publish({ busy: null });
-    }
-  }
-
-  function setChange(change: DraftChange) {
-    if (destroyed || state.busy === "catalog" || canonical(state.change) === canonical(change))
-      return;
-    invalidate();
-    publish({
-      change: structuredClone(change),
-      preview: null,
-      busy: null,
-      confirmed: false,
-      failed: false,
-      validation: null,
-    });
-  }
-
-  async function request(revalidate: boolean) {
-    if (destroyed || state.busy || !state.change || !validDraft(state.catalog, state.change))
-      return;
-    const change = structuredClone(state.change);
-    if (
-      change.target_id !== target.id ||
-      change.operation.startsWith("host_") !== (target.kind === "host") ||
-      change.operation.endsWith("_delete") !== Boolean(target.remove)
-    )
-      return;
-    const expected = state.preview?.fingerprint;
-    if (revalidate && (!expected || !reviewable())) return;
-    const wasConfirmed = state.confirmed;
-    invalidate();
-    const token = sequence;
-    controller = new AbortController();
-    const signal = controller.signal;
-    publish({
-      preview: null,
-      busy: revalidate ? "revalidate" : "preview",
-      failed: false,
-      confirmed: false,
-      validation: null,
-    });
-    try {
-      let preview: ResourcePreview;
-      let validation: State["validation"] = null;
-      if (revalidate) {
-        const result = unwrap(
-          await api("/admin/console/resources/revalidate", {
-            method: "POST",
-            body: JSON.stringify({ change, expected_fingerprint: expected }),
-            signal,
-          })
-        );
-        preview = result.preview;
-        validation =
-          result.reason === "incomplete" || !canReviewPreview(preview)
-            ? "incomplete"
-            : result.valid && result.reason === "unchanged" && preview.fingerprint === expected
-              ? "unchanged"
-              : "changed";
-      } else {
-        preview = unwrap(
-          await api("/admin/console/resources/preview", {
-            method: "POST",
-            body: JSON.stringify({ change }),
-            signal,
-          })
-        );
+      if (!request.signal.aborted) {
+        controller = null;
+        store.update((value) => ({ ...value, busy: null, failed: true }));
       }
-      if (destroyed || token !== sequence) return;
-      if (
-        canonical(preview.change) !== canonical(change) ||
-        (preview.current &&
-          (preview.current.id !== target.id || preview.current.kind !== target.kind)) ||
-        (preview.proposed &&
-          (preview.proposed.id !== target.id || preview.proposed.kind !== target.kind))
-      )
-        throw new Error("resource_preview_target_mismatch");
-      publish({ preview, validation, confirmed: validation === "unchanged" && wasConfirmed });
-    } catch {
-      if (!destroyed && token === sequence)
-        publish({ failed: true, validation: revalidate ? "failed" : null, confirmed: false });
-    } finally {
-      if (!destroyed && token === sequence) publish({ busy: null });
     }
   }
   return {
+    ...review,
     subscribe: store.subscribe,
     loadCatalog,
     setChange,
-    load: () => request(false),
-    revalidate: () => request(true),
-    confirm: (value: boolean) => {
-      if (!destroyed) publish({ confirmed: value && reviewable() });
-    },
     destroy() {
       destroyed = true;
-      invalidate();
+      controller?.abort();
+      unsubscribe();
+      review.destroy();
     },
   };
 }

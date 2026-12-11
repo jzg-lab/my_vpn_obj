@@ -7,6 +7,10 @@
   import type { ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
   import { nodeRelatedUrl } from "$lib/admin/consoleNodesNavigation";
   import ConsoleServiceDetail from "../services/ConsoleServiceDetail.svelte";
+  import GroupOperationResult from "./GroupOperationResult.svelte";
+  import type { ResourceOperation } from "$lib/admin/resourceOperations";
+  import { resourceBlockerText } from "./resourcePreviewMessages";
+  import GroupEntries from "./GroupEntries.svelte";
   import ConsoleResourcePreviewResult from "./ConsoleResourcePreviewResult.svelte";
   import { canReviewPreview } from "./resourcePreview";
   import ConsoleResourceCatalogStatus from "./ConsoleResourceCatalogStatus.svelte";
@@ -16,10 +20,12 @@
     createResourceDraftPreview,
     validDraft,
     type DraftTarget,
+    type ResourceCatalog,
   } from "./resourceDraftPreview";
   let {
     api,
     target,
+    initialCatalog,
     at,
     currentUrl,
     routePrefix = "",
@@ -28,23 +34,21 @@
   }: {
     api: ApiClient["api"];
     target: DraftTarget;
+    initialCatalog?: ResourceCatalog;
     at: ConsoleNodesTranslate;
     currentUrl: string;
     routePrefix?: string;
     onOpenUserCard: (id: unknown) => void;
-    onclose: () => void;
+    onclose: (submitted?: boolean) => void;
   } = $props();
-  const draft = untrack(() => createResourceDraftPreview(api, target));
+  const draft = untrack(() => createResourceDraftPreview(api, target, initialCatalog));
+  let operation = $state<ResourceOperation | null>(null);
+  let evidenceOpen = $state(false);
   let serviceId = $state("");
   let content: HTMLDivElement | undefined;
   const catalog = $derived($draft.catalog);
   const change = $derived($draft.change);
   const host = $derived(change?.operation === "host_update" ? change.patch : null);
-  const confirmationKey = $derived(
-    change?.operation === "group_delete" && $draft.preview?.current?.inbound_ids.length
-      ? "resource_confirm_group_restart"
-      : "console_resource_confirm"
-  );
   const editable = $derived(catalogAvailable(catalog) && Boolean(change));
   const reviewable = $derived(
     editable &&
@@ -87,9 +91,11 @@
       ?.focus();
   }
   onMount(() => {
-    void draft.loadCatalog().then(() => {
-      if (target.remove) void draft.load();
-    });
+    if (initialCatalog) void draft.load();
+    else
+      void draft.loadCatalog().then(() => {
+        if (target.remove) void draft.load();
+      });
   });
   onDestroy(() => draft.destroy());
 </script>
@@ -98,232 +104,287 @@
   open={!serviceId}
   portal
   size="wide"
+  focusKey={operation ? "result" : "draft"}
   class="admin-dialog resource-draft-dialog"
-  title={at(target.remove ? `resource_ops_action_${target.kind}_delete` : "console_draft_title")}
-  description={at("resource_ops_review_scope")}
+  title={at(
+    target.remove
+      ? `resource_ops_action_${target.kind}_delete`
+      : target.kind === "group"
+        ? "console_draft_group_open"
+        : "console_draft_title"
+  )}
+  description={target.kind === "group" ? undefined : at("resource_ops_review_scope")}
   closeLabel={at("close")}
-  {onclose}
+  onclose={() => onclose(Boolean(operation))}
 >
   <div bind:this={content} class="resource-draft" aria-busy={Boolean($draft.busy)}>
-    <p>{resource?.name ?? at("console_unknown")} · {target.id}</p>
-    <div>
-      <AdminButton disabled={Boolean($draft.busy)} onclick={() => draft.loadCatalog()}
-        >{at("console_draft_reload")}</AdminButton
-      >
-    </div>
-    {#if $draft.busy}<p role="status">{at("loading")}</p>{/if}
-    {#if $draft.failed}<p role="alert">
-        {at(
-          $draft.validation === "failed"
-            ? "console_resource_revalidate_failed"
-            : "services_request_failed"
-        )}
-      </p>{/if}
-    {#if catalog}
-      <ConsoleResourceCatalogStatus {catalog} {at} compact />
-      {#if !editable}<p role="alert">{at(unavailableReason ?? "console_draft_unavailable")}</p>{/if}
-    {/if}
-    {#if editable && catalog && change}
-      {#if change.operation === "group_inbounds"}
-        <AdminField label={at("console_group_name")}>
-          <Input
-            value={change.name ?? resource?.name ?? ""}
-            readonly={resource?.name === "Default-Squad"}
-            minlength={2}
-            maxlength={30}
-            pattern="[A-Za-z0-9_\\s-]+"
-            aria-label={at("console_group_name")}
-            oninput={(event) => {
+    {#if operation}
+      <GroupOperationResult {api} {at} {operation} {routePrefix} />
+    {:else}
+      <p>
+        {$draft.preview?.current?.name ??
+          resource?.name ??
+          at("console_unknown")}{#if target.kind !== "group"}
+          · {target.id}{/if}
+      </p>
+      {#snippet reloadCatalog()}<div>
+          <AdminButton
+            disabled={Boolean($draft.busy)}
+            onclick={async () => {
+              await draft.loadCatalog();
+              if (target.remove) await draft.load();
+            }}>{at("console_draft_reload")}</AdminButton
+          >
+        </div>{/snippet}
+      {#if (target.kind === "host" && !target.remove) || $draft.failed || (!editable && !$draft.busy)}
+        {@render reloadCatalog()}
+      {/if}
+      {#if $draft.busy}<p role="status">{at("loading")}</p>{/if}
+      {#if $draft.failed}<p role="alert">
+          {at(
+            $draft.validation === "failed"
+              ? "console_resource_revalidate_failed"
+              : "services_request_failed"
+          )}
+        </p>{/if}
+      {#if catalog && (!target.remove || !editable)}
+        {#if target.kind === "group" && editable}
+          <details>
+            <summary>{at("console_ops_chart_evidence")}</summary><ConsoleResourceCatalogStatus
+              {catalog}
+              {at}
+            />{@render reloadCatalog()}
+          </details>
+        {:else}<ConsoleResourceCatalogStatus {catalog} {at} compact />{/if}
+        {#if !editable}<p role="alert">
+            {at(unavailableReason ?? "console_draft_unavailable")}
+          </p>{/if}
+      {/if}
+      {#if editable && catalog && change}
+        {#if change.operation === "group_inbounds"}
+          <p>{at("console_group_edit_help")}</p>
+          <AdminField label={at("console_group_name")}>
+            <Input
+              value={change.name ?? resource?.name ?? ""}
+              readonly={resource?.name === "Default-Squad"}
+              minlength={2}
+              maxlength={30}
+              pattern={"[A-Za-z0-9_\\s\\-]+"}
+              aria-label={at("console_group_name")}
+              oninput={(event) => {
+                if (change.operation === "group_inbounds")
+                  draft.setChange({ ...change, name: event.currentTarget.value });
+              }}
+            />
+          </AdminField>
+          <GroupEntries
+            {catalog}
+            {at}
+            selected={change.inbound_ids}
+            onchange={(inbound_ids) => {
               if (change.operation === "group_inbounds")
-                draft.setChange({ ...change, name: event.currentTarget.value });
+                draft.setChange({ ...change, inbound_ids });
             }}
           />
-        </AdminField>
-        <fieldset>
-          <legend>{at("console_group_lines")}</legend>
-          <p>{at("console_group_lines_help")}</p>
-          {#each catalog.profiles as profile (profile.id)}
-            <p>{profile.name}</p>
-            {#each profile.inbounds as inbound (inbound.id)}
-              <label
-                ><Checkbox
-                  checked={change.inbound_ids.includes(inbound.id)}
-                  ariaLabel={`${profile.name} · ${inbound.tag} · ${inbound.id}`}
-                  onCheckedChange={(checked) => {
-                    if (change.operation === "group_inbounds")
-                      draft.setChange({
-                        ...change,
-                        inbound_ids: toggle(change.inbound_ids, inbound.id, checked),
-                      });
-                  }}
-                />
-                <span>{inbound.tag}</span></label
-              >
-            {/each}
-          {/each}
           {#if !change.inbound_ids.length}<p role="status">
               {at("console_draft_empty_inbounds")}
             </p>{/if}
-        </fieldset>
-      {:else if host}
-        <AdminField label={at("console_resource_name")}>
-          <Input
-            value={host.name}
-            maxlength={100}
-            aria-label={at("console_resource_name")}
-            oninput={(event) => hostPatch({ name: event.currentTarget.value })}
-          />
-        </AdminField>
-        <AdminField label={at("console_catalog_endpoint")}
-          ><Input
-            value={host.address ?? resource?.address ?? ""}
-            maxlength={253}
-            aria-label={at("console_catalog_endpoint")}
-            oninput={(event) => hostPatch({ address: event.currentTarget.value })}
-          /></AdminField
-        >
-        <AdminField label={at("console_catalog_port")}
-          ><Input
-            value={String(host.port ?? resource?.port ?? "")}
-            inputmode="numeric"
-            maxlength={5}
-            aria-label={at("console_catalog_port")}
-            oninput={(event) =>
-              hostPatch({
-                port: /^\d+$/.test(event.currentTarget.value)
-                  ? Number(event.currentTarget.value)
-                  : NaN,
-              })}
-          /></AdminField
-        >
-        <AdminField label={at("console_nodes_profile")}
-          ><AdminSelect
-            wrapLabels
-            value={host.profile_id}
-            ariaLabel={at("console_nodes_profile")}
-            items={catalog.profiles.map((profile) => ({
-              value: profile.id,
-              label: `${profile.name} · ${profile.id}`,
-            }))}
-            onValueChange={(profile_id) => hostPatch({ profile_id, inbound_id: "" })}
-          /></AdminField
-        >
-        <AdminField label={at("console_nodes_inbounds")}
-          ><AdminSelect
-            wrapLabels
-            value={host.inbound_id}
-            ariaLabel={at("console_nodes_inbounds")}
-            placeholder={at("console_draft_choose_inbound")}
-            items={inbounds.map((inbound) => ({
-              value: inbound.id,
-              label: `${inbound.tag} · ${inbound.id}`,
-            }))}
-            onValueChange={(inbound_id) => hostPatch({ inbound_id })}
-          /></AdminField
-        >
-        <fieldset>
-          <legend>{at("console_nodes_node")}</legend>
-          {#each catalog.nodes as node (node.id)}<label
-              ><Checkbox
-                checked={node.id !== null && host.node_ids.includes(node.id)}
-                disabled={!node.id}
-                ariaLabel={`${node.name} · ${node.id}`}
-                onCheckedChange={(checked) => {
-                  if (host && node.id)
-                    hostPatch({ node_ids: toggle(host.node_ids, node.id, checked) });
-                }}
-              />
-              <span>{node.name} · {node.id}</span></label
-            >{/each}
-        </fieldset>
-        <AdminField label={at("console_draft_group_mode")}
-          ><AdminSelect
-            wrapLabels
-            value={host.group_mode}
-            ariaLabel={at("console_draft_group_mode")}
-            items={[
-              { value: "EXCLUDE", label: at("console_draft_exclude") },
-              { value: "ALLOW_ONLY", label: at("console_draft_allow_only") },
-            ]}
-            onValueChange={(value) => {
-              if (value === "EXCLUDE" || value === "ALLOW_ONLY") hostPatch({ group_mode: value });
-            }}
-          /></AdminField
-        >
-        <fieldset>
-          <legend>{at("console_nodes_groups")}</legend>
-          {#each catalog.groups as group (group.id)}<label
-              ><Checkbox
-                checked={group.id !== null && host.group_ids.includes(group.id)}
-                disabled={!group.id}
-                ariaLabel={`${group.name} · ${group.id}`}
-                onCheckedChange={(checked) => {
-                  if (host && group.id)
-                    hostPatch({ group_ids: toggle(host.group_ids, group.id, checked) });
-                }}
-              />
-              <span>{group.name} · {group.id}</span></label
-            >{/each}
-        </fieldset>
-        <label
-          ><Checkbox
-            checked={host.is_disabled}
-            ariaLabel={at("console_resource_disabled")}
-            onCheckedChange={(is_disabled) => hostPatch({ is_disabled })}
-          /><span>{at("console_resource_disabled")}</span></label
-        >
-        <label
-          ><Checkbox
-            checked={host.is_hidden}
-            ariaLabel={at("console_draft_hidden")}
-            onCheckedChange={(is_hidden) => hostPatch({ is_hidden })}
-          /><span>{at("console_draft_hidden")}</span></label
-        >
+        {:else if host}
+          <AdminField label={at("console_resource_name")}>
+            <Input
+              value={host.name}
+              maxlength={100}
+              aria-label={at("console_resource_name")}
+              oninput={(event) => hostPatch({ name: event.currentTarget.value })}
+            />
+          </AdminField>
+          <AdminField label={at("console_catalog_endpoint")}
+            ><Input
+              value={host.address ?? resource?.address ?? ""}
+              maxlength={253}
+              aria-label={at("console_catalog_endpoint")}
+              oninput={(event) => hostPatch({ address: event.currentTarget.value })}
+            /></AdminField
+          >
+          <AdminField label={at("console_catalog_port")}
+            ><Input
+              value={String(host.port ?? resource?.port ?? "")}
+              inputmode="numeric"
+              maxlength={5}
+              aria-label={at("console_catalog_port")}
+              oninput={(event) =>
+                hostPatch({
+                  port: /^\d+$/.test(event.currentTarget.value)
+                    ? Number(event.currentTarget.value)
+                    : NaN,
+                })}
+            /></AdminField
+          >
+          <AdminField label={at("console_nodes_profile")}
+            ><AdminSelect
+              wrapLabels
+              value={host.profile_id}
+              ariaLabel={at("console_nodes_profile")}
+              items={catalog.profiles.map((profile) => ({
+                value: profile.id,
+                label: `${profile.name} · ${profile.id}`,
+              }))}
+              onValueChange={(profile_id) => hostPatch({ profile_id, inbound_id: "" })}
+            /></AdminField
+          >
+          <AdminField label={at("console_nodes_inbounds")}
+            ><AdminSelect
+              wrapLabels
+              value={host.inbound_id}
+              ariaLabel={at("console_nodes_inbounds")}
+              placeholder={at("console_draft_choose_inbound")}
+              items={inbounds.map((inbound) => ({
+                value: inbound.id,
+                label: `${inbound.tag} · ${inbound.id}`,
+              }))}
+              onValueChange={(inbound_id) => hostPatch({ inbound_id })}
+            /></AdminField
+          >
+          <fieldset>
+            <legend>{at("console_nodes_node")}</legend>
+            {#each catalog.nodes as node (node.id)}<label
+                ><Checkbox
+                  checked={node.id !== null && host.node_ids.includes(node.id)}
+                  disabled={!node.id}
+                  ariaLabel={`${node.name} · ${node.id}`}
+                  onCheckedChange={(checked) => {
+                    if (host && node.id)
+                      hostPatch({ node_ids: toggle(host.node_ids, node.id, checked) });
+                  }}
+                />
+                <span>{node.name} · {node.id}</span></label
+              >{/each}
+          </fieldset>
+          <AdminField label={at("console_draft_group_mode")}
+            ><AdminSelect
+              wrapLabels
+              value={host.group_mode}
+              ariaLabel={at("console_draft_group_mode")}
+              items={[
+                { value: "EXCLUDE", label: at("console_draft_exclude") },
+                { value: "ALLOW_ONLY", label: at("console_draft_allow_only") },
+              ]}
+              onValueChange={(value) => {
+                if (value === "EXCLUDE" || value === "ALLOW_ONLY") hostPatch({ group_mode: value });
+              }}
+            /></AdminField
+          >
+          <fieldset>
+            <legend>{at("console_nodes_groups")}</legend>
+            {#each catalog.groups as group (group.id)}<label
+                ><Checkbox
+                  checked={group.id !== null && host.group_ids.includes(group.id)}
+                  disabled={!group.id}
+                  ariaLabel={`${group.name} · ${group.id}`}
+                  onCheckedChange={(checked) => {
+                    if (host && group.id)
+                      hostPatch({ group_ids: toggle(host.group_ids, group.id, checked) });
+                  }}
+                />
+                <span>{group.name} · {group.id}</span></label
+              >{/each}
+          </fieldset>
+          <label
+            ><Checkbox
+              checked={host.is_disabled}
+              ariaLabel={at("console_resource_disabled")}
+              onCheckedChange={(is_disabled) => hostPatch({ is_disabled })}
+            /><span>{at("console_resource_disabled")}</span></label
+          >
+          <label
+            ><Checkbox
+              checked={host.is_hidden}
+              ariaLabel={at("console_draft_hidden")}
+              onCheckedChange={(is_hidden) => hostPatch({ is_hidden })}
+            /><span>{at("console_draft_hidden")}</span></label
+          >
+        {/if}
+        {#if !validDraft(catalog, change)}<p role="alert">{at("console_draft_invalid")}</p>{/if}
+        {#if !target.remove || ($draft.preview && !reviewable)}<div>
+            <AdminButton
+              disabled={Boolean($draft.busy) || !validDraft(catalog, change)}
+              onclick={() => draft.load()}
+              >{at(
+                target.kind === "group"
+                  ? target.remove
+                    ? "refresh"
+                    : "save"
+                  : "console_resource_preview"
+              )}</AdminButton
+            >
+          </div>{/if}
       {/if}
-      {#if !validDraft(catalog, change)}<p role="alert">{at("console_draft_invalid")}</p>{/if}
-      <div>
-        <AdminButton
-          disabled={Boolean($draft.busy) || !validDraft(catalog, change)}
-          onclick={() => draft.load()}>{at("console_resource_preview")}</AdminButton
-        >
-      </div>
-    {/if}
-    {#if $draft.validation && $draft.validation !== "failed"}<p role="status">
-        {at(`console_resource_revalidate_${$draft.validation}`)}
-      </p>{/if}
-    {#if $draft.preview}
-      <ConsoleResourcePreviewResult
-        preview={$draft.preview}
-        {at}
-        {currentUrl}
-        {routePrefix}
-        {serviceHref}
-        onOpenService={(id) => {
-          serviceId = id;
-        }}
-        {onOpenUserCard}
-      />
-      <label
-        ><Checkbox
-          checked={$draft.confirmed}
-          disabled={!reviewable}
-          onCheckedChange={(value) => draft.confirm(value)}
-          ariaLabel={at(confirmationKey)}
+      {#if $draft.validation && $draft.validation !== "failed"}<p role="status">
+          {at(`console_resource_revalidate_${$draft.validation}`)}
+        </p>{/if}
+      {#if $draft.preview}
+        {@const result = $draft.preview}
+        {#snippet evidence()}
+          <ConsoleResourcePreviewResult
+            preview={result}
+            {at}
+            {currentUrl}
+            {routePrefix}
+            {serviceHref}
+            onOpenService={(id) => {
+              serviceId = id;
+            }}
+            {onOpenUserCard}
+          />
+        {/snippet}
+        {#if target.kind === "group"}
+          {#if target.remove && $draft.preview.current?.inbound_ids.length}<p>
+              {at("group_delete_restart_notice")}
+            </p>{/if}
+          {#each $draft.preview.blockers as code}<p role="alert">
+              {resourceBlockerText(code, at)}
+            </p>{/each}
+          <details bind:open={evidenceOpen} data-resource-evidence>
+            <summary>{at("console_ops_chart_evidence")}</summary
+            >{#if evidenceOpen}{@render evidence()}{/if}
+            <AdminButton disabled={!reviewable} onclick={() => draft.revalidate()}
+              >{at("console_resource_revalidate")}</AdminButton
+            >
+          </details>
+        {:else}
+          {@render evidence()}
+          <label
+            ><Checkbox
+              checked={$draft.confirmed}
+              disabled={!reviewable}
+              onCheckedChange={(value) => draft.confirm(value)}
+              ariaLabel={at("console_resource_confirm")}
+            />
+            <span>{at("console_resource_confirm")}</span></label
+          >
+          <div>
+            <AdminButton disabled={!reviewable} onclick={() => draft.revalidate()}
+              >{at("console_resource_revalidate")}</AdminButton
+            >
+          </div>
+        {/if}
+        <ResourceOperationSubmit
+          {api}
+          {at}
+          {routePrefix}
+          preview={$draft.preview}
+          confirmed={reviewable && (target.kind === "group" || $draft.confirmed)}
+          onAccepted={(op) => {
+            if (
+              target.kind === "group" &&
+              op.change.operation === change?.operation &&
+              op.target_id === target.id
+            )
+              operation = op;
+          }}
+          onRefresh={() => draft.load()}
         />
-        <span>{at(confirmationKey)}</span></label
-      >
-      <div>
-        <AdminButton disabled={!reviewable} onclick={() => draft.revalidate()}
-          >{at("console_resource_revalidate")}</AdminButton
-        >
-      </div>
-      <ResourceOperationSubmit
-        {api}
-        {at}
-        {routePrefix}
-        preview={$draft.preview}
-        confirmed={$draft.confirmed && reviewable}
-      />
+      {/if}
     {/if}
   </div>
 </Dialog>
