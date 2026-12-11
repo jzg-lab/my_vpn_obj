@@ -461,7 +461,7 @@
   "admin_console_global_phase_success": "本服务同阶段最近确认成功（非本项操作完成时间）",
   "admin_console_global_open_service": "打开服务与诊断",
   "admin_console_catalog_title": "节点组与线路",
-  "admin_console_catalog_scope": "节点组决定客户能用哪些节点。切换到「客户端线路」，可以改客户在连接软件里看到的名称和地址。",
+  "admin_console_catalog_scope": "套餐选择可用节点组 → 节点组包含可连接的节点。客户端线路是 VPN 软件里显示的名称和地址。",
   "admin_console_catalog_kind": "资源类型",
   "admin_console_catalog_search": "搜索名称、地址或资源 ID",
   "admin_console_catalog_known_count": "匹配的已知资源",
