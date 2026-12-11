@@ -131,7 +131,11 @@ npm run project:down
 
 SSH 公钥认证原本关闭，本轮已启用并通过不复用旧连接的密钥登录验证；保留原密码登录方式。密码不存入本文、Git 或服务器资料。换电脑时需另行配置密钥，不能假设本机别名自动同步。
 
-### 当前发布（2026-12-11，北京时间）
+### 当前发布（2026-12-12，北京时间）
+
+前端、后端和 worker 运行 `551aa6b0`，镜像标签为 `551aa6b0-groups-20261211`。上一个运行版本为 `b44cf0c7`。迁移版本仍为 `0126_service_plan_archive`。见[节点组一键确认与管理台简化上线验收](../implementation-plan.md#group-actions-simple-production-20261212)。
+
+### 历史发布（2026-12-11，北京时间）
 
 前端、后端和 worker 运行 `b44cf0c7`，镜像标签为 `b44cf0c7-groups-20261211`。上一个运行版本为 `7a41d487`。迁移版本为 `0126_service_plan_archive`。见[节点组日常操作上线验收](../implementation-plan.md#groups-20261211-production)。
 
