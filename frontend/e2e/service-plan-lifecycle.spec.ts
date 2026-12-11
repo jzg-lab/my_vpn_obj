@@ -41,7 +41,7 @@ for (const width of [390, 1440]) {
     await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "zh-hans"));
     await page.goto("/demo/runtime/app/?mock=services&theme_preview=dark");
     await expect(page.locator(".services-home")).toContainText("12 份套餐将在 7 天内到期");
-    await page.locator(".summary-actions button").click();
+    await page.getByRole("button", { name: "查看我的套餐", exact: true }).click();
     await expect(page.locator("[data-service-id]").first()).toContainText("即将到期");
   });
   for (const [kind, label] of [
@@ -106,14 +106,13 @@ for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "zh-hans"));
     await page.goto("/demo/runtime/services?mock=services&delivery=1&theme_preview=dark");
-    await page.getByRole("button", { name: "安装与连接", exact: true }).click();
+    await page.locator("[data-nav-level=primary]").filter({ hasText: "安装与连接" }).click();
     await expect(page.getByRole("heading", { name: "安装与连接" })).toBeVisible();
     const choice = page.getByRole("button", { name: /00000012/ });
     await choice.click();
-    await page.getByRole("button", { name: "导入订阅", exact: true }).click();
     await expect(page.getByRole("textbox", { name: "导入订阅" })).toHaveValue(/12$/);
     await page.getByRole("button", { name: /00000013/ }).click();
-    await expect(page.getByRole("textbox", { name: "导入订阅" })).toHaveCount(0);
+    await expect(page.getByRole("textbox", { name: "导入订阅" })).toHaveValue(/13$/);
     await page.screenshot({
       animations: "disabled",
       path: info.outputPath(`connect-${width}.png`),
