@@ -186,6 +186,7 @@ class ServiceProvisioningWorker:
     async def tick(self) -> None:
         async with self.session_factory() as session:
             gate_active = await resource_gate_active(session)
+            now = datetime.now(UTC)
             prepared_resource = (
                 UserService.terms["resource_type"].as_string() == "shared"
             ) | select(DedicatedExit.id).where(
@@ -216,6 +217,15 @@ class ServiceProvisioningWorker:
                                 ServiceOrder.kind == "deliver",
                             )
                             .exists(),
+                            (ServiceConnection.state == "pending")
+                            & ServiceConnection.automatic_delivery
+                            & ServiceConnection.panel_user_uuid.is_not(None)
+                            & User.is_banned.is_(False)
+                            & (UserService.desired_status == "active")
+                            & (UserService.starts_at <= now)
+                            & (UserService.expires_at > now)
+                            & (UserService.used_bytes < UserService.quota_bytes)
+                            & prepared_resource,
                             ServiceConnection.state == "error",
                             (ServiceConnection.state == "pending")
                             & ServiceConnection.panel_user_uuid.is_(None)

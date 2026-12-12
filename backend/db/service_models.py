@@ -14,8 +14,9 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
     false,
+    select,
 )
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, column_property, mapped_column
 
 from db.base import Base
 
@@ -121,6 +122,18 @@ class ServiceConnection(Base):
 
     service_id: Mapped[str] = mapped_column(
         String(32), ForeignKey("user_services.id", ondelete="RESTRICT"), primary_key=True
+    )
+    # Only new activation snapshots authorize delivery without a separate order.
+    # A correlated projection keeps old services manual without a data migration.
+    automatic_delivery: Mapped[bool] = column_property(
+        select(ServiceOrder.id)
+        .where(
+            ServiceOrder.service_id == service_id,
+            ServiceOrder.kind == "activate",
+            ServiceOrder.snapshot["automatic_delivery"].as_boolean().is_(True),
+        )
+        .correlate_except(ServiceOrder)
+        .exists()
     )
     username: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     panel_user_uuid: Mapped[str | None] = mapped_column(String(36), unique=True)

@@ -118,9 +118,7 @@ for (const width of [1440, 390]) {
     }
     await services.locator(":scope > details:not([data-customer-relations]) > summary").click();
     const serviceRows = services.locator("tbody");
-    await expect(
-      serviceRows.getByText("Ожидает настройки подключения", { exact: true })
-    ).toHaveCount(1);
+    await expect(serviceRows.getByText("Подключение услуги", { exact: true })).toHaveCount(1);
     await expect(serviceRows.getByText("Неизвестно", { exact: true })).toHaveCount(1);
     await expect(serviceRows.getByText("100 GiB", { exact: true })).toHaveCount(0);
     await services.getByRole("button", { name: "История", exact: true }).first().click();

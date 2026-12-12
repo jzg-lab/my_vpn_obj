@@ -199,6 +199,13 @@ backend／worker／frontend 均为远程 `origin/main` 的准确提交 `076c718b
 
 ### 客户端订阅名称
 
+2026-12-13 起，网站在新获取的订阅链接上附带套餐标题和 URL 片段。网关在 `/opt/remnawave-edge/Caddyfile` 的 `handle /sub/*` 内、原有 rewrite 之前保留下列规则。未带参数的旧链接继续使用面板默认值。标题仅用于显示，不参与身份或权限判定。
+
+```caddyfile
+@namedProfile expression `{query.yrtitle}.matches('^WW91cm91dGVyL[A-Za-z0-9+/]{1,900}={0,2}$')`
+header @namedProfile >Profile-Title "base64:{query.yrtitle}"
+```
+
 2026-10-24（北京时间），按用户要求将线上 Remnawave 订阅设置的 `customResponseHeaders.profile-title` 从 `rwEncodeBase64:Remnawave` 改为 `rwEncodeBase64:Yourouter`，作为客户端导入时使用的默认品牌名称。只修改该响应头，不更改订阅链接、节点、流量、有效期或其他订阅设置。使用 Hiddify 4.1.1 与 v2rayN 请求标识，从公网读取现有服务订阅均返回 HTTP 200，`profile-title` 解码结果均为 `Yourouter`；本轮未操作本机 Hiddify，也未验证旧配置是否自动重命名。
 
 变更前设置保留在服务器私有备份 `/opt/my-vps-obj/backups/subscription-title-20261024.json`。操作期间临时增加集成令牌的 `subscription-settings:write`，完成后已恢复原权限，并清除 Redis 与进程内权限缓存。后续更改导入名称应修改面板订阅设置，不需要重建网站镜像。

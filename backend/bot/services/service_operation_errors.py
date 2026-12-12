@@ -1,8 +1,17 @@
 """Only known classifications may cross an administrator response boundary."""
 
+PATH_ERRORS = frozenset(
+    {
+        "resource_observation_incomplete",
+        "configured_groups_unavailable",
+        "subscription_path_unconfirmed",
+    }
+)
+
 SAFE_SERVICE_ERRORS = frozenset(
     {
         "resource_operation_in_progress",
+        *PATH_ERRORS,
         "exit_replacement_in_progress",
         "exit_replacement_state_invalid",
         "exit_replacement_write_unknown",
@@ -43,6 +52,8 @@ SAFE_SERVICE_ERRORS = frozenset(
 )
 CONFIRMED_SERVICE_FAILURES = frozenset(
     {
+        "configured_groups_unavailable",
+        "subscription_path_unconfirmed",
         "panel_identity_missing",
         "panel_identity_conflict",
         "panel_identity_terms_mismatch",

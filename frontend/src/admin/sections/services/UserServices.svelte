@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { consoleServiceErrorKey } from "$lib/admin/consoleServiceOperations";
+  import { serviceDisplayStatus } from "$lib/webapp/independentServices";
   import { onDestroy, untrack } from "svelte";
   import {
     serviceDate as date,
@@ -199,6 +201,8 @@
         ><tbody>
           {#each services as service (service.id)}
             {@const usage = serviceUsage(service)}
+            {@const problem =
+              service.preparation_error || service.usage_error || service.sync_error}
             {@const reset = serviceResetState(service)}
             <tr>
               <td data-label={at("services_name")}
@@ -212,9 +216,16 @@
                 ><div>
                   <AdminBadge
                     class="service-status"
-                    variant={service.status === "active" ? "success" : "muted"}
-                    >{at(`services_status_${service.status}`)}</AdminBadge
-                  >{#if service.status === "pending"}<small>{at("services_pending_hint")}</small
+                    variant={serviceDisplayStatus(service) === "active" ? "success" : "muted"}
+                    >{at(`services_status_${serviceDisplayStatus(service)}`)}</AdminBadge
+                  >{#if service.status === "pending"}<small
+                      >{at(
+                        service.automatic_delivery && problem
+                          ? consoleServiceErrorKey(problem)
+                          : service.automatic_delivery
+                            ? "services_auto_hint"
+                            : "services_pending_hint"
+                      )}</small
                     >{/if}
                   {#if service.sync_pending}<small role="status"
                       >{at(

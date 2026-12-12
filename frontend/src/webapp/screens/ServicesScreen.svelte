@@ -18,6 +18,7 @@
     serviceUsage,
     serviceResetState,
     serviceStatusKey,
+    serviceDisplayStatus,
     serviceNextStepKey,
     type UserService,
     type CatalogPlan,
@@ -400,7 +401,7 @@
                   ? "success"
                   : service.status === "exhausted"
                     ? "destructive"
-                    : "muted"}>{t(serviceStatusKey(service.status))}</Badge
+                    : "muted"}>{t(serviceStatusKey(serviceDisplayStatus(service)))}</Badge
               >
             </div>
             {@render serviceFacts(service, true)}
@@ -487,7 +488,7 @@
           ? "success"
           : service.status === "exhausted"
             ? "destructive"
-            : "muted"}>{t(serviceStatusKey(service.status))}</Badge
+            : "muted"}>{t(serviceStatusKey(serviceDisplayStatus(service)))}</Badge
       >
       {@render terms(service)}
       <details class="service-explanation">

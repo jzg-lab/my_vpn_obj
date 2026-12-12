@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { consoleServiceErrorKey } from "$lib/admin/consoleServiceOperations";
+  import { serviceDisplayStatus } from "$lib/webapp/independentServices";
   import { onDestroy } from "svelte";
   import Dialog from "$components/ui/dialog.svelte";
   import { AdminBadge, AdminButton, AdminEntityLink } from "$components/patterns/admin/index.js";
@@ -116,6 +118,7 @@
       {@const service = row.service}
       {@const customer = row.customer}
       {@const usage = serviceUsage(service)}
+      {@const problem = service.preparation_error || service.usage_error || service.sync_error}
       {@const reset = serviceResetState(service)}
       <h3>{service.name}</h3>
       <p class="service-id">{service.id}</p>
@@ -129,9 +132,12 @@
           onclick={() => onOpenUserCard(ownerId)}
         />
       {/if}
-      <AdminBadge variant={service.status === "active" ? "success" : "muted"}
-        >{at(`services_status_${service.status}`)}</AdminBadge
+      <AdminBadge variant={serviceDisplayStatus(service) === "active" ? "success" : "muted"}
+        >{at(`services_status_${serviceDisplayStatus(service)}`)}</AdminBadge
       >
+      {#if service.automatic_delivery && service.status === "pending"}<p role="status">
+          {at(problem ? consoleServiceErrorKey(problem) : "services_auto_hint")}
+        </p>{/if}
       <dl>
         <div>
           <dt>{at("services_used")}</dt>

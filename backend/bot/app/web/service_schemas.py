@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import ConfigDict, Field, StrictBool, field_validator
 
 from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
+from bot.services.service_operation_errors import safe_service_error
 from bot.services.user_service_access import service_status
 from config.service_changes import ServiceChange
 from config.service_periods import as_utc
@@ -185,6 +186,8 @@ class UserServiceOut(HttpResponseModel):
     cycle_pending: bool = False
     status: str
     connection_state: str
+    automatic_delivery: bool | None = None
+    preparation_error: str | None = None
     exit_ip: str | None
     exit_verified: bool
 
@@ -234,6 +237,8 @@ class UserServiceOut(HttpResponseModel):
             cycle_pending=bool(connection and connection.cycle_cutover_bytes is not None)
             or cycle_due(service, datetime.now(UTC)),
             connection_state=state,
+            automatic_delivery=bool(connection and connection.automatic_delivery),
+            preparation_error=safe_service_error(connection.last_error) if connection else None,
             exit_ip=resource.ip_address if resource else None,
             exit_verified=resource is not None and resource.verified_at is not None,
         )

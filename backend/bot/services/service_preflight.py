@@ -75,9 +75,53 @@ async def service_preflight(
         groups = {str(value) for value in terms.squad_uuids}
     allow_pending_creation = all(item.status == "passed" for item in checks)
 
-    known_groups = {str(squad.uuid) for squad in inventory.squads.rows}
+    checks.extend(subscription_checks(inventory, groups))
     nodes = [node for node in inventory.nodes.rows if groups & inventory.node_groups(node)]
     hosts = {host.id: host for node in nodes for host in inventory.node_hosts(node, groups=groups)}
+    checks.append(
+        ConsolePreflightCheckOut(
+            code="exit_verification",
+            status="passed" if verified else "blocked",
+            reason=None if verified else "exit_verification_required",
+        )
+    )
+    readiness: Literal["ready", "blocked", "unknown"] = (
+        "blocked"
+        if any(item.status == "blocked" for item in checks)
+        else ("unknown" if any(item.status == "unknown" for item in checks) else "ready")
+    )
+    checks.append(
+        ConsolePreflightCheckOut(
+            code="identity_and_metering",
+            status="unknown",
+            reason="requires_service_preparation",
+        )
+    )
+    return ConsoleServicePreflightOut(
+        user_id=body.user_id,
+        plan_id=body.plan_id,
+        plan_revision=plan.revision if plan else None,
+        exit_id=body.exit_id,
+        exit_revision=resource.revision if resource else None,
+        terms=terms,
+        allow_pending_creation=allow_pending_creation,
+        resource_readiness=readiness,
+        checks=checks,
+        configured_group_ids=sorted(groups),
+        nodes=[inventory.node_out(node) for node in nodes],
+        hosts=list(hosts.values()),
+        sources=inventory.sources,
+        local_observed_at=datetime.now(UTC),
+    )
+
+
+def subscription_checks(
+    inventory: NodeInventory, groups: set[str]
+) -> list[ConsolePreflightCheckOut]:
+    """Check the actual service scope, including host filters and node state."""
+    checks: list[ConsolePreflightCheckOut] = []
+    known_groups = {str(squad.uuid) for squad in inventory.squads.rows}
+    nodes = [node for node in inventory.nodes.rows if groups & inventory.node_groups(node)]
     source_complete = inventory.coverage == "complete"
     unknown_hosts = any(
         host.permits(groups) is None
@@ -135,38 +179,4 @@ async def service_preflight(
             reason=None if online and source_complete else "subscription_path_unconfirmed",
         )
     )
-    checks.append(
-        ConsolePreflightCheckOut(
-            code="exit_verification",
-            status="passed" if verified else "blocked",
-            reason=None if verified else "exit_verification_required",
-        )
-    )
-    readiness: Literal["ready", "blocked", "unknown"] = (
-        "blocked"
-        if any(item.status == "blocked" for item in checks)
-        else ("unknown" if any(item.status == "unknown" for item in checks) else "ready")
-    )
-    checks.append(
-        ConsolePreflightCheckOut(
-            code="identity_and_metering",
-            status="unknown",
-            reason="requires_service_preparation",
-        )
-    )
-    return ConsoleServicePreflightOut(
-        user_id=body.user_id,
-        plan_id=body.plan_id,
-        plan_revision=plan.revision if plan else None,
-        exit_id=body.exit_id,
-        exit_revision=resource.revision if resource else None,
-        terms=terms,
-        allow_pending_creation=allow_pending_creation,
-        resource_readiness=readiness,
-        checks=checks,
-        configured_group_ids=sorted(groups),
-        nodes=[inventory.node_out(node) for node in nodes],
-        hosts=list(hosts.values()),
-        sources=inventory.sources,
-        local_observed_at=datetime.now(UTC),
-    )
+    return checks

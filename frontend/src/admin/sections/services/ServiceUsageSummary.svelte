@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { serviceDisplayStatus } from "$lib/webapp/independentServices";
   import {
     AdminBadge,
     AdminTrafficCard,
@@ -14,8 +15,8 @@
 <div class="quota">
   <h4>{service.name}</h4>
   <AdminEntityLink kind="code" label={`…${service.id.slice(-8)}`} title={service.id} />
-  <AdminBadge variant={service.status === "active" ? "success" : "muted"}
-    >{at(`services_status_${service.status}`)}</AdminBadge
+  <AdminBadge variant={serviceDisplayStatus(service) === "active" ? "success" : "muted"}
+    >{at(`services_status_${serviceDisplayStatus(service)}`)}</AdminBadge
   >
   {#if usage.remaining !== null}
     <AdminTrafficCard

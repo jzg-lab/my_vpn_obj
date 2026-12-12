@@ -16,11 +16,14 @@ from db.dal.service_delivery_dal import request_service_delivery
 from db.dal.user_services_dal import ServiceConflict
 from db.models import User
 from db.service_models import ServiceConnection, ServiceOrder, UserService
+from tests.unit.test_admin_console_nodes import panel_fixture as inventory_fixture
+from tests.unit.test_admin_console_nodes import panel_responses
 from tests.unit.test_service_changes import ServiceChangeTestCase
 
 
 class ServiceActivationDeliveryTests(ServiceChangeTestCase):
     async def request(self, service: UserService) -> tuple[UserService, ServiceOrder, bool]:
+        _, self.panel._request = inventory_fixture(panel_responses())
         async with self.sessions.begin() as session:
             service, order, duplicate = await request_service_delivery(
                 session,
@@ -32,8 +35,12 @@ class ServiceActivationDeliveryTests(ServiceChangeTestCase):
             )
             return service, order, duplicate
 
-    async def test_no_delivery_without_metering_and_explicit_request(self) -> None:
-        service, _, _ = await self.activate()
+    async def test_legacy_service_still_requires_metering_and_explicit_request(self) -> None:
+        service, activation, _ = await self.activate()
+        async with self.sessions.begin() as session:
+            old = await session.get(ServiceOrder, activation.id)
+            assert old
+            old.snapshot = {k: v for k, v in old.snapshot.items() if k != "automatic_delivery"}
         panel, remote = await self.prepare(service)
         with pytest.raises(ServiceConflict, match="service_not_deliverable"):
             await self.request(service)
@@ -50,7 +57,11 @@ class ServiceActivationDeliveryTests(ServiceChangeTestCase):
 
     async def test_worker_delivers_once_without_replacing_identity_or_allowance(self) -> None:
         service, _, _ = await self.activate()
-        other, _, _ = await self.activate("other")
+        other, legacy, _ = await self.activate("other")
+        async with self.sessions.begin() as session:
+            old = await session.get(ServiceOrder, legacy.id)
+            assert old
+            old.snapshot = {k: v for k, v in old.snapshot.items() if k != "automatic_delivery"}
         panel, remote = await self.prepare(service)
         remote["userTraffic"] = {"usedTrafficBytes": 123, "lifetimeUsedTrafficBytes": 123}
         await self.sync(service, panel)
@@ -75,6 +86,41 @@ class ServiceActivationDeliveryTests(ServiceChangeTestCase):
                 await service_subscription(session, user_id=1, service_id=service.id, panel=panel)
                 == remote["subscriptionUrl"]
             )
+
+    async def test_automatic_delivery_retries_after_path_and_metering_recover(self) -> None:
+        service, activation, _ = await self.activate()
+        assert activation.snapshot["automatic_delivery"] is True
+        panel, remote = await self.prepare(service)
+        worker = ServiceProvisioningWorker(cast(sessionmaker, self.sessions), panel)
+        await worker.tick()
+        assert remote["status"] == "DISABLED"
+        async with self.sessions() as session:
+            connection = await session.get(ServiceConnection, service.id)
+            assert connection and connection.last_error == "resource_observation_incomplete"
+        responses = panel_responses()
+        _, request = inventory_fixture(responses)
+        panel._request = request
+        hosts = responses["/hosts"]
+        responses["/hosts"] = []
+        await worker.tick()
+        assert remote["status"] == "DISABLED"
+        responses["/hosts"] = hosts
+        remote["userTraffic"] = {}
+        await worker.tick()
+        assert remote["status"] == "DISABLED"
+        remote["userTraffic"] = {"usedTrafficBytes": 123, "lifetimeUsedTrafficBytes": 123}
+        await worker.tick()
+        await worker.tick()
+        assert remote["status"] == "ACTIVE"
+        panel.create_panel_user.assert_awaited_once()
+        panel.update_user_status_on_panel.assert_awaited_once_with("1", True)
+        async with self.sessions() as session:
+            row = await session.get(UserService, service.id)
+            connection = await session.get(ServiceConnection, service.id)
+            assert row and row.used_bytes == 123 and row.revision == 1
+            assert connection and connection.state == "ready" and not connection.sync_pending
+            assert connection.last_error is None
+            assert list(await session.scalars(select(ServiceOrder.kind))) == ["activate"]
 
     async def test_two_delivered_services_keep_separate_subscriptions_and_usage(self) -> None:
         first, _, _ = await self.activate()

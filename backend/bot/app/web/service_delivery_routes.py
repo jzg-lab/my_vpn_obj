@@ -1,5 +1,8 @@
 """Service-scoped credentials and auditable administrator resource operations."""
 
+from base64 import b64encode
+from urllib.parse import quote, urlsplit
+
 from aiohttp import web
 from pydantic import RootModel
 
@@ -47,7 +50,7 @@ from db.dal.service_delivery_dal import (
     request_service_delivery,
     request_service_revocation,
 )
-from db.dal.user_services_dal import ServiceConflict
+from db.dal.user_services_dal import ServiceConflict, get_service
 
 SERVICE_GUIDES_PATH = APP_ROOT / "deploy/examples/independent-services-guides.json"
 
@@ -73,6 +76,20 @@ async def user_service_guides_route(request: web.Request) -> web.Response:
     return response
 
 
+def named_subscription_url(url: str, name: str) -> str:
+    """Preserve the panel credential. Only the managed edge consumes the title parameter."""
+    parts = urlsplit(url)
+    clean = " ".join("".join(c if c.isprintable() else " " for c in name).split())
+    if not clean:
+        return url
+    title = f"Yourouter-{clean}"
+    query = parts.query
+    if parts.hostname == "vpn.yourouter.org" and parts.path.startswith("/sub/"):
+        encoded = quote(b64encode(title.encode()).decode(), safe="")
+        query += ("&" if query else "") + "yrtitle=" + encoded
+    return parts._replace(query=query, fragment=quote(title, safe="")).geturl()
+
+
 async def user_service_subscription_route(request: web.Request) -> web.Response:
     user_id = _require_user_id(request)
     service_id = request.match_info["service_id"]
@@ -81,6 +98,10 @@ async def user_service_subscription_route(request: web.Request) -> web.Response:
             url = await service_subscription(
                 session, user_id=user_id, service_id=service_id, panel=get_panel_service(request)
             )
+            service = await get_service(session, service_id, user_id=user_id)
+            if service is None:
+                raise ServiceConflict("service_not_found", 404)
+            url = named_subscription_url(url, str(service.terms["name"]))
             response = _ok(
                 {
                     "subscription": ServiceSubscriptionOut(
