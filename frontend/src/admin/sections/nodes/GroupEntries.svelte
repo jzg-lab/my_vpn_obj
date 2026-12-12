@@ -24,6 +24,7 @@
     <label>
       <Checkbox
         checked={selected.includes(entry.id)}
+        title={entry.tag + " · " + entry.id}
         ariaLabel={entry.names + " · " + entry.detail}
         onCheckedChange={(checked) =>
           onchange(

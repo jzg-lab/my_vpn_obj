@@ -72,6 +72,7 @@ export function groupEntryLabels(catalog: ResourceCatalog, unassigned: string) {
         .join(" / ");
       return {
         id: inbound.id,
+        tag: inbound.tag,
         lines,
         assigned,
         names,
@@ -87,7 +88,8 @@ export function groupEntryLabels(catalog: ResourceCatalog, unassigned: string) {
       seen.add(key);
     }
   }
-  return entries.map(({ id, lines, assigned, names, detail }) => ({
+  return entries.map(({ id, tag, lines, assigned, names, detail }) => ({
+    tag,
     id,
     lines,
     names,
