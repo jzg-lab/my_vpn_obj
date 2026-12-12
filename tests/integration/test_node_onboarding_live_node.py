@@ -93,6 +93,7 @@ class OnboardingScenario(LiveScenario):
                 "ADMIN_IDS": "",
                 "WEBAPP_SESSION_SECRET": token_hex(32),
                 "REDIS_URL": None,
+                "PANEL_WEBHOOK_SECRET": self.panel.panel_settings.webhook_secret,
                 "ADMIN_PANEL_STATS_CACHE_TTL_SECONDS": 0,
             }
         )

@@ -74,6 +74,7 @@ def test_full_scenario_initializes_real_settings_and_keeps_live_panel_policy(
     )
     monkeypatch.setenv("QA_REMNAWAVE_API_URL", "http://127.0.0.1:3000/api")
     monkeypatch.delenv("QA_REMNAWAVE_API_TOKEN", raising=False)
+    monkeypatch.setenv("PANEL_WEBHOOK_SECRET", "outside-scenario")
     monkeypatch.setenv("ADMIN_IDS", "1,3")
 
     async def initialize() -> None:

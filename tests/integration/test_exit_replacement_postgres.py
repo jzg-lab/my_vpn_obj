@@ -293,15 +293,28 @@ def test_same_owner_key_reservations_replay_one_order_operation_and_hold() -> No
 def test_reservation_and_activation_cannot_allocate_the_same_candidate(reserve_first: bool) -> None:
     async def run(factory: async_sessionmaker[AsyncSession]) -> None:
         fixture = await seed(factory)
-        async with factory() as session:
+        async with factory.begin() as session:
             before = await snapshot(session, fixture.services[0].id)
+            # A new plan exercises first activation. Reusing the existing plan
+            # would route the request to renewal before it could contend for the exit.
+            activation_plan = await save_plan(
+                session,
+                terms=sample_terms(
+                    name="Concurrent activation",
+                    resource_type="dedicated",
+                    squad_uuids=[],
+                    resource_pool="private",
+                ),
+                enabled=True,
+                actor_id=1,
+            )
 
         async def activate(session: AsyncSession) -> tuple[UserService, bool]:
             service, _, duplicate = await activate_service(
                 session,
                 user_id=2,
                 actor_id=1,
-                plan_id=fixture.plan_id,
+                plan_id=activation_plan.id,
                 expected_revision=1,
                 idempotency_key="activate-candidate",
                 exit_id=fixture.requests[0].new_exit_id,
