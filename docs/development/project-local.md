@@ -124,14 +124,18 @@ npm run project:down
 | 本机专用私钥 | `~/.ssh/my_vps_obj_prod_ed25519`，权限 `0600`；公钥已加入服务器 `authorized_keys` |
 | 网站 Compose 目录 | `/opt/remnawave-minishop`；使用 `docker-compose.yml` 与 `docker-compose.override.yml` |
 | 线上配置与应用文件 | `/opt/remnawave-minishop/.env`、`/opt/remnawave-minishop/data` |
-| 本次源码与构建材料 | 当前 `/opt/my-vps-obj/releases/b44cf0c7-groups-20261211`；旧发布目录保留 |
+| 本次源码与构建材料 | 当前 `/opt/my-vps-obj/releases/959edc0d-plan-squads-20261212`；旧发布目录保留 |
 | 当前部署摘要 | `/opt/my-vps-obj/last-deployment.json` |
-| 切换前备份 | 当前 `/opt/my-vps-obj/backups/pre-b44cf0c7-groups-20261211-final`；旧备份保留 |
+| 切换前备份 | 当前 `/opt/my-vps-obj/backups/pre-959edc0d-plan-squads-20261212-final`；旧备份保留 |
 | 面板 / HTTPS / Node 目录 | `/opt/remnawave`、`/opt/remnawave-edge`、`/opt/remnawave-node` |
 
 SSH 公钥认证原本关闭，本轮已启用并通过不复用旧连接的密钥登录验证；保留原密码登录方式。密码不存入本文、Git 或服务器资料。换电脑时需另行配置密钥，不能假设本机别名自动同步。
 
 ### 当前发布（2026-12-12，北京时间）
+
+前端、后端和 worker 运行 `959edc0d`，镜像标签 `959edc0d-plan-squads-20261212`，迁移版本 `0127_plan_squads`。见[共享套餐节点组同步](../implementation-plan.md#plan-squads-20261212)。
+
+### 历史发布（2026-12-12，北京时间）
 
 前端、后端和 worker 运行 `a03b97f0`，镜像标签 `a03b97f0-resource-result-refresh-20261212`，迁移版本仍为 `0126_service_plan_archive`。切换前应用及数据库备份位于 `/opt/my-vps-obj/backups/pre-a03b97f0-resource-result-refresh-20261212-final`；源码和构建材料位于 `/opt/my-vps-obj/releases/a03b97f0-resource-result-refresh-20261212`。见[节点组删除结果刷新验收](../implementation-plan.md#resource-result-refresh-production-20261212)。
 
