@@ -285,8 +285,11 @@ for (const width of [320, 1440]) {
           .click();
         const row = page.locator(`[data-node-id="${consoleNodeFixture.id}"]`);
         await expect(row).toContainText("🇭🇰");
+        const country = await page.evaluate(() =>
+          new Intl.DisplayNames([document.documentElement.lang], { type: "region" }).of("HK")
+        );
         for (const [selector, value] of [
-          [".admin-entity-link-label", consoleNodeFixture.name],
+          [".admin-entity-link-label", `🇭🇰 ${country} · ${consoleNodeFixture.name}`],
           [".admin-entity-link-id", consoleNodeFixture.id],
         ]) {
           const text = row.locator(selector);
@@ -451,9 +454,7 @@ for (const [width, language] of [
     await directPage.close();
     await expect(page).toHaveURL(detailUrl);
     await page.reload();
-    await expect(
-      detail.getByRole("heading", { name: "HK inventory node", exact: true })
-    ).toBeFocused();
+    await expect(detail.getByRole("heading", { name: /HK inventory node$/ })).toBeFocused();
     await expect(page).toHaveURL(detailUrl);
     await detail.screenshot({ path: testInfo.outputPath(`node-detail-${width}.png`) });
     expect(
@@ -616,7 +617,9 @@ for (const width of [1440, 390]) {
       .getByRole("button", { name: label("console_nodes_metadata_save"), exact: true })
       .click();
     await expect(dialog).not.toBeVisible();
-    await expect(detail.getByRole("heading", { name: "Tokyo relay", exact: true })).toBeVisible();
+    await expect(
+      detail.getByRole("heading", { name: "Tokyo · Example Networks · Tokyo relay" })
+    ).toBeVisible();
     await expect(detail).toContainText("Tokyo");
     await expect(detail).toContainText("Example Networks");
     await expect(edit).toBeFocused();
@@ -647,7 +650,9 @@ for (const width of [1440, 390]) {
     });
 
     await page.reload();
-    await expect(detail.getByRole("heading", { name: "Tokyo relay", exact: true })).toBeVisible();
+    await expect(
+      detail.getByRole("heading", { name: "Tokyo · Example Networks · Tokyo relay" })
+    ).toBeVisible();
     await edit.click();
     const clearDialog = page.getByRole("dialog", { name: label("console_nodes_metadata_title") });
     await clearDialog.screenshot({
@@ -667,9 +672,7 @@ for (const width of [1440, 390]) {
       .click();
     await expect(clearDialog).not.toBeVisible();
     await expect(detail.locator(".node-facts-panel")).toContainText("🇭🇰");
-    await expect(
-      detail.getByRole("heading", { name: "HK inventory node", exact: true })
-    ).toBeVisible();
+    await expect(detail.getByRole("heading", { name: /HK inventory node$/ })).toBeVisible();
   });
 
   test(`node customer return retains a nonzero inventory page at ${width}px`, async ({

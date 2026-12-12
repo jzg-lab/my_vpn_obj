@@ -15,6 +15,7 @@ from pydantic import (
     model_validator,
 )
 
+from bot.app.web.admin_console_nodes_schemas import ConsoleNodeIdentityOut
 from bot.app.web.http_contracts import HttpBodyModel, HttpResponseModel
 
 
@@ -238,6 +239,9 @@ class ResourceSourceOut(HttpResponseModel):
 
 
 class ResourceCatalogInboundOut(HttpResponseModel):
+    protocol: str | None = Field(
+        default=None, description="按入站标签匹配配置中的已知协议，仅供管理台显示"
+    )
     id: str
     profile_id: str
     tag: str = Field(description="Remnawave 返回的入站标签，不是推断出的名称。")
@@ -257,6 +261,9 @@ class ConsoleResourceCatalogOut(HttpResponseModel):
     groups: list[ResourceValuesOut]
     profiles: list[ResourceCatalogProfileOut]
     nodes: list[ResourceValuesOut]
+    node_labels: dict[str, ConsoleNodeIdentityOut] = Field(
+        default_factory=dict, description="仅供后台按节点 UUID 显示，不参与草稿或客户线路命名"
+    )
     hosts: list[ResourceValuesOut]
     sources: list[ResourceSourceOut]
     coverage: Literal["complete", "partial"]

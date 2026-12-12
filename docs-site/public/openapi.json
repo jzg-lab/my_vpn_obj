@@ -11055,6 +11055,148 @@
         "title": "ConsoleNodeDetailOut",
         "type": "object"
       },
+      "ConsoleNodeIdentityOut": {
+        "properties": {
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "country_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "手动纠正优先，否则按定位用公网 IP 或节点管理地址定位；不是出口核验",
+            "title": "Country Code"
+          },
+          "country_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Country Ip"
+          },
+          "country_looked_up_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Country Looked Up At"
+          },
+          "country_lookup_ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "管理员指定的定位用公网 IP；不改变节点连接地址",
+            "title": "Country Lookup Ip"
+          },
+          "country_override": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Country Override"
+          },
+          "country_source": {
+            "default": "unknown",
+            "enum": [
+              "manual",
+              "geoip",
+              "unknown"
+            ],
+            "title": "Country Source",
+            "type": "string"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "本项目按 Node UUID 保存的本地显示名；不修改 Panel 名称",
+            "title": "Display Name"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "管理员在本项目填写的本地网络服务商标注",
+            "title": "Provider"
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "管理员在本项目填写的本地地区／城市标注",
+            "title": "Region"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "country_code"
+        ],
+        "title": "ConsoleNodeIdentityOut",
+        "type": "object"
+      },
       "ConsoleNodeMetadataBody": {
         "additionalProperties": false,
         "properties": {
@@ -12208,6 +12350,14 @@
             },
             "title": "Hosts",
             "type": "array"
+          },
+          "node_labels": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ConsoleNodeIdentityOut"
+            },
+            "description": "仅供后台按节点 UUID 显示，不参与草稿或客户线路命名",
+            "title": "Node Labels",
+            "type": "object"
           },
           "nodes": {
             "items": {
@@ -20849,6 +20999,19 @@
           "profile_id": {
             "title": "Profile Id",
             "type": "string"
+          },
+          "protocol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "按入站标签匹配配置中的已知协议，仅供管理台显示",
+            "title": "Protocol"
           },
           "tag": {
             "description": "Remnawave 返回的入站标签，不是推断出的名称。",

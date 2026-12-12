@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { adminNodeName } from "$lib/admin/nodeLabels";
   import {
     AdminBadge,
     AdminButton,
@@ -73,7 +74,7 @@
         <div class="node-card-title">
           <AdminEntityLink
             kind="code"
-            label={node.display_name ?? node.name}
+            label={adminNodeName(node)}
             title={`${node.name} · ${node.id}`}
             onclick={onOpenNode ? () => onOpenNode?.(node.id) : undefined}
           />
@@ -82,8 +83,6 @@
             >{at("console_nodes_country")}: {consoleNodeCountryLabel(node.country_code) ??
               at(pending ? "loading" : "console_unknown")}</small
           >
-          {#if node.region}<small>{at("console_nodes_region")}: {node.region}</small>{/if}
-          {#if node.provider}<small>{at("console_nodes_provider")}: {node.provider}</small>{/if}
           {#if node.display_name}<small>{at("console_nodes_panel_name")}: {node.name}</small>{/if}
         </div>
         <AdminBadge

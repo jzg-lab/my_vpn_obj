@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { catalogNodeLabel } from "$lib/admin/nodeLabels";
   import GroupEntries from "./GroupEntries.svelte";
   import { Input, Checkbox } from "$components/ui";
   import { AdminButton, AdminField, AdminSelect } from "$components/patterns/admin";
@@ -70,7 +71,9 @@
     if (validResourceChange(change)) onReview(change);
   }}
 >
-  <AdminField label={at(kind === "group" ? "console_group_name" : "console_resource_name")}
+  <AdminField
+    hint={kind === "host" ? at("console_host_public_name_hint") : undefined}
+    label={at(kind === "group" ? "console_group_name" : "console_resource_name")}
     ><Input
       bind:value={name}
       aria-label={at(kind === "group" ? "console_group_name" : "console_resource_name")}
@@ -136,11 +139,14 @@
       <legend>{at("console_nodes_node")}</legend>{#each catalog.nodes as node}{#if node.id}<label
             ><Checkbox
               checked={nodeIds.includes(node.id)}
-              ariaLabel={`${node.name} · ${node.id}`}
+              ariaLabel={`${catalogNodeLabel(catalog, node).title} · ${node.id}`}
               onCheckedChange={(value) => {
                 if (node.id) nodeIds = toggle(nodeIds, node.id, value);
               }}
-            /><span>{node.name} · {node.id}</span></label
+            /><span
+              >{catalogNodeLabel(catalog, node).title} · {catalogNodeLabel(catalog, node).address ??
+                node.id}</span
+            ></label
           >{/if}{/each}
     </fieldset>
     <AdminField label={at("console_draft_group_mode")}

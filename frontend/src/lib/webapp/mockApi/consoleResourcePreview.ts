@@ -163,8 +163,13 @@ export function consoleResourceCatalogFixture(): ResourceCatalog & {
         node_ids: [node.id],
         config_digest: "a".repeat(64),
         inbounds: [
-          { id: inboundId, profile_id: profileId, tag: "vless-main" },
-          { id: "30000000-0000-0000-0000-000000000002", profile_id: profileId, tag: "vless-alt" },
+          { id: inboundId, profile_id: profileId, protocol: "vless", tag: "vless-main" },
+          {
+            id: "30000000-0000-0000-0000-000000000002",
+            profile_id: profileId,
+            protocol: "vless",
+            tag: "vless-alt",
+          },
         ],
       },
       {
@@ -176,6 +181,7 @@ export function consoleResourceCatalogFixture(): ResourceCatalog & {
           {
             id: "30000000-0000-0000-0000-000000000003",
             profile_id: "20000000-0000-0000-0000-000000000002",
+            protocol: "vless",
             tag: "vless-other",
           },
         ],
