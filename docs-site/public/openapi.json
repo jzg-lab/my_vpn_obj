@@ -18756,6 +18756,24 @@
             "maximum": 9007199254740991,
             "title": "Quota Bytes",
             "type": "integer"
+          },
+          "squad_uuids": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Squad Uuids"
           }
         },
         "required": [
@@ -39227,7 +39245,7 @@
             "AdminBearer": []
           }
         ],
-        "summary": "预览模板额度影响",
+        "summary": "预览模板额度和节点组影响",
         "tags": [
           "管理后台"
         ]

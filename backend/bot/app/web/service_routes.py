@@ -243,13 +243,19 @@ async def admin_service_plan_impact_route(request: web.Request) -> web.Response:
     body = await parse_body_or_400(request, PlanImpactBody)
     async with get_session_factory(request)() as session:
         plan_id = request.match_info["plan_id"]
-        if await session.get(ServicePlan, plan_id) is None:
+        plan = await session.get(ServicePlan, plan_id)
+        if plan is None:
             return _error(404, "plan_not_found")
-        rows = await quota_impact(session, plan_id)
+        groups = [str(group) for group in body.squad_uuids] if body.squad_uuids else None
+        rows = await quota_impact(
+            session,
+            plan_id,
+            groups_only=groups if plan.terms.get("quota_bytes") == body.quota_bytes else None,
+        )
     return _ok(
         {
             "impact": PlanImpactOut(
-                services=rows, signature=impact_signature(rows, body.quota_bytes)
+                services=rows, signature=impact_signature(rows, body.quota_bytes, groups)
             ).model_dump()
         }
     )

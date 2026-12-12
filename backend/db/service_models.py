@@ -136,6 +136,9 @@ class ServiceConnection(Base):
         String(32), ForeignKey("service_orders.id", ondelete="RESTRICT"), unique=True
     )
 
+    # Known prior scopes for a saved template edit, cleared on panel confirmation.
+    pending_squad_sources: Mapped[list[list[str]] | None] = mapped_column(JSON(none_as_null=True))
+
     weekly_bytes: Mapped[int | None] = mapped_column(BigInteger)
     weekly_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     weekly_identity: Mapped[str | None] = mapped_column(String(36))

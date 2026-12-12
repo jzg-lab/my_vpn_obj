@@ -59,6 +59,7 @@ class ServicePlanUpdateBody(ServicePlanBody):
 
 
 class PlanImpactBody(HttpBodyModel):
+    squad_uuids: list[UUID] | None = Field(default=None, min_length=1, max_length=100)
     quota_bytes: int = Field(gt=0, le=2**53 - 1, strict=True)
 
 

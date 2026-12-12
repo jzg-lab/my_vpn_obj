@@ -37,7 +37,7 @@ erDiagram
 | --- | --- |
 | GET `/api/admin/service-plans` | 分页读取套餐模板 |
 | POST `/api/admin/service-plans` | 创建模板 |
-| PUT `/api/admin/service-plans/{plan_id}` | 以 `expected_revision` 校验版本后修改模板；额度变更另记日志并同步适用的存量服务，其他条款仅影响后续开通 |
+| PUT `/api/admin/service-plans/{plan_id}` | 以 `expected_revision` 校验版本后修改模板；额度变更另记日志。额度和共享节点组变更同步适用的存量服务，其他条款仅影响后续开通 |
 | POST `/api/admin/services` | 管理员为指定账号开通一份服务，携带模板版本与 `idempotency_key` |
 | POST `/api/admin/services/{service_id}/changes` | 保存指定服务的暂停、恢复或续期，携带所属账号、服务版本和幂等键；由 worker 核对面板 |
 | GET `/api/admin/services?user_id=...` | 查看指定账号的多份服务 |
@@ -192,6 +192,8 @@ Telegram 根路由使用内层中间件，在路由与管理员权限过滤之�
 <a id="a3-模板额度与准确计量恢复"></a>
 
 ### 模板额度与准确计量恢复
+
+共享模板增减节点组时，预览接口接收目标 squad_uuids，保存时核对模板版本、所选组和影响清单。在同一事务内更新对应共享服务的当前组，为已绑定身份记录允许迁移的原组。同步任务核验归属和原组后仅更新组，回读一致后清除待同步来源。遇到未授权的组偏差保留异常。取消、已撤销、脱离账号及专用服务不参与，原订单保持不变。
 
 用户确认模板额度调整统一影响同模板全部仍归属账号、未取消/撤销的服务，覆盖当前和未来周期。`ServicePlanQuotaChange` 记录每次模板额度变更的操作者、原因、版本和额度；worker 在各账号锁内应用最新版本并写入每份服务的 `quota` 操作记录。已有开通和周期结算快照不改，价格、名称、资源、有效期、原月锚点和真实已用量不改；额度调低后允许显示超额并执行限制。未开启 live worker 的 dry-run 环境仍等待应用，不伪造远端确认。
 

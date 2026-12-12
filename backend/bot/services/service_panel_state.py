@@ -100,6 +100,19 @@ def owns_identity(remote: dict[str, Any], connection: ServiceConnection) -> bool
     )
 
 
+def panel_squads(remote: dict[str, Any]) -> set[str] | None:
+    groups = remote.get("activeInternalSquads")
+    if not isinstance(groups, list):
+        return None
+    actual: set[str] = set()
+    for item in groups:
+        value = item.get("uuid") if isinstance(item, dict) else item
+        if not isinstance(value, str):
+            return None
+        actual.add(value)
+    return actual
+
+
 def matches_service_terms(
     remote: dict[str, Any],
     service: UserService,
@@ -111,11 +124,7 @@ def matches_service_terms(
         limit = panel_traffic_limit(service, connection)
     except ValueError:
         return False
-    groups = remote.get("activeInternalSquads")
-    if not isinstance(groups, list):
-        return False
-    actual = [item.get("uuid") if isinstance(item, dict) else item for item in groups]
-    if any(not isinstance(item, str) for item in actual) or set(actual) != set(squads):
+    if panel_squads(remote) != set(squads):
         return False
     expiry = panel_expiry(remote)
     return (

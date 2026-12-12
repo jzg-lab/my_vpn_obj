@@ -37,10 +37,22 @@
   let impact = $state<
     import("$lib/api/openapi.generated").components["schemas"]["PlanImpactOut"] | null
   >(null);
-  let reviewedQuota = $state(0);
+  let reviewed = $state("");
+  const originalGroups = $derived(plan?.terms.squad_uuids ?? []);
+  const added = $derived(draft.squadUuids.filter((id) => !originalGroups.includes(id)));
+  const removed = $derived(originalGroups.filter((id) => !draft.squadUuids.includes(id)));
+  const groupsChanged = $derived(
+    Boolean(plan && draft.resourceType === "shared" && (added.length || removed.length))
+  );
+  const previewKey = $derived(groupsChanged ? "plans_group_preview" : "plans_quota_preview");
+  function names(groups: string[]) {
+    return groups.map((id) => squads.find((item) => item.uuid === id)?.name ?? id).join(", ");
+  }
   const quotaBytes = $derived(Number(draft.quotaGiB) * 2 ** 30);
   const quotaChanged = $derived(Boolean(plan && quotaBytes !== plan.terms.quota_bytes));
-  const currentImpact = $derived(quotaChanged && reviewedQuota === quotaBytes ? impact : null);
+  const needsPreview = $derived(quotaChanged || groupsChanged);
+  const reviewKey = $derived(JSON.stringify([quotaBytes, groupsChanged ? draft.squadUuids : null]));
+  const currentImpact = $derived(needsPreview && reviewed === reviewKey ? impact : null);
   $effect(() => {
     if (!loaded) {
       draft = servicePlanDraft(plan);
@@ -77,7 +89,8 @@
       if (plan) {
         if (body.terms.quota_bytes !== plan.terms.quota_bytes && !quotaReason.trim())
           throw new Error("services_quota_change_reason_required");
-        if (quotaChanged && !currentImpact) {
+        if (needsPreview && !currentImpact) {
+          const requested = reviewKey;
           const response = unwrap(
             await api(
               builtApiPath<"/api/admin/service-plans/{plan_id}/quota-impact">(
@@ -85,12 +98,15 @@
               ),
               {
                 method: "POST",
-                body: JSON.stringify({ quota_bytes: body.terms.quota_bytes }),
+                body: JSON.stringify({
+                  quota_bytes: body.terms.quota_bytes,
+                  ...(groupsChanged ? { squad_uuids: body.terms.squad_uuids } : {}),
+                }),
               }
             )
           );
           impact = response.impact;
-          reviewedQuota = body.terms.quota_bytes;
+          reviewed = requested;
           return;
         }
         unwrap(
@@ -272,8 +288,12 @@
       >
     {/if}
     {#if currentImpact}
-      <section aria-label={at("plans_quota_preview")} aria-live="polite">
-        <h3>{at("plans_quota_preview")}</h3>
+      <section aria-label={at(previewKey)} aria-live="polite">
+        <h3>{at(previewKey)}</h3>
+        {#if groupsChanged}
+          {#if added.length}<p>{at("plans_groups_added", { groups: names(added) })}</p>{/if}
+          {#if removed.length}<p>{at("plans_groups_removed", { groups: names(removed) })}</p>{/if}
+        {/if}
         <p>
           {at("plans_impact_count", {
             users: new Set(currentImpact.services.map((s) => s.user_id)).size,
@@ -282,15 +302,17 @@
         </p>
         {#each currentImpact.services as row (row.service_id)}
           <p>
-            {at("plans_impact_row", { user: row.user_id, service: row.service_id.slice(-8) })} ·
-            {row.confirmed_used_bytes === null
-              ? at("plans_usage_unknown")
-              : at(
-                  row.confirmed_used_bytes >= quotaBytes
-                    ? "plans_usage_exhausted"
-                    : "plans_usage_below",
-                  { used: serviceBytes(row.confirmed_used_bytes) }
-                )}
+            {at("plans_impact_row", { user: row.user_id, service: row.service_id.slice(-8) })}
+            {#if quotaChanged}
+              ·
+              {row.confirmed_used_bytes === null
+                ? at("plans_usage_unknown")
+                : at(
+                    row.confirmed_used_bytes >= quotaBytes
+                      ? "plans_usage_exhausted"
+                      : "plans_usage_below",
+                    { used: serviceBytes(row.confirmed_used_bytes) }
+                  )}{/if}
           </p>
         {/each}
       </section>
@@ -300,9 +322,7 @@
         type="submit"
         variant="primary"
         disabled={busy}
-        >{at(
-          busy ? "loading" : quotaChanged && !currentImpact ? "plans_quota_preview" : "save"
-        )}</AdminButton
+        >{at(busy ? "loading" : needsPreview && !currentImpact ? previewKey : "save")}</AdminButton
       >
     </div>
   </form>

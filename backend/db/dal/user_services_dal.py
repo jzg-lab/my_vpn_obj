@@ -51,14 +51,29 @@ async def save_plan(
 ) -> ServicePlan:
     if terms.resource_type == "shared" and not terms.squad_uuids:
         raise ServiceConflict("shared_plan_requires_squads_only", 400)
-    await protect_group_references(session, [str(group_id) for group_id in terms.squad_uuids])
+    groups = [str(group_id) for group_id in terms.squad_uuids]
+    if plan_id is not None and groups:
+        # Inspect before locking. A concurrent edit invalidates expected_revision below.
+        previous = await session.scalar(
+            select(ServicePlan.terms).where(
+                ServicePlan.id == plan_id, ServicePlan.revision == expected_revision
+            )
+        )
+        if previous is not None and set(groups) != {
+            str(group) for group in ServicePlanTerms.model_validate(previous).squad_uuids
+        }:
+            await coordinate_resources(session, exclusive=True)
+    await protect_group_references(session, groups)
     now = datetime.now(UTC)
     if plan_id is None:
         plan = ServicePlan(id=uuid4().hex, revision=1, created_at=now)
         session.add(plan)
     else:
         found = await session.scalar(
-            select(ServicePlan).where(ServicePlan.id == plan_id).with_for_update()
+            select(ServicePlan)
+            .where(ServicePlan.id == plan_id)
+            .with_for_update()
+            .execution_options(populate_existing=True)
         )
         if found is None:
             raise ServiceConflict("plan_not_found", 404)
@@ -70,14 +85,23 @@ async def save_plan(
         quota_changed = plan.terms.get("quota_bytes") != terms.quota_bytes
         if quota_changed and (not quota_change_reason or not quota_change_reason.strip()):
             raise ServiceConflict("quota_change_reason_required", 400)
-        if quota_changed and expected_impact is not None:
+        groups_changed = terms.resource_type == "shared" and set(groups) != {
+            str(group) for group in ServicePlanTerms.model_validate(plan.terms).squad_uuids
+        }
+        if groups_changed or (quota_changed and expected_impact is not None):
             from db.dal.service_plan_impact import impact_signature, quota_impact
 
-            if (
-                impact_signature(await quota_impact(session, plan.id), terms.quota_bytes)
-                != expected_impact
-            ):
+            rows = await quota_impact(
+                session, plan.id, groups_only=None if quota_changed else groups
+            )
+            target = groups if groups_changed else None
+            if impact_signature(rows, terms.quota_bytes, target) != expected_impact:
                 raise ServiceConflict("quota_impact_changed")
+        if groups_changed:
+            from db.dal.service_plan_impact import propagate_groups
+
+            await require_resource_authorization(session)
+            await propagate_groups(session, plan.id, groups)
         plan.revision += 1
         if quota_changed:
             session.add(

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from config.service_plans import ServicePlanTerms
 from db.resource_operation_models import ResourceOperation
-from db.service_models import DedicatedExit, ServicePlan, UserService
+from db.service_models import DedicatedExit, ServiceConnection, ServicePlan, UserService
 
 
 async def detach_deleted_group(session: AsyncSession, operation: ResourceOperation) -> None:
@@ -36,6 +36,17 @@ async def detach_deleted_group(session: AsyncSession, operation: ResourceOperati
                 row.updated_by = operation.actor_id
                 if not remaining:
                     row.enabled = False
+    # The panel has already detached this group, including from pending source scopes.
+    pending = await session.scalars(
+        select(ServiceConnection)
+        .where(ServiceConnection.pending_squad_sources.is_not(None))
+        .with_for_update()
+    )
+    for connection in pending:
+        connection.pending_squad_sources = [
+            [group for group in source if group != str(target)]
+            for source in connection.pending_squad_sources or []
+        ]
     # Keep ownership and holds for the replacement/reclaim workflow.
     await session.execute(
         update(DedicatedExit)

@@ -3055,7 +3055,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
-    /** 预览模板额度影响 */
+    /** 预览模板额度和节点组影响 */
     post: operations["post_admin_service_plan_impact_route"];
     delete?: never;
     options?: never;
@@ -13850,6 +13850,11 @@ export interface components {
     PlanImpactBody: {
       /** Quota Bytes */
       quota_bytes: number;
+      /**
+       * Squad Uuids
+       * @default null
+       */
+      squad_uuids: string[] | null;
     };
     /** PlanImpactOut */
     PlanImpactOut: {

@@ -17,6 +17,7 @@ from bot.services.service_panel_state import (
     locked_service,
     matches_service_terms,
     owns_identity,
+    panel_squads,
     panel_traffic_limit,
     service_squads,
 )
@@ -180,6 +181,25 @@ async def synchronize_service_entitlement_locked(
         connection.sync_error = "resource_operation_in_progress"
         return False
     squads = await service_squads(session, service)
+    if connection.pending_squad_sources and squads is not None:
+        actual = panel_squads(remote)
+        if (
+            service.terms.get("resource_type") != "shared"
+            or remote.get("externalSquadUuid") not in (None, "")
+            or remote.get("trafficLimitStrategy") != "NO_RESET"
+            or actual is None
+        ):
+            connection.sync_error = "panel_identity_terms_mismatch"
+            return False
+        if actual != set(squads):
+            if sorted(actual) not in connection.pending_squad_sources:
+                connection.sync_error = "panel_identity_terms_mismatch"
+                return False
+            await panel.update_user_details_on_panel(reference, {"activeInternalSquads": squads})
+            remote = await read_back()
+            if remote is None or panel_squads(remote) != set(squads):
+                return False
+        connection.pending_squad_sources = None
     if connection.cycle_cutover_bytes is not None and (
         as_utc(service.expires_at) <= datetime.now(UTC) or service.desired_status == "cancelled"
     ):

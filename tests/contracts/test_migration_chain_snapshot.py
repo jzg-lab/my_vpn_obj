@@ -143,6 +143,7 @@ EXPECTED_CORE_MIGRATION_IDS = [
     "0124_node_country_lookup_ip",
     "0125_service_weekly_traffic",
     "0126_service_plan_archive",
+    "0127_plan_squads",
 ]
 
 

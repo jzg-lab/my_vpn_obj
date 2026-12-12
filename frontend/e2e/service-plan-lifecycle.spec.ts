@@ -14,6 +14,19 @@ for (const width of [390, 1440]) {
     await expect(dialog.getByRole("alert")).toContainText("请使用归档");
     await dialog.getByRole("button", { name: "取消" }).click();
     await row.getByRole("button", { name: "编辑套餐" }).click();
+    const extra = dialog.locator(".squads").getByRole("checkbox", { checked: false }).first();
+    await extra.click();
+    await dialog.getByRole("button", { name: "预览套餐变更影响" }).click();
+    await expect(dialog).toContainText("添加节点组");
+    await expect(dialog).toContainText("位客户");
+    expect(await dialog.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(2);
+    await dialog.screenshot({
+      animations: "disabled",
+      path: info.outputPath(`plan-squads-${width}.png`),
+    });
+    await dialog.getByRole("button", { name: "保存" }).click();
+    await expect(dialog).toHaveCount(0);
+    await row.getByRole("button", { name: "编辑套餐" }).click();
     await dialog.getByLabel(/^额度/).first().fill("20");
     await dialog.getByLabel("额度调整原因", { exact: true }).fill("客户协商调整");
     await dialog.getByRole("button", { name: "预览额度影响" }).click();
