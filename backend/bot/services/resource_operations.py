@@ -13,6 +13,7 @@ from bot.app.web.admin_console_resource_operation_schemas import (
     ConsoleResourceOperationOut,
     ConsoleResourceOperationRetryBody,
     ConsoleResourceOperationStartBody,
+    ResourceObservationOut,
 )
 from bot.app.web.admin_console_resource_schemas import (
     ConsoleResourcePreviewOut,
@@ -20,12 +21,13 @@ from bot.app.web.admin_console_resource_schemas import (
     ResourceGroupChange,
     ResourceGroupDelete,
     ResourceHostChange,
+    ResourceHostCreate,
     ResourceHostDelete,
     ResourceNodeChange,
 )
 from bot.services.panel_api_service import PanelApiService
 from bot.services.resource_operation_errors import safe_resource_error
-from bot.services.resource_operation_panel import require_resource_panel
+from bot.services.resource_operation_panel import creation_marker, require_resource_panel
 from bot.services.resource_preview_panel import PreviewInventory
 from bot.services.resource_preview_read import stable_resource_preview
 from db.dal.resource_operations_dal import (
@@ -120,6 +122,7 @@ async def _recovery(
     session: AsyncSession,
     body: ConsoleResourceOperationStartBody,
     preview: ConsoleResourcePreviewOut,
+    inventory: PreviewInventory,
 ) -> None:
     if body.recovery_of is None:
         return
@@ -130,8 +133,50 @@ async def _recovery(
         or original.error_code == "resource_target_removed"
     ):
         raise ServiceConflict("resource_recovery_invalid")
-    before = ConsoleResourcePreviewOut.model_validate(original.preview).current
+    recorded = ConsoleResourcePreviewOut.model_validate(original.preview)
+    before = recorded.current
     change = body.change
+    if (
+        isinstance(recorded.change, (ResourceHostCreate, ResourceHostChange))
+        and recorded.change.publication
+    ):
+        observation = (
+            ResourceObservationOut.model_validate(original.observation)
+            if original.observation
+            else None
+        )
+        current = preview.current
+        if (
+            original.status != "succeeded"
+            or observation is None
+            or observation.configuration != "matched"
+            or not observation.publication_digest
+            or not isinstance(change, ResourceHostChange)
+            or change.publication is not None
+            or not current
+            or not current.id
+            or current.id != original.target_id
+            or observation.values != current
+            or recorded.proposed is None
+            or recorded.proposed.model_copy(update={"id": current.id}) != current
+            or inventory.hosts.host_digests.get(current.id) != observation.publication_digest
+        ):
+            raise ServiceConflict("resource_recovery_invalid")
+        if isinstance(recorded.change, ResourceHostCreate):
+            # Withdraw just this publication. Deletion is a separate, explicit operation.
+            markers = [
+                str(host.uuid)
+                for host in inventory.hosts.rows
+                if creation_marker(original.id, host=True) in host.tags
+            ]
+            if (
+                markers != [current.id]
+                or current.id in original.baseline_ids
+                or change.patch.model_fields_set != {"is_disabled"}
+                or change.patch.is_disabled is not True
+            ):
+                raise ServiceConflict("resource_recovery_invalid")
+            return
     if before is None or preview.current is None or before.id != preview.current.id:
         raise ServiceConflict("resource_recovery_invalid")
     if isinstance(change, ResourceHostChange) and original.operation == "host_update":
@@ -194,7 +239,7 @@ async def start_resource_operation(
     await require_no_prior_write(session)
     preview, inventory = await stable_resource_preview(session, panel, body.change)
     require_preview(preview, body.expected_fingerprint)
-    await _recovery(session, body, preview)
+    await _recovery(session, body, preview, inventory)
     row = ResourceOperation(
         id=uuid4().hex,
         actor_id=actor_id,

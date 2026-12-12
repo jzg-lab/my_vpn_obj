@@ -75,6 +75,9 @@ class ResourceObservationOut(HttpResponseModel):
     observed_at: datetime
     values: ResourceValuesOut | None
     configuration: Literal["matched", "different", "missing", "unavailable"]
+    publication_digest: str | None = Field(
+        default_factory=lambda: None, exclude_if=lambda value: value is None
+    )
     runtime: Literal["unverified"] = "unverified"
     restart: Literal["not_requested", "accepted_unverified", "may_be_noop", "unknown"]
     correlation: Literal[

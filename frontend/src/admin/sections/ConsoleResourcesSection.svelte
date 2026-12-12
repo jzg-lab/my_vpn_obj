@@ -77,10 +77,12 @@
       ) ?? content?.querySelector<HTMLInputElement>("input")
     )?.focus();
   }
+  let guided = $state(false);
   let createTrigger: HTMLElement | null = null;
   async function closeCreate() {
     cache?.removeQueries({ queryKey: catalogKey });
     createKind = null;
+    guided = false;
     await load();
     await tick();
     createTrigger?.focus();
@@ -188,6 +190,13 @@
       <AdminButton
         onclick={(event) => {
           createTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+          guided = true;
+          createKind = "host";
+        }}>{at("protocol_publish")}</AdminButton
+      >
+      <AdminButton
+        onclick={(event) => {
+          createTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
           createKind = route.kind;
         }}
         >{at(
@@ -267,6 +276,7 @@
 {#if createKind}<ResourceCreateDialog
     {api}
     {at}
+    {guided}
     kind={createKind}
     {routePrefix}
     {onOpenUserCard}

@@ -147,6 +147,23 @@ export function consoleResourceCatalogFixture(): ResourceCatalog & {
     port: 443,
   };
   return {
+    protocol_options: [
+      {
+        node_id: node.id,
+        inbound_id: inboundId,
+        profile_id: profileId,
+        protocol: "vless",
+        transport: "tcp",
+        security: "reality",
+        core_version: "26.3.0",
+        node_version: "3.4.2",
+        option_digest: "1".repeat(64),
+        group_ids: [group.id],
+        host_ids: [host.id],
+        shared_node_ids: [],
+        blockers: [],
+      },
+    ],
     groups: [
       group,
       {

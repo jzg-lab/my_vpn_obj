@@ -52,6 +52,7 @@ Core 同时认证 2 代 API：当前代与维护代。
 | `users.delete` | DELETE | `/users/{userRef}` | rw2-uuid-user-id, rw3-numeric-user-id | 200, 202, 204 | 带 `response` 字段的 JSON 封装；空 2xx 正文视为成功 | 实体不存在的 404 视为幂等成功，路由不存在另行处理。 | unit, live-write |
 | `users.revoke` | POST | `/users/{userRef}/actions/revoke` | rw2-uuid-user-id, rw3-numeric-user-id | 200, 202, 204 | 带 `response` 字段的 JSON 封装；空 2xx 正文视为成功 | 路径标识遵循 UUID／数值 ID 代。 | unit, live-write |
 | `users.reset-traffic` | POST | `/users/{userRef}/actions/reset-traffic` | rw2-uuid-user-id, rw3-numeric-user-id | 200, 202, 204 | 带 `response` 字段的 JSON 封装；空 2xx 正文视为成功 | 路径标识遵循 UUID／数值 ID 代。 | unit, live-write |
+| `subscriptions.by-id` | GET | `/subscriptions/by-id/{userId}` | rw3-numeric-user-id | 200 | 带 `response` 字段的 JSON 封装 | 3.x 请求通过数值 userIds 选择用户。 | unit |
 | `subscription.config.resolved` | GET | `/subscriptions/subpage-config/{shortUuid}` | rw2-uuid-user-id, rw3-numeric-user-id | 200 | 带 `response` 字段的 JSON 封装 | 按上游要求，GET 有意在 JSON 正文携带 requestHeaders。 | unit, live-read |
 | `subscription-page-config.list` | GET | `/subscription-page-configs` | rw2-uuid-user-id, rw3-numeric-user-id | 200 | 带 `response` 字段的 JSON 封装 | 全部已认证 API 代保持稳定。 | unit, live-read |
 | `subscription-page-config.get` | GET | `/subscription-page-configs/{uuid}` | rw2-uuid-user-id, rw3-numeric-user-id | 200 | 带 `response` 字段的 JSON 封装 | 全部已认证 API 代保持稳定。 | unit, live-read |

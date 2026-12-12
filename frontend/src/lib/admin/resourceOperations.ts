@@ -134,6 +134,23 @@ export function resourceRetry(
 
 export function resourceRecovery(operation: ResourceOperation): ResourceChange | null {
   const before = operation.preview.current;
+  const { change, observation, target_id } = operation;
+  if (
+    (change.operation === "host_create" || change.operation === "host_update") &&
+    change.publication
+  ) {
+    if (
+      operation.gate_active ||
+      operation.status !== "succeeded" ||
+      observation?.configuration !== "matched" ||
+      !observation.publication_digest ||
+      !target_id ||
+      observation.values?.id !== target_id
+    )
+      return null;
+    if (change.operation === "host_create")
+      return { operation: "host_update", target_id, patch: { is_disabled: true } };
+  }
   if (
     !before?.id ||
     operation.gate_active ||

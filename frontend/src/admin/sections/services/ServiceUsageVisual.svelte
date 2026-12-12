@@ -86,6 +86,7 @@
   {#if showResources}<ConsoleServiceResources
       {api}
       {at}
+      reportService={service}
       serviceId={service.id}
       {routePrefix}
     />{/if}

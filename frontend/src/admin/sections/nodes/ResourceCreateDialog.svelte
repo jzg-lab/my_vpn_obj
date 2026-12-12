@@ -14,6 +14,7 @@
   import { catalogAvailable } from "./resourceDraftPreview";
   import type { ResourceChange } from "./resourcePreview";
   import GroupOperationResult from "./GroupOperationResult.svelte";
+  import ProtocolPublicationForm from "./ProtocolPublicationForm.svelte";
   import ResourceCreateForm from "./ResourceCreateForm.svelte";
   import ResourceOperationReview from "./ResourceOperationReview.svelte";
   import ResourceOperationStatus from "./ResourceOperationStatus.svelte";
@@ -24,6 +25,7 @@
     api,
     at,
     kind,
+    guided = false,
     routePrefix = "",
     onclose,
     onOpenUserCard,
@@ -31,6 +33,7 @@
     api: ApiClient["api"];
     at: ConsoleNodesTranslate;
     kind: "node" | "group" | "host";
+    guided?: boolean;
     routePrefix?: string;
     onclose: () => void;
     onOpenUserCard: (id: unknown) => void;
@@ -84,7 +87,7 @@
   portal
   size="wide"
   class="admin-dialog resource-create-dialog"
-  title={at(resourceActionKey(`${kind}_create`))}
+  title={at(guided ? "protocol_publish" : resourceActionKey(`${kind}_create`))}
   focusKey={operation ? "result" : change ? "review" : catalog ? "draft" : "loading"}
   closeLabel={at("close")}
   {onclose}
@@ -162,7 +165,15 @@
               {at}
               available={catalog.execution_available && catalogAvailable(catalog)}
             />{/if}
-          {#if catalogAvailable(catalog) && (kind !== "node" || nodePath === "installed")}<ResourceCreateForm
+          {#if guided && catalogAvailable(catalog)}
+            {#key catalog}<ProtocolPublicationForm
+                {catalog}
+                {at}
+                onReview={(value) => {
+                  change = value;
+                }}
+              />{/key}
+          {:else if catalogAvailable(catalog) && (kind !== "node" || nodePath === "installed")}<ResourceCreateForm
               {kind}
               {catalog}
               {at}

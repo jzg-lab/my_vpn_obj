@@ -79,6 +79,45 @@
 </script>
 
 <div class="resource-preview-result">
+  {#if (preview.change.operation === "host_update" || preview.change.operation === "host_create") && preview.change.publication}
+    {@const check = preview.change.publication}
+    <strong
+      >{check.protocol.toUpperCase()} · {check.transport.toUpperCase()} · {preview.proposed?.name ??
+        at("console_unknown")}</strong
+    >
+    <p>
+      {at("console_nodes_node")} · {preview.publication_node_name ?? at("console_unknown")} · …{check.node_id.slice(
+        -8
+      )}
+    </p>
+    <p>
+      {at("protocol_group")} · {preview.publication_group_name ?? at("console_unknown")} · …{check.group_id.slice(
+        -8
+      )}
+    </p>
+    <p>
+      {preview.proposed?.address ?? at("console_unknown")} · {check.transport.toUpperCase()}
+      {preview.proposed?.port ?? at("console_unknown")}
+    </p>
+    {#if check.certificate_expires_at}<p>
+        {at("protocol_expiry")} · {serviceDate(check.certificate_expires_at)} · {at("pub_timezone")}
+      </p>
+      {#if Date.parse(check.certificate_expires_at) <= Date.now()}<p role="alert">
+          {at("protocol_certificate")}
+        </p>
+      {:else if Date.parse(check.certificate_expires_at) <= Date.now() + 7 * 86400000}<p
+          role="status"
+        >
+          {at("protocol_renew")}
+        </p>{/if}
+    {/if}
+    <p>{at("protocol_review")}</p>
+    <p>
+      {at(
+        preview.change.operation === "host_create" ? "protocol_undo_create" : "protocol_undo_update"
+      )}
+    </p>
+  {/if}
   {#if preview.permission}
     {@const perm = preview.permission}
     <p role="status" data-permission={perm.status}>

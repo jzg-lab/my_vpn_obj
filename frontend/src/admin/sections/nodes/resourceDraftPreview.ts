@@ -103,7 +103,7 @@ export function initialDraft(catalog: ResourceCatalog, target: DraftTarget): Dra
 }
 
 export function validDraft(catalog: ResourceCatalog | null, change: DraftChange | null): boolean {
-  if (!catalogAvailable(catalog) || !change || !validResourceChange(change)) return false;
+  if (!catalogAvailable(catalog) || !change || !validResourceChange({ ...change })) return false;
   const known = (ids: string[], options: { id: string | null }[]) =>
     new Set(ids).size === ids.length && ids.every((id) => options.some((item) => item.id === id));
   if (change.operation === "group_inbounds")

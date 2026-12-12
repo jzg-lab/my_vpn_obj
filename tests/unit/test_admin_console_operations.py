@@ -24,6 +24,8 @@ from db.service_models import (
     UserService,
 )
 from tests.unit.test_admin_console_nodes import NODE, panel_fixture, panel_responses
+from tests.unit.test_admin_console_resource_preview import H1, SECRET, inventory_fixture
+from tests.unit.test_admin_console_resource_preview import panel_fixture as inventory_panel
 from tests.unit.test_user_services import ServiceDatabaseTestCase, sample_terms
 
 
@@ -96,6 +98,196 @@ class AdminConsoleOperationsTests(ServiceDatabaseTestCase):
             }
         self.lookup.return_value = {"ok": True, "user": remote}
         return service.id, remote
+
+    async def prepare_publication(self) -> tuple[str, dict[str, object]]:
+        service_id, remote = await self.prepare_diagnostic()
+        async with self.sessions.begin() as session:
+            connection = await session.get(ServiceConnection, service_id)
+            assert connection
+            connection.panel_user_uuid = "7"
+        remote.update(id=7, uuid="7", shortUuid=SECRET)
+        return service_id, remote
+
+    async def test_service_publication_checks_owned_subscription_without_exposing_links(
+        self,
+    ) -> None:
+        service_id, remote = await self.prepare_publication()
+        inventory = inventory_fixture()
+        profiles = inventory["/config-profiles"]
+        assert isinstance(profiles, dict)
+        profiles["configProfiles"][0]["config"] = {
+            "inbounds": [{"protocol": "vless", "tag": "Same inbound tag"}]
+        }
+        subscriber = {
+            "username": remote["username"],
+            "userStatus": "ACTIVE",
+            "isActive": True,
+            "shortUuid": SECRET,
+        }
+        link = f"vless://{SECRET}@192.0.2.1:443?security={SECRET}#Host"
+        inventory["/subscriptions/by-id/7"] = {
+            "isFound": True,
+            "user": subscriber,
+            "links": [link, link, "broken"],
+        }
+        _, requests = inventory_panel(inventory)
+        self.panel._request = requests
+        path = f"/api/admin/console/services/{service_id}/publication"
+        ordinary = {"Authorization": "Bearer " + create_webapp_session_token(self.settings, 2)}
+        assert (await self.client.get(path, headers=ordinary)).status == 403
+        assert (await self.client.get(path + "?other=1", headers=self.admin)).status == 400
+        requests.assert_not_awaited()
+        response = await self.client.get(path, headers=self.admin)
+        assert response.status == 200, await response.text()
+        assert response.headers["Cache-Control"] == "private, no-store"
+        assert SECRET not in await response.text() and "NEVER_EXPOSE" not in await response.text()
+        report = await response.json()
+        assert report["identity"] == "confirmed"
+        assert (
+            report["plan_group_ids"]
+            == report["configured_group_ids"]
+            == report["observed_group_ids"]
+        )
+        assert report["data_plane_verified"] is False
+        lines = report["subscription"]
+        assert lines["availability"] == "available" and lines["matched_host_ids"] == [H1]
+        assert lines["duplicates"] == 1 and lines["unclassified"] == 1 and lines["total"] == 3
+        subscriber["username"] = "wrong"
+        result = await (await self.client.get(path, headers=self.admin)).json()
+        assert result["subscription"]["availability"] == "conflict"
+        assert result["subscription"]["total"] is None
+        requests.reset_mock()
+        remote["description"] = "foreign"
+        result = await (await self.client.get(path, headers=self.admin)).json()
+        assert result["identity"] == "conflict" and result["observed_group_ids"] is None
+        assert not any("subscriptions" in call.args[1] for call in requests.await_args_list)
+
+    async def test_service_publication_restricted_and_unavailable_are_not_empty_success(
+        self,
+    ) -> None:
+        service_id, _ = await self.prepare_publication()
+        path = f"/api/admin/console/services/{service_id}/publication"
+        _, requests = inventory_panel(inventory_fixture())
+        self.panel._request = requests
+        async with self.sessions.begin() as session:
+            service = await session.get(UserService, service_id)
+            assert service
+            service.desired_status = "paused"
+        result = await (await self.client.get(path, headers=self.admin)).json()
+        assert (
+            result["status"] == "paused" and result["subscription"]["availability"] == "restricted"
+        )
+        assert not any("subscriptions" in call.args[1] for call in requests.await_args_list)
+        self.lookup.side_effect = TimeoutError(SECRET)
+        response = await self.client.get(path, headers=self.admin)
+        assert SECRET not in await response.text()
+        assert (await response.json())["identity"] == "unavailable"
+
+    async def test_publication_requires_matching_user_id_and_unambiguous_groups(self) -> None:
+        service_id, remote = await self.prepare_publication()
+        path = f"/api/admin/console/services/{service_id}/publication"
+        _, requests = inventory_panel(inventory_fixture())
+        self.panel._request = requests
+        remote["id"] = 8
+        response = await (await self.client.get(path, headers=self.admin)).json()
+        assert response["identity"] == "conflict"
+        remote["id"] = 7
+        groups = remote.pop("activeInternalSquads")
+        response = await (await self.client.get(path, headers=self.admin)).json()
+        assert response["observed_group_ids"] is None
+        assert response["subscription"]["availability"] == "unavailable"
+        remote["activeInternalSquads"] = groups
+        remote.pop("shortUuid")
+        response = await (await self.client.get(path, headers=self.admin)).json()
+        assert response["subscription"]["total"] is None
+        assert not any("subscriptions" in call.args[1] for call in requests.await_args_list)
+
+    async def test_publication_denied_or_connection_changed_during_read(self) -> None:
+        service_id, remote = await self.prepare_publication()
+        path = f"/api/admin/console/services/{service_id}/publication"
+        _, requests = inventory_panel(inventory_fixture())
+
+        async def deny(method: str, endpoint: str, **kwargs: object) -> dict[str, object]:
+            if endpoint.startswith("/subscriptions/"):
+                return {"error": True, "status_code": 403, "details": SECRET}
+            return dict(await requests(method, endpoint, **kwargs))
+
+        self.panel._request = AsyncMock(side_effect=deny)
+        response = await self.client.get(path, headers=self.admin)
+        assert SECRET not in await response.text()
+        subscription = (await response.json())["subscription"]
+        assert subscription["availability"] == "denied" and subscription["total"] is None
+
+        async def replace(*args: object, **kwargs: object) -> dict[str, object]:
+            async with self.sessions.begin() as session:
+                connection = await session.get(ServiceConnection, service_id)
+                assert connection
+                connection.panel_user_uuid = "8"
+            return {"ok": True, "user": remote}
+
+        self.lookup.side_effect = replace
+        conflict = await self.client.get(path, headers=self.admin)
+        assert conflict.status == 409 and SECRET not in await conflict.text()
+
+    async def test_publication_hides_revoked_identity_and_never_samples_usage(self) -> None:
+        service_id, _ = await self.prepare_publication()
+        _, requests = inventory_panel(inventory_fixture())
+        self.panel._request = requests
+        async with self.sessions.begin() as session:
+            connection = await session.get(ServiceConnection, service_id)
+            service = await session.get(UserService, service_id)
+            assert service and connection
+            service.desired_status = "cancelled"
+            connection.state = "revoked"
+        path = f"/api/admin/console/services/{service_id}/publication"
+        report = await (await self.client.get(path, headers=self.admin)).json()
+        assert report["identity"] == "revoked" and report["status"] == "cancelled"
+        assert report["subscription"]["availability"] == "not_checked"
+        assert report["observed_group_ids"] is None and report["used_bytes"] == 7
+        self.lookup.assert_not_awaited()
+        assert not any("subscriptions" in call.args[1] for call in requests.await_args_list)
+
+    async def test_publication_dedicated_scope_only_uses_a_verified_binding(self) -> None:
+        async with self.sessions.begin() as session:
+            plan = await save_plan(
+                session,
+                actor_id=1,
+                enabled=True,
+                terms=sample_terms(
+                    resource_type="dedicated", resource_pool="isolated", squad_uuids=[]
+                ),
+            )
+            target = str(sample_terms().squad_uuids[0])
+            resource = await create_exit(
+                session,
+                label="Dedicated",
+                ip_address="192.0.2.4",
+                resource_pool="isolated",
+                squad_uuid=target,
+            )
+            service, _, _ = await activate_service(
+                session,
+                user_id=2,
+                actor_id=1,
+                plan_id=plan.id,
+                expected_revision=1,
+                exit_id=resource.id,
+                idempotency_key="dedicated",
+            )
+        path = f"/api/admin/console/services/{service.id}/publication"
+        _, requests = inventory_panel(inventory_fixture())
+        self.panel._request = requests
+        pending = await (await self.client.get(path, headers=self.admin)).json()
+        assert pending["plan_group_ids"] is None and pending["configured_group_ids"] == []
+        assert pending["status"] == "pending"
+        async with self.sessions.begin() as session:
+            bound = await session.get(DedicatedExit, resource.id)
+            assert bound
+            bound.verified_at = datetime.now(UTC)
+        verified = await (await self.client.get(path, headers=self.admin)).json()
+        assert verified["plan_group_ids"] is None and verified["configured_group_ids"] == [target]
+        assert verified["identity"] == "not_prepared"
+        self.lookup.assert_not_awaited()
 
     async def diagnostics(self, service_id: str) -> dict:
         response = await self.client.get(

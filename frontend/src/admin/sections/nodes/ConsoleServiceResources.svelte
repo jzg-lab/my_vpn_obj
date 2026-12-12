@@ -15,6 +15,7 @@
     serviceId,
     routePrefix = "",
     service,
+    reportService,
     onOpenService,
   }: {
     api: ApiClient["api"];
@@ -22,6 +23,7 @@
     serviceId: string;
     routePrefix?: string;
     service?: UserService;
+    reportService?: UserService;
     onOpenService?: (serviceId: string) => void;
   } = $props();
   let resources = $state<ConsoleServiceResources | null>(null);
@@ -82,8 +84,14 @@
         ? "http://localhost/admin/services"
         : window.location.href}
     />
-    {#if !loading && resources.service_id === serviceId && resources.configured_group_ids.length}
-      {#key resources}<ServicePublication {resources} {api} {at} {routePrefix} />{/key}
+    {#if !loading && resources.service_id === serviceId}
+      {#key resources}<ServicePublication
+          service={reportService ?? service}
+          {resources}
+          {api}
+          {at}
+          {routePrefix}
+        />{/key}
     {/if}
   {/if}
 </section>

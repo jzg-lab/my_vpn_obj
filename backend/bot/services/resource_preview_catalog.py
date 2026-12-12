@@ -9,6 +9,7 @@ from bot.app.web.admin_console_resource_schemas import (
     ResourceCatalogProfileOut,
     ResourceHostPatch,
 )
+from bot.services.protocol_publication import protocol_options, protocol_type
 from bot.services.resource_preview_panel import (
     PreviewInventory,
     PreviewNode,
@@ -45,7 +46,7 @@ def _profile(profile: PreviewProfile) -> ResourceCatalogProfileOut:
             if tag in protocols or not isinstance(protocol, str):
                 protocols[tag] = None
                 continue
-            protocol = protocol.lower()
+            protocol = protocol_type(entry) or protocol.lower()
             protocols[tag] = (
                 protocol
                 if protocol
@@ -93,6 +94,7 @@ def build_resource_catalog(inventory: PreviewInventory) -> ConsoleResourceCatalo
         for host in sorted(inventory.hosts.rows, key=lambda item: item.uuid)
     ]
     return ConsoleResourceCatalogOut(
+        protocol_options=protocol_options(inventory),
         groups=[
             group_values(group)
             for group in sorted(inventory.groups.rows, key=lambda item: item.uuid)

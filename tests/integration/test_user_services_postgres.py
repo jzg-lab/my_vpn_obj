@@ -41,6 +41,7 @@ from db.migrator.chain_0118_resource_operations import _upgrade as upgrade_resou
 from db.migrator.chain_0119_account_operations import _upgrade as upgrade_account_operations
 from db.migrator.chain_0125_service_weekly_traffic import _upgrade as upgrade_weekly_traffic
 from db.migrator.chain_0126_service_plan_archive import _upgrade as upgrade_plan_archive
+from db.migrator.chain_0127_plan_squads import _upgrade as upgrade_plan_squads
 from db.models import Base, User
 from db.resource_operation_models import ResourceOperation
 from db.service_models import (
@@ -124,6 +125,8 @@ def scenario(run: Callable[[async_sessionmaker[AsyncSession]], Awaitable[None]])
                 await connection.run_sync(upgrade_weekly_traffic)
                 await connection.run_sync(upgrade_plan_archive)
                 await connection.run_sync(upgrade_plan_archive)
+                await connection.run_sync(upgrade_plan_squads)
+                await connection.run_sync(upgrade_plan_squads)
                 account_columns, access_columns = await connection.run_sync(
                     lambda conn: (
                         {
@@ -168,6 +171,7 @@ def scenario(run: Callable[[async_sessionmaker[AsyncSession]], Awaitable[None]])
                 for table, column in (
                     ("dedicated_exits", "hold_order_id"),
                     ("service_connections", "replacement_order_id"),
+                    ("service_connections", "pending_squad_sources"),
                     ("service_operation_executions", "replacement_progress"),
                 ):
                     assert (

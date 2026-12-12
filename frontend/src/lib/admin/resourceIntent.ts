@@ -38,6 +38,31 @@ export function resourceEndpoint(value: unknown): value is string {
 }
 const exact = (value: Record<string, unknown>, fields: string[]) =>
   Object.keys(value).every((key) => fields.includes(key));
+function validPublication(value: unknown) {
+  if (value == null) return true;
+  return (
+    record(value) &&
+    exact(value, [
+      "protocol",
+      "transport",
+      "node_id",
+      "group_id",
+      "transport_confirmed",
+      "certificate_expires_at",
+      "option_digest",
+    ]) &&
+    uuid(value.node_id) &&
+    uuid(value.group_id) &&
+    ((value.protocol === "vless" && value.transport === "tcp") ||
+      (value.protocol === "hy2" && value.transport === "udp")) &&
+    value.transport_confirmed === true &&
+    (value.certificate_expires_at === null ||
+      (typeof value.certificate_expires_at === "string" &&
+        Number.isFinite(Date.parse(value.certificate_expires_at)))) &&
+    typeof value.option_digest === "string" &&
+    /^[0-9a-f]{64}$/.test(value.option_digest)
+  );
+}
 export function validResourceChange(value: unknown): value is ResourceChange {
   if (!record(value)) return false;
   switch (value.operation) {
@@ -85,7 +110,9 @@ export function validResourceChange(value: unknown): value is ResourceChange {
       );
     case "host_create":
       return (
+        validPublication(value.publication) &&
         exact(value, [
+          "publication",
           "operation",
           "name",
           "address",
@@ -112,7 +139,8 @@ export function validResourceChange(value: unknown): value is ResourceChange {
       );
     case "host_update": {
       if (
-        !exact(value, ["operation", "target_id", "patch"]) ||
+        !validPublication(value.publication) ||
+        !exact(value, ["operation", "target_id", "patch", "publication"]) ||
         !uuid(value.target_id) ||
         !record(value.patch)
       )

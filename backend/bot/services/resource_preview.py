@@ -21,6 +21,7 @@ from bot.app.web.admin_console_resource_schemas import (
     ResourceSourceOut,
     ResourceValuesOut,
 )
+from bot.services.protocol_publication import publication_blockers
 from bot.services.resource_preview_authorizations import PreviewAuthorizations
 from bot.services.resource_preview_panel import PreviewInventory, digest
 from bot.services.resource_preview_values import (
@@ -320,6 +321,8 @@ def build_resource_preview(
                     if "inbound_id" in patch:
                         patch["inbound_ids"] = [patch.pop("inbound_id")]
                     proposed = ResourceValuesOut.model_validate({**current.model_dump(), **patch})
+        if isinstance(change, (ResourceHostChange, ResourceHostCreate)):
+            blockers.update(publication_blockers(inventory, change, current, proposed))
         for state in (current, proposed):
             if state is not None:
                 selected = {UUID(value) for value in state.group_ids}
@@ -437,7 +440,19 @@ def build_resource_preview(
             }
         )
     )
+    publication = (
+        change.publication if isinstance(change, (ResourceHostCreate, ResourceHostChange)) else None
+    )
     return ConsoleResourcePreviewOut(
+        publication_node_name=nodes[publication.node_id].name
+        if publication and publication.node_id in nodes
+        else None,
+        publication_group_name=next(
+            (group.name for group in inventory.groups.rows if group.uuid == publication.group_id),
+            None,
+        )
+        if publication
+        else None,
         change=change,
         current=current,
         proposed=proposed,

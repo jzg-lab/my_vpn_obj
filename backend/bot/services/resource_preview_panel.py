@@ -3,7 +3,7 @@
 import asyncio
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Literal
 from uuid import UUID
@@ -25,6 +25,10 @@ class PreviewNodeProfile(BaseModel):
 
 
 class PreviewNode(ResourceRef):
+    # Used by the guided publication check only. Do not invalidate unrelated previews.
+    isConnected: object = Field(default=None, exclude=True)
+    isConnecting: object = Field(default=None, exclude=True)
+    versions: object = Field(default=None, exclude=True)
     name: str
     isDisabled: StrictBool
     configProfile: PreviewNodeProfile
@@ -89,6 +93,7 @@ class PreviewSource[T: ResourceRef]:
     rows: list[T]
     source: ResourceSourceOut
     fingerprint: str
+    host_digests: dict[str, str] = field(default_factory=dict)
 
 
 @dataclass
@@ -171,6 +176,9 @@ async def _source[T: ResourceRef](
                 source=source, availability="available", observed_at=datetime.now(UTC)
             ),
             digest(raw),
+            {str(row.uuid): digest(item) for row, item in zip(rows, body, strict=True)}
+            if source == "hosts"
+            else {},
         )
     except (ValidationError, ValueError, TypeError, KeyError):
         unavailable.source.availability = "invalid"

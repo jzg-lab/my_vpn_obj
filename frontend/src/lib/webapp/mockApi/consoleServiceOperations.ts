@@ -7,6 +7,7 @@ import type {
   ServiceOperations,
   ServicePreflight,
 } from "$lib/admin/consoleServiceOperations";
+import { consoleResourceCatalogFixture } from "./consoleResourcePreview";
 import { jsonBody } from "../demoMockRuntime";
 
 export type ConsoleServiceOperationsDemoState = {
@@ -114,11 +115,48 @@ export function createConsoleServiceOperationsDemo() {
       return { ok: true, ...result };
     }
     const match = url.pathname.match(
-      /^\/admin\/console\/services\/([^/]+)\/(diagnostics|operations)(?:\/([^/]+)\/retry)?$/
+      /^\/admin\/console\/services\/([^/]+)\/(diagnostics|operations|publication)(?:\/([^/]+)\/retry)?$/
     );
     if (!match) return undefined;
     const service = [...state.services, ...state.archived].find((item) => item.id === match[1]);
     if (!service) return { ok: false, error: "service_not_found" };
+    if (match[2] === "publication" && !match[3] && method === "GET") {
+      const plan = state.plans.find((item) => item.id === service.plan_id);
+      const result: components["schemas"]["ConsoleServicePublicationOut"] = {
+        service_id: service.id,
+        service_revision: service.revision,
+        status: service.status,
+        resource_type: service.resource_type,
+        plan_id: service.plan_id,
+        plan_name: plan?.terms.name ?? null,
+        plan_revision: plan?.revision ?? null,
+        purchase_revision: service.plan_revision,
+        plan_group_ids: plan?.terms.squad_uuids ?? null,
+        configured_group_ids: plan?.terms.squad_uuids ?? [],
+        observed_group_ids: null,
+        identity: "unavailable",
+        remote_status: null,
+        terms_match: null,
+        sync_pending: service.sync_pending ?? false,
+        sync_error: service.sync_error,
+        sync_confirmed_at: service.sync_confirmed_at,
+        last_usage_sync_at: service.last_usage_sync_at,
+        used_bytes: service.used_bytes,
+        quota_bytes: service.quota_bytes,
+        expires_at: service.expires_at,
+        observed_at: now,
+        catalog: consoleResourceCatalogFixture(),
+        subscription: {
+          availability: "not_checked",
+          observed_at: null,
+          total: null,
+          duplicates: null,
+          unclassified: null,
+        },
+        data_plane_verified: false,
+      };
+      return { ok: true, ...result };
+    }
     if (match[2] === "diagnostics" && !match[3] && method === "GET") {
       const result: ServiceDiagnostics = {
         service_id: service.id,

@@ -764,6 +764,7 @@ async def run_onboarding(
                 "service_plan_quota_changes",
                 "service_operation_executions",
                 "resource_operations",
+                "account_operations",
             }
             await connection.run_sync(
                 lambda conn: Base.metadata.create_all(
@@ -787,6 +788,9 @@ async def run_onboarding(
                 pg.upgrade_exit_replacement,
                 upgrade_resources,
                 upgrade_account_operations,
+                pg.upgrade_weekly_traffic,
+                pg.upgrade_plan_archive,
+                pg.upgrade_plan_squads,
             ):
                 await connection.run_sync(migration)
         factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)

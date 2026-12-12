@@ -92,6 +92,7 @@ class PanelApiServiceLoggingTests(unittest.IsolatedAsyncioTestCase):
             "/nodes/node-id/actions/restart",
             "/hosts/host-id",
             "/internal-squads/group-id",
+            "/subscriptions/by-id/7",
             "/keygen/node",
             "users/user-id?token=fake-query-secret",
         ):
@@ -142,7 +143,12 @@ class PanelApiServiceLoggingTests(unittest.IsolatedAsyncioTestCase):
                                     self.assertNotIn("fake-private-key", str(result))
 
     async def test_sensitive_transport_exceptions_do_not_log_secrets(self) -> None:
-        for endpoint in ("/config-profiles/profile-id", "/nodes/node-id", "/users/user-id"):
+        for endpoint in (
+            "/config-profiles/profile-id",
+            "/nodes/node-id",
+            "/users/user-id",
+            "/subscriptions/by-id/7",
+        ):
             for error, status_code in (
                 (
                     aiohttp.ClientConnectorError(

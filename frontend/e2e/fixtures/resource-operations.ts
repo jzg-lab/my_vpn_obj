@@ -1,6 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { createApiClient, unwrap } from "../../src/lib/webapp/publicApi";
+import {
+  diagnosticsFixture,
+  operationsFixture,
+} from "../../src/lib/admin/consoleServiceOperationsFixtures";
 import { resolveLocaleKey } from "../../src/lib/webapp/constants";
 import {
   consoleServiceResourcesFixture,
@@ -52,6 +56,7 @@ export async function installResources(page: Page, language: Language) {
     unexpected: [] as string[],
     fail: "" as "" | "reject" | "after" | "evidence" | "retry",
     drift: false,
+    unclassifiedOnly: false,
     available: true,
   };
   const row = async () => {
@@ -76,6 +81,65 @@ export async function installResources(page: Page, language: Language) {
     trace.calls.push({ path, method, body });
     const reply = (value: unknown, status = 200) =>
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(value) });
+    const serviceId = consoleNodeServiceFixture.service.id;
+    const serviceBase = `/admin/console/services/${serviceId}`;
+    if (path === serviceBase + "/diagnostics")
+      return reply({
+        ok: true,
+        ...diagnosticsFixture,
+        service_id: serviceId,
+        service_revision: consoleNodeServiceFixture.service.revision,
+        user_id: consoleNodeServiceFixture.service.user_id,
+      });
+    if (path.split("?")[0] === serviceBase + "/operations")
+      return reply({
+        ok: true,
+        ...operationsFixture,
+        service_id: serviceId,
+        service_revision: consoleNodeServiceFixture.service.revision,
+        operations: [],
+        total: 0,
+      });
+    if (path === `/admin/console/services/${consoleNodeServiceFixture.service.id}/publication`) {
+      const groupIds = [catalog.groups[0].id];
+      const service = consoleNodeServiceFixture.service;
+      return reply({
+        ok: true,
+        service_id: service.id,
+        service_revision: service.revision,
+        status: service.status,
+        plan_id: service.plan_id,
+        plan_name: service.name,
+        plan_revision: service.plan_revision,
+        purchase_revision: service.plan_revision,
+        resource_type: "shared",
+        plan_group_ids: groupIds,
+        configured_group_ids: groupIds,
+        observed_group_ids: groupIds,
+        identity: "confirmed",
+        remote_status: "ACTIVE",
+        terms_match: true,
+        sync_pending: false,
+        sync_error: null,
+        sync_confirmed_at: catalog.observed_at,
+        last_usage_sync_at: catalog.observed_at,
+        used_bytes: service.used_bytes,
+        quota_bytes: service.quota_bytes,
+        expires_at: service.expires_at,
+        observed_at: catalog.observed_at,
+        catalog,
+        subscription: {
+          availability: "available",
+          observed_at: catalog.observed_at,
+          total: trace.unclassifiedOnly ? 4 : 1,
+          matched_host_ids: trace.unclassifiedOnly ? [] : [catalog.hosts[0].id],
+          renamed_host_ids: [],
+          duplicates: 0,
+          unclassified: trace.unclassifiedOnly ? 4 : 0,
+        },
+        data_plane_verified: false,
+      });
+    }
     if (path === "/admin/console/resources/catalog")
       return reply({ ok: true, ...catalog, execution_available: trace.available });
     if (
@@ -109,6 +173,13 @@ export async function installResources(page: Page, language: Language) {
         const permission = catalog.permissions?.find(
           (item) => item.operation === String((body.change as { operation?: string })?.operation)
         );
+        const check = (body.change as { publication?: { group_id: string; node_id: string } })
+          ?.publication;
+        if (check)
+          Object.assign(response, {
+            publication_group_name: catalog.groups.find((g) => g.id === check.group_id)?.name,
+            publication_node_name: catalog.nodes.find((n) => n.id === check.node_id)?.name,
+          });
         if (permission) Object.assign(response, { permission });
         response.execution_available = trace.available && permission?.status !== "missing";
       }
@@ -159,6 +230,7 @@ export async function installResources(page: Page, language: Language) {
                     },
                   };
                 if (
+                  !pathname.startsWith(`/admin/console/services/${service.service.id}/`) &&
                   !pathname.startsWith("/admin/console/resources/") &&
                   pathname !== "/admin/console/nodes/onboarding/deployment"
                 )

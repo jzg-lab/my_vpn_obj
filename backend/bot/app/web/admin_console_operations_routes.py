@@ -18,6 +18,7 @@ from bot.app.web.admin_console_operations_schemas import (
     ConsoleServiceRetryBody,
     ConsoleServiceRetryOut,
 )
+from bot.app.web.admin_service_publication_schemas import ConsoleServicePublicationOut
 from bot.app.web.context import get_panel_service, get_session_factory
 from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.route_contracts import (
@@ -28,6 +29,8 @@ from bot.app.web.route_contracts import (
 )
 from bot.services.service_diagnostics import service_diagnostics
 from bot.services.service_preflight import service_preflight
+from bot.services.service_publication import publication_context, service_publication
+from db.dal.admin_console_nodes_dal import read_service_resources
 from db.dal.service_operations_dal import (
     list_operation_records,
     retry_block_reason,
@@ -35,7 +38,13 @@ from db.dal.service_operations_dal import (
 )
 from db.dal.user_services_dal import ServiceConflict
 from db.models import User
-from db.service_models import DedicatedExit, ServiceConnection, ServiceOrder, UserService
+from db.service_models import (
+    DedicatedExit,
+    ServiceConnection,
+    ServiceOrder,
+    ServicePlan,
+    UserService,
+)
 
 _PREFLIGHT_READER = web.AppKey("console_preflight_inventory", NodeInventoryReader)
 
@@ -58,6 +67,34 @@ async def admin_console_service_preflight_route(request: web.Request) -> web.Res
     async with get_session_factory(request)() as session:
         result = await service_preflight(session, body, inventory)
     return _private(_ok(result.model_dump(mode="json")))
+
+
+async def admin_console_service_publication_route(request: web.Request) -> web.Response:
+    _require_admin_user_id(request)
+    service_id = request.match_info["service_id"]
+    if re.fullmatch(r"[0-9a-f]{32}", service_id) is None or request.query:
+        return _private(_error(400, "invalid_service_diagnostics_query"))
+    sessions = get_session_factory(request)
+    async with sessions() as session:
+        rows = await read_service_resources(session, service_id=service_id)
+        if not rows:
+            return _private(_error(404, "service_not_found"))
+        if len(rows) != 1:
+            return _private(_error(409, "service_revision_changed"))
+        plan = await session.get(ServicePlan, rows[0][0].plan_id)
+        context = publication_context(rows[0], plan)
+    report = await service_publication(rows[0], plan, get_panel_service(request))
+    async with sessions() as session:
+        current = await read_service_resources(session, service_id=service_id)
+        if (
+            len(current) != 1
+            or publication_context(
+                current[0], await session.get(ServicePlan, current[0][0].plan_id)
+            )
+            != context
+        ):
+            return _private(_error(409, "service_revision_changed"))
+    return _private(_ok(report.model_dump(mode="json")))
 
 
 async def admin_console_service_diagnostics_route(request: web.Request) -> web.Response:
@@ -167,6 +204,7 @@ def setup_admin_console_operations_routes(app: web.Application) -> None:
             ConsoleServicePreflightOut,
             ConsoleServicePreflightBody,
         ),
+        (admin_console_service_publication_route, ConsoleServicePublicationOut, None),
         (admin_console_service_diagnostics_route, ConsoleServiceDiagnosticsOut, None),
         (admin_console_service_operations_route, ConsoleServiceOperationsOut, None),
         (admin_console_service_retry_route, ConsoleServiceRetryOut, ConsoleServiceRetryBody),
@@ -182,6 +220,10 @@ def setup_admin_console_operations_routes(app: web.Application) -> None:
         )
     app.router.add_post(
         "/api/admin/console/service-preflight", admin_console_service_preflight_route
+    )
+    app.router.add_get(
+        "/api/admin/console/services/{service_id}/publication",
+        admin_console_service_publication_route,
     )
     app.router.add_get(
         "/api/admin/console/services/{service_id}/diagnostics",

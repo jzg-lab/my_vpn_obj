@@ -1661,6 +1661,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/console/services/{service_id}/publication": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 核对单份服务的模板、面板授权和订阅线路 */
+    get: operations["get_admin_console_service_publication_route"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/console/services/{service_id}/resources": {
     parameters: {
       query?: never;
@@ -11223,6 +11240,8 @@ export interface components {
       permissions?: components["schemas"]["ResourcePermissionOut"][];
       /** Profiles */
       profiles: components["schemas"]["ResourceCatalogProfileOut"][];
+      /** Protocol Options */
+      protocol_options?: components["schemas"]["ProtocolOptionOut"][];
       /**
        * Reviewed Panel Version
        * @default 3.4.5
@@ -11384,6 +11403,10 @@ export interface components {
       permission: components["schemas"]["ResourcePermissionOut"] | null;
       possible_reload: components["schemas"]["ResourceImpactOut"];
       proposed: components["schemas"]["ResourceValuesOut"] | null;
+      /** Publication Group Name */
+      publication_group_name?: string | null;
+      /** Publication Node Name */
+      publication_node_name?: string | null;
       /**
        * Recovery
        * @enum {string}
@@ -11635,6 +11658,82 @@ export interface components {
       terms: components["schemas"]["ServicePlanTerms"] | null;
       /** User Id */
       user_id: number;
+    };
+    /** ConsoleServicePublicationOut */
+    ConsoleServicePublicationOut: {
+      catalog: components["schemas"]["ConsoleResourceCatalogOut"];
+      /** Configured Group Ids */
+      configured_group_ids: string[];
+      /**
+       * Data Plane Verified
+       * @default false
+       * @constant
+       */
+      data_plane_verified: false;
+      /**
+       * Expires At
+       * Format: date-time
+       */
+      expires_at: string;
+      /**
+       * Identity
+       * @enum {string}
+       */
+      identity: "confirmed" | "conflict" | "missing" | "unavailable" | "not_prepared" | "revoked";
+      /** Last Usage Sync At */
+      last_usage_sync_at: string | null;
+      /**
+       * Observed At
+       * Format: date-time
+       */
+      observed_at: string;
+      /**
+       * Observed Group Ids
+       * @default null
+       */
+      observed_group_ids: string[] | null;
+      /** Plan Group Ids */
+      plan_group_ids: string[] | null;
+      /** Plan Id */
+      plan_id: string;
+      /** Plan Name */
+      plan_name: string | null;
+      /** Plan Revision */
+      plan_revision: number | null;
+      /** Purchase Revision */
+      purchase_revision: number;
+      /** Quota Bytes */
+      quota_bytes: number;
+      /**
+       * Remote Status
+       * @default null
+       */
+      remote_status: ("ACTIVE" | "DISABLED" | "EXPIRED" | "LIMITED") | null;
+      /**
+       * Resource Type
+       * @enum {string}
+       */
+      resource_type: "shared" | "dedicated";
+      /** Service Id */
+      service_id: string;
+      /** Service Revision */
+      service_revision: number;
+      /** Status */
+      status: string;
+      subscription: components["schemas"]["SubscriptionLinesOut"];
+      /** Sync Confirmed At */
+      sync_confirmed_at: string | null;
+      /** Sync Error */
+      sync_error: string | null;
+      /** Sync Pending */
+      sync_pending: boolean;
+      /**
+       * Terms Match
+       * @default null
+       */
+      terms_match: boolean | null;
+      /** Used Bytes */
+      used_bytes: number;
     };
     /** ConsoleServiceRemoteObservationOut */
     ConsoleServiceRemoteObservationOut: {
@@ -14443,6 +14542,76 @@ export interface components {
        */
       valid_until: string | null;
     };
+    /** ProtocolOptionOut */
+    ProtocolOptionOut: {
+      /** Blockers */
+      blockers: string[];
+      /** Core Version */
+      core_version: string | null;
+      /** Group Ids */
+      group_ids: string[];
+      /** Host Ids */
+      host_ids: string[];
+      /** Inbound Id */
+      inbound_id: string;
+      /** Node Id */
+      node_id: string;
+      /** Node Version */
+      node_version: string | null;
+      /** Option Digest */
+      option_digest: string;
+      /** Profile Id */
+      profile_id: string;
+      /**
+       * Protocol
+       * @enum {string}
+       */
+      protocol: "vless" | "hy2";
+      /**
+       * Security
+       * @enum {string}
+       */
+      security: "tls" | "reality" | "none" | "unknown";
+      /** Shared Node Ids */
+      shared_node_ids: string[];
+      /**
+       * Transport
+       * @enum {string}
+       */
+      transport: "tcp" | "udp";
+    };
+    /**
+     * ProtocolPublication
+     * @description 管理员对单个已配置入站的发布条件所作的确认。
+     */
+    ProtocolPublication: {
+      /** Certificate Expires At */
+      certificate_expires_at: string | null;
+      /**
+       * Group Id
+       * Format: uuid
+       */
+      group_id: string;
+      /**
+       * Node Id
+       * Format: uuid
+       */
+      node_id: string;
+      /** Option Digest */
+      option_digest: string;
+      /**
+       * Protocol
+       * @enum {string}
+       */
+      protocol: "vless" | "hy2";
+      /**
+       * Transport
+       * @enum {string}
+       */
+      transport: "tcp" | "udp";
+      /** Transport Confirmed */
+      transport_confirmed: boolean;
+    };
     /** ProviderCurrencySupportOut */
     ProviderCurrencySupportOut: {
       /** Accepts Any Currency */
@@ -14917,6 +15086,7 @@ export interface components {
        */
       operation: "host_update";
       patch: components["schemas"]["ResourceHostPatch"];
+      publication?: components["schemas"]["ProtocolPublication"] | null;
       /**
        * Target Id
        * Format: uuid
@@ -14959,6 +15129,7 @@ export interface components {
        * Format: uuid
        */
       profile_id: string;
+      publication?: components["schemas"]["ProtocolPublication"] | null;
     };
     /** ResourceHostDelete */
     ResourceHostDelete: {
@@ -15121,6 +15292,8 @@ export interface components {
        * Format: date-time
        */
       observed_at: string;
+      /** Publication Digest */
+      publication_digest?: string | null;
       /**
        * Restart
        * @enum {string}
@@ -15584,6 +15757,46 @@ export interface components {
        * @default null
        */
       source: string | null;
+    };
+    /** SubscriptionLinesOut */
+    SubscriptionLinesOut: {
+      /**
+       * Availability
+       * @default not_checked
+       * @enum {string}
+       */
+      availability:
+        | "available"
+        | "restricted"
+        | "unavailable"
+        | "unsupported"
+        | "conflict"
+        | "not_checked"
+        | "denied";
+      /**
+       * Duplicates
+       * @default null
+       */
+      duplicates: number | null;
+      /** Matched Host Ids */
+      matched_host_ids?: string[];
+      /**
+       * Observed At
+       * @default null
+       */
+      observed_at: string | null;
+      /** Renamed Host Ids */
+      renamed_host_ids?: string[];
+      /**
+       * Total
+       * @default null
+       */
+      total: number | null;
+      /**
+       * Unclassified
+       * @default null
+       */
+      unclassified: number | null;
     };
     /**
      * SupportCountsOut
@@ -20419,6 +20632,31 @@ export interface operations {
             /** @constant */
             ok: true;
           } & components["schemas"]["ConsoleServiceRetryOut"];
+        };
+      };
+    };
+  };
+  get_admin_console_service_publication_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        service_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON 响应 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["ConsoleServicePublicationOut"];
         };
       };
     };

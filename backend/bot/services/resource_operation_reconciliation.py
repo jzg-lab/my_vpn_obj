@@ -185,6 +185,8 @@ async def observe_resource_operation(
         host = next((item for item in inventory.hosts.rows if item.uuid == identity), None)
         if host:
             values = host_values(host, blockers)
+            if row.request.get("publication"):
+                observation.publication_digest = inventory.hosts.host_digests.get(target)
     if blockers:
         return observation
     observation.values = values

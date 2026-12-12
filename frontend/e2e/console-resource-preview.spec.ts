@@ -146,10 +146,15 @@ async function installResourcePreviewApi(
                     ? removal
                     : requestedChange.operation === "group_inbounds" ||
                         requestedChange.operation === "host_update"
-                      ? ((await props.api("/admin/console/resources/preview", {
-                          method: "POST",
-                          body: JSON.stringify({ change: requestedChange }),
-                        })) as Preview)
+                      ? {
+                          ...((await props.api("/admin/console/resources/preview", {
+                            method: "POST",
+                            body: JSON.stringify({ change: requestedChange }),
+                          })) as Preview),
+                          // These draft cases exercise read-only previews. The general demo also
+                          // serves writable operations, whose buttons enable after storage loads.
+                          execution_available: false,
+                        }
                       : {
                           ...preview,
                           change: requestedChange,
@@ -681,6 +686,7 @@ for (const width of [1440, 390]) {
       await firstInbound.uncheck();
       await expect(dialog).toContainText(text("console_draft_empty_inbounds"));
       await dialog.getByRole("button", { name: text("save"), exact: true }).click();
+      await expect(dialog).toContainText(text("resource_read_only"));
       await expect(dialog.getByRole("button", { name: text("group_confirm_save") })).toBeDisabled();
       await firstInbound.check();
       await expect(confirmation).toHaveCount(0);

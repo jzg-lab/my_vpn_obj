@@ -3,6 +3,18 @@ import type { ResourcePreview } from "./resourcePreview";
 
 const blockerKeys = new Map<string, string>(
   Object.entries({
+    protocol_node_offline: "protocol_node_offline",
+    protocol_version_unknown: "protocol_version_unknown",
+    protocol_transport: "protocol_transport",
+    protocol_security: "protocol_security",
+    protocol_group_missing: "protocol_group_missing",
+    protocol_changed: "protocol_changed",
+    protocol_certificate: "protocol_certificate",
+    protocol_hidden: "protocol_hidden",
+    protocol_scope: "protocol_scope",
+    protocol_shared_host: "protocol_shared_host",
+    protocol_region_hint: "protocol_region_hint",
+    protocol_duplicate: "protocol_duplicate",
     resource_create_conflict: "resource_block_create_conflict",
     sources_changed_during_read: "resource_ops_error_changed",
     protected_group: "resource_block_protected_group",

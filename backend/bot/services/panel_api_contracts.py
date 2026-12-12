@@ -70,6 +70,7 @@ class PanelApiOperation(StrEnum):
     USER_DELETE = "users.delete"
     USER_REVOKE = "users.revoke"
     USER_RESET_TRAFFIC = "users.reset-traffic"
+    SUBSCRIPTION_BY_ID = "subscriptions.by-id"
     SUBSCRIPTION_CONFIG_RESOLVED = "subscription.config.resolved"
     SUBSCRIPTION_PAGE_CONFIG_LIST = "subscription-page-config.list"
     SUBSCRIPTION_PAGE_CONFIG_GET = "subscription-page-config.get"
@@ -358,6 +359,16 @@ PANEL_API_OPERATION_CONTRACTS: tuple[PanelApiOperationContract, ...] = (
         identity_sensitive=True,
         compatibility_note="Path identity follows the UUID/numeric-id generation.",
         coverage=WRITE_COVERAGE,
+    ),
+    _contract(
+        PanelApiOperation.SUBSCRIPTION_BY_ID,
+        "GET",
+        "/subscriptions/by-id/{userId}",
+        "/subscriptions/by-id",
+        generations=RW3_ONLY,
+        identity_sensitive=True,
+        compatibility_note="3.x payload selects numeric userIds.",
+        coverage=(PanelApiCoverage.UNIT,),
     ),
     _contract(
         PanelApiOperation.SUBSCRIPTION_CONFIG_RESOLVED,

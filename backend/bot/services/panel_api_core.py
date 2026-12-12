@@ -471,7 +471,14 @@ class PanelApiCoreMixin:
         # or arbitrary protocol options, so field-by-field redaction is unsafe.
         sensitive_config_request = any(
             path == prefix or path.startswith(prefix + "/")
-            for prefix in ("/config-profiles", "/nodes", "/hosts", "/internal-squads", "/keygen")
+            for prefix in (
+                "/config-profiles",
+                "/nodes",
+                "/hosts",
+                "/internal-squads",
+                "/keygen",
+                "/subscriptions/by-id",
+            )
         )
         sensitive_request = path.startswith("/users") or sensitive_config_request
         if json_payload_for_log and not sensitive_request:

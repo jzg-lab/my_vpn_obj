@@ -7,6 +7,7 @@ from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import (
+    AwareDatetime,
     ConfigDict,
     Field,
     StrictBool,
@@ -100,7 +101,38 @@ class ResourceHostPatch(ResourceBody):
         return self
 
 
+class ProtocolPublication(ResourceBody):
+    """管理员对单个已配置入站的发布条件所作的确认。"""
+
+    node_id: UUID
+    group_id: UUID
+    protocol: Literal["vless", "hy2"]
+    transport: Literal["tcp", "udp"]
+    transport_confirmed: StrictBool
+    certificate_expires_at: AwareDatetime | None
+    option_digest: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
+class ProtocolOptionOut(HttpResponseModel):
+    node_id: str
+    profile_id: str
+    inbound_id: str
+    protocol: Literal["vless", "hy2"]
+    transport: Literal["tcp", "udp"]
+    security: Literal["tls", "reality", "none", "unknown"]
+    node_version: str | None
+    core_version: str | None
+    shared_node_ids: list[str]
+    group_ids: list[str]
+    host_ids: list[str]
+    blockers: list[str]
+    option_digest: str
+
+
 class ResourceHostChange(ResourceBody):
+    publication: ProtocolPublication | None = Field(
+        default_factory=lambda: None, exclude_if=lambda v: v is None
+    )
     operation: Literal["host_update"]
     target_id: UUID
     patch: ResourceHostPatch
@@ -153,6 +185,9 @@ class ResourceNodeCreate(ResourceBody):
 
 
 class ResourceHostCreate(ResourceBody):
+    publication: ProtocolPublication | None = Field(
+        default_factory=lambda: None, exclude_if=lambda v: v is None
+    )
     operation: Literal["host_create"]
     name: str = Field(min_length=1, max_length=100)
     profile_id: UUID
@@ -167,7 +202,9 @@ class ResourceHostCreate(ResourceBody):
 
     @model_validator(mode="after")
     def checked_host(self) -> Self:
-        ResourceHostPatch.model_validate(self.model_dump(exclude={"operation", "name"}))
+        ResourceHostPatch.model_validate(
+            self.model_dump(exclude={"operation", "name", "publication"})
+        )
         self.node_ids = sorted(self.node_ids)
         self.group_ids = sorted(self.group_ids)
         return self
@@ -266,6 +303,7 @@ class ResourcePermissionOut(HttpResponseModel):
 class ConsoleResourceCatalogOut(HttpResponseModel):
     """仅用于生成草稿的资源目录，不包含服务影响确认或执行授权。"""
 
+    protocol_options: list[ProtocolOptionOut] = Field(default_factory=list)
     permissions: list[ResourcePermissionOut] = Field(default_factory=list)
 
     groups: list[ResourceValuesOut]
@@ -288,6 +326,12 @@ class ConsoleResourceCatalogOut(HttpResponseModel):
 
 
 class ConsoleResourcePreviewOut(HttpResponseModel):
+    publication_node_name: str | None = Field(
+        default_factory=lambda: None, exclude_if=lambda v: v is None
+    )
+    publication_group_name: str | None = Field(
+        default_factory=lambda: None, exclude_if=lambda v: v is None
+    )
     permission: ResourcePermissionOut | None = None
     change: ResourceChange
     current: ResourceValuesOut | None

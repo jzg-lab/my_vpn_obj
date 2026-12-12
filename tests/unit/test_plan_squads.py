@@ -1,5 +1,6 @@
 """A shared plan edit changes live access while retaining purchase history."""
 
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import pytest
@@ -63,6 +64,47 @@ class PlanSquadTests(ServiceChangeTestCase):
                 )
             saved = await session.get(ServiceOrder, order.id)
             assert saved and saved.snapshot == order.snapshot
+
+    async def test_edit_keeps_a_paused_service_paused_and_another_plan_untouched(self) -> None:
+        service, order, _ = await self.activate()
+        other, _, _ = await self.activate("different-plan")
+        panel, remote = await self.prepare(service, ready=True)
+        await self.change(service, action="pause")
+        await self.edit([A, B])
+        confirmed = await self.sync(service, panel)
+        assert remote["status"] == "DISABLED"
+        assert remote["activeInternalSquads"] == [A, B]
+        assert not confirmed.sync_pending
+        assert all(
+            call.args[1] is False for call in panel.update_user_status_on_panel.await_args_list
+        )
+        async with self.sessions() as session:
+            current = await session.get(UserService, service.id)
+            unchanged = await session.get(UserService, other.id)
+            original = await session.get(ServiceOrder, order.id)
+            assert current and current.desired_status == "paused"
+            assert unchanged and unchanged.user_id == current.user_id
+            assert unchanged.revision == other.revision and unchanged.terms == other.terms
+            assert original and original.snapshot == order.snapshot
+
+    async def test_expired_service_never_reenabled_by_group_sync(self) -> None:
+        service, _, _ = await self.activate()
+        panel, remote = await self.prepare(service, ready=True)
+        expiry = datetime.now(UTC) - timedelta(days=1)
+        async with self.sessions.begin() as session:
+            current = await session.get(UserService, service.id)
+            assert current
+            current.starts_at = expiry - timedelta(days=30)
+            current.expires_at = expiry
+        remote.update(status="EXPIRED", expireAt=expiry.isoformat())
+        await self.edit([B])
+        await self.sync(service, panel)
+        assert remote["activeInternalSquads"] == [B]
+        assert remote["status"] in {"EXPIRED", "DISABLED"}
+        assert all(
+            call.args[1] is False for call in panel.update_user_status_on_panel.await_args_list
+        )
+        assert remote["expireAt"] == expiry.isoformat()
 
     async def test_rechecks_preview_and_never_claims_unknown_groups(self) -> None:
         stale = impact_signature([], 10000, [A, B])
