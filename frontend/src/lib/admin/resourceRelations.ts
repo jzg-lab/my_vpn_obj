@@ -23,11 +23,11 @@ export function resourceRelations(catalog: ResourceCatalog, resource: CatalogRes
           (resource.node_ids !== undefined &&
             (!resource.node_ids.length || resource.node_ids.includes(node.id))))
     );
-    const matchingHosts = hosts.filter(
+    const candidates = hosts.filter(
+      (host) => resolved && host.inbound_ids.includes(id) && host.profile_id === profile?.id
+    );
+    const matchingHosts = candidates.filter(
       (host) =>
-        resolved &&
-        host.inbound_ids.includes(id) &&
-        host.profile_id === profile?.id &&
         host.group_ids !== undefined &&
         (host.group_mode === "ALLOW_ONLY"
           ? host.group_ids?.includes(resource.id)
@@ -48,6 +48,8 @@ export function resourceRelations(catalog: ResourceCatalog, resource: CatalogRes
       inbound,
       resolved,
       nodes: matchingNodes,
+      withheld:
+        resource.kind === "group" ? candidates.filter((host) => !matchingHosts.includes(host)) : [],
       peers: resource.kind === "group" ? matchingHosts : matchingGroups,
     };
   });
@@ -67,7 +69,16 @@ export function resourceRelations(catalog: ResourceCatalog, resource: CatalogRes
     !hosts.some(
       (host) => host.inbound_ids.some((id) => resource.inbound_ids.includes(id)) && !validHost(host)
     );
-  return { branches, nodes: related("nodes"), peers: related("peers"), complete };
+  const peers = related("peers");
+  const published =
+    resource.kind === "group" &&
+    complete &&
+    peers.every(
+      (host) => typeof host.is_hidden === "boolean" && typeof host.is_disabled === "boolean"
+    )
+      ? peers.filter((host) => !host.is_hidden && !host.is_disabled)
+      : null;
+  return { branches, nodes: related("nodes"), peers, complete, published };
 
   function validHost(host: CatalogResource) {
     return (
@@ -84,4 +95,67 @@ export function resourceRelations(catalog: ResourceCatalog, resource: CatalogRes
       )
     );
   }
+}
+
+export function publicationChanges(
+  catalog: ResourceCatalog,
+  proposed: ResourceCatalog["hosts"][number]
+) {
+  if (
+    proposed.kind !== "host" ||
+    !proposed.id ||
+    !catalog.hosts.some((host) => host.id === proposed.id)
+  )
+    return [];
+  const next = {
+    ...catalog,
+    hosts: catalog.hosts.map((host) => (host.id === proposed.id ? proposed : host)),
+  };
+  return catalog.groups.flatMap((group) => {
+    if (
+      !group.id ||
+      !group.inbound_ids.some(
+        (id) =>
+          proposed.inbound_ids.includes(id) ||
+          catalog.hosts.find((host) => host.id === proposed.id)?.inbound_ids.includes(id)
+      )
+    )
+      return [];
+    const target = { ...group, id: group.id };
+    const before = resourceRelations(catalog, target).published;
+    const after = resourceRelations(next, target).published;
+    if (!before || !after || ![...before, ...after].some((host) => host.id === proposed.id))
+      return [];
+    return [{ id: group.id, name: group.name, before: before.length, after: after.length }];
+  });
+}
+
+export function servicePublication(catalog: ResourceCatalog, groupIds: string[]) {
+  const visible = new Map<string, CatalogResource>();
+  const omitted = new Map<string, { host: CatalogResource; reason: string }>();
+  const empty = new Set<string>();
+  for (const id of new Set(groupIds)) {
+    const group = catalog.groups.find((item) => item.id === id);
+    if (!group) return null;
+    const result = resourceRelations(catalog, { ...group, id });
+    if (!result.published) return null;
+    for (const host of result.published) visible.set(host.id, host);
+    for (const branch of result.branches) {
+      if (!branch.peers.length && !branch.withheld.length)
+        empty.add(branch.inbound?.tag ?? branch.id);
+      for (const host of branch.withheld)
+        omitted.set(host.id, {
+          host,
+          reason: host.group_mode === "ALLOW_ONLY" ? "publish_allow" : "publish_exclude",
+        });
+      for (const host of branch.peers)
+        if (host.is_disabled || host.is_hidden)
+          omitted.set(host.id, {
+            host,
+            reason: host.is_disabled ? "console_rel_disabled" : "console_rel_hidden",
+          });
+    }
+  }
+  for (const id of visible.keys()) omitted.delete(id);
+  return { visible: [...visible.values()], omitted: [...omitted.values()], empty: [...empty] };
 }

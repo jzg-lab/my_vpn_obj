@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { publicationChanges } from "$lib/admin/resourceRelations";
   import Dialog from "$components/ui/dialog.svelte";
   import { Checkbox, Input } from "$components/ui/index.js";
   import { AdminButton, AdminField, AdminSelect } from "$components/patterns/admin/index.js";
@@ -197,6 +198,10 @@
               oninput={(event) => hostPatch({ name: event.currentTarget.value })}
             />
           </AdminField>
+          <p>{at("publish_naming")}</p>
+          {#if catalog.hosts.some((item) => item.id !== target.id && item.name === host.name.trim())}
+            <p role="alert">{at("publish_duplicate")}</p>
+          {/if}
           <AdminField label={at("console_catalog_endpoint")}
             ><Input
               value={host.address ?? resource?.address ?? ""}
@@ -323,6 +328,16 @@
         </p>{/if}
       {#if $draft.preview}
         {@const result = $draft.preview}
+        {#if catalog && result.proposed?.kind === "host" && result.coverage === "complete"}
+          {@const changes = publicationChanges(catalog, result.proposed)}
+          {#if changes.length}
+            <strong>{at("publish_total")}</strong>
+            {#each changes as item (item.id)}
+              <p data-publication={item.id}>{item.name} · {item.before} → {item.after}</p>
+            {/each}
+            <p>{at("publish_hint")}</p>
+          {/if}
+        {/if}
         {#snippet evidence()}
           <ConsoleResourcePreviewResult
             preview={result}

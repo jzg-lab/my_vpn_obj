@@ -93,6 +93,7 @@ export default defineConfig({
             { label: '原架构调查', slug: 'archive/architecture-assessment-20261024' },
             { label: '需求基线', slug: 'reference/requirements' },
             { label: '统一管理台实施指南', slug: 'reference/admin-console-guide' },
+            { label: 'Remnawave 管理功能整合计划书', slug: 'reference/remnawave-integration-plan' },
             { label: '信息展示实施方案', slug: 'reference/information-experience-plan' },
             { label: '产品设计', slug: 'reference/product-design' },
             { label: '架构评估', slug: 'reference/architecture-assessment' },

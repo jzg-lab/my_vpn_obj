@@ -11153,6 +11153,8 @@ export interface components {
       observed_at: string;
       /** Observed Panel Version */
       observed_panel_version: string | null;
+      /** Permissions */
+      permissions?: components["schemas"]["ResourcePermissionOut"][];
       /** Profiles */
       profiles: components["schemas"]["ResourceCatalogProfileOut"][];
       /**
@@ -11312,6 +11314,8 @@ export interface components {
       observed_at: string;
       /** Observed Panel Version */
       observed_panel_version: string | null;
+      /** @default null */
+      permission: components["schemas"]["ResourcePermissionOut"] | null;
       possible_reload: components["schemas"]["ResourceImpactOut"];
       proposed: components["schemas"]["ResourceValuesOut"] | null;
       /**
@@ -15060,6 +15064,28 @@ export interface components {
     };
     /** @enum {string} */
     ResourceOperationStatus: "pending" | "unknown" | "failed" | "succeeded" | "superseded";
+    /** ResourcePermissionOut */
+    ResourcePermissionOut: {
+      /**
+       * Last Attempt At
+       * @default null
+       */
+      last_attempt_at: string | null;
+      /**
+       * Last Result
+       * @default null
+       */
+      last_result: ("accepted" | "rejected" | "unknown") | null;
+      /** Operation */
+      operation: string;
+      /** Scope */
+      scope: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "verified" | "declared" | "missing" | "unknown" | "dry_run" | "unsupported";
+    };
     /** ResourceSourceOut */
     ResourceSourceOut: {
       /**

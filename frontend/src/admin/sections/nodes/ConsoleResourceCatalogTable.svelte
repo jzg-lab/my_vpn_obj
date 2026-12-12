@@ -1,15 +1,18 @@
 <script lang="ts">
   import { AdminEntityLink, AdminTable } from "$components/patterns/admin";
   import GroupActions from "./GroupActions.svelte";
-  import type { CatalogResource, ResourceKind } from "$lib/admin/consoleResources";
+  import { resourceRelations } from "$lib/admin/resourceRelations";
+  import type { CatalogResource, ResourceKind, ResourceCatalog } from "$lib/admin/consoleResources";
   import type { ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
   let {
+    catalog,
     rows,
     kind,
     at,
     onOpen,
     onEditGroup,
   }: {
+    catalog: ResourceCatalog;
     rows: CatalogResource[];
     kind: ResourceKind;
     at: ConsoleNodesTranslate;
@@ -38,6 +41,10 @@
               title={at("console_catalog_detail")}
               onclick={() => onOpen(row.id)}
             />
+            {#if kind === "group"}<p>
+                {at("publish_total")} · {resourceRelations(catalog, row).published?.length ??
+                  at("console_unknown")}
+              </p>{/if}
           </td>
           <td data-label={at("console_nodes_inbounds")}
             >{row.inbound_ids.join(", ") || at("console_resource_none")}</td

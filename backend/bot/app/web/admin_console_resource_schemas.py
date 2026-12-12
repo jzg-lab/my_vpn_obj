@@ -251,8 +251,18 @@ class ResourceCatalogProfileOut(HttpResponseModel):
     config_digest: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+class ResourcePermissionOut(HttpResponseModel):
+    operation: str
+    scope: str
+    status: Literal["verified", "declared", "missing", "unknown", "dry_run", "unsupported"]
+    last_result: Literal["accepted", "rejected", "unknown"] | None = None
+    last_attempt_at: datetime | None = None
+
+
 class ConsoleResourceCatalogOut(HttpResponseModel):
     """仅用于生成草稿的资源目录，不包含服务影响确认或执行授权。"""
+
+    permissions: list[ResourcePermissionOut] = Field(default_factory=list)
 
     groups: list[ResourceValuesOut]
     profiles: list[ResourceCatalogProfileOut]
@@ -271,6 +281,7 @@ class ConsoleResourceCatalogOut(HttpResponseModel):
 
 
 class ConsoleResourcePreviewOut(HttpResponseModel):
+    permission: ResourcePermissionOut | None = None
     change: ResourceChange
     current: ResourceValuesOut | None
     proposed: ResourceValuesOut | None

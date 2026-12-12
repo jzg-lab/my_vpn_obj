@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, type TestInfo } from "@playwright/test
 import { createApiClient, unwrap } from "../../src/lib/webapp/publicApi";
 import { resolveLocaleKey } from "../../src/lib/webapp/constants";
 import {
+  consoleServiceResourcesFixture,
   consoleNodeDetailFixture,
   consoleNodeServiceFixture,
 } from "../../src/lib/admin/consoleNodesFixtures";
@@ -104,7 +105,13 @@ export async function installResources(page: Page, language: Language) {
       return reply({ ok: false, error: "private_response_lost" }, 503);
     }
     if (response && typeof response === "object" && "ok" in response && response.ok) {
-      if ("execution_available" in response) response.execution_available = trace.available;
+      if ("execution_available" in response) {
+        const permission = catalog.permissions?.find(
+          (item) => item.operation === String((body.change as { operation?: string })?.operation)
+        );
+        if (permission) Object.assign(response, { permission });
+        response.execution_available = trace.available && permission?.status !== "missing";
+      }
       if ("preview" in response && response.preview && typeof response.preview === "object") {
         Object.assign(response.preview, { execution_available: trace.available });
         if (trace.drift) {
@@ -116,7 +123,7 @@ export async function installResources(page: Page, language: Language) {
     return reply(response ?? { ok: false, error: "fixture_unmatched" });
   });
   await page.addInitScript(
-    ({ language, endpoint, nodeDetail, service }) => {
+    ({ language, endpoint, nodeDetail, service, serviceResources }) => {
       localStorage.setItem("rw_minishop_demo_language", language);
       type Props = { api: (path: string, options?: RequestInit) => Promise<unknown> };
       type Bundle = { mount: (target: HTMLElement, props: Props) => unknown };
@@ -133,6 +140,8 @@ export async function installResources(page: Page, language: Language) {
                 const pathname = path.split("?")[0];
                 if (pathname === "/admin/me")
                   return { ok: true, user_id: 910001, admin_ids: [910001] };
+                if (pathname === `/admin/console/services/${service.service.id}/resources`)
+                  return { ok: true, ...serviceResources, service_id: service.service.id };
                 if (pathname === `/admin/console/services/${service.service.id}`)
                   return { ok: true, ...service };
                 if (
@@ -170,7 +179,13 @@ export async function installResources(page: Page, language: Language) {
         },
       });
     },
-    { language, endpoint, nodeDetail: consoleNodeDetailFixture, service: consoleNodeServiceFixture }
+    {
+      language,
+      endpoint,
+      nodeDetail: consoleNodeDetailFixture,
+      service: consoleNodeServiceFixture,
+      serviceResources: consoleServiceResourcesFixture,
+    }
   );
   return {
     catalog,

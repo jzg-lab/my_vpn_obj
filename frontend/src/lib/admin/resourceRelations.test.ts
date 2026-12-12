@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { consoleResourceCatalogFixture } from "$lib/webapp/mockApi/consoleResourcePreview";
-import { resourceRelations } from "./resourceRelations";
+import { resourceRelations, publicationChanges, servicePublication } from "./resourceRelations";
 
 describe("configured resource relationships", () => {
   it("matches stable inbound IDs instead of equal group names or shared profiles", () => {
@@ -32,7 +32,7 @@ describe("configured resource relationships", () => {
   });
   it("retains missing inbound references and marks incomplete observations", () => {
     const catalog = consoleResourceCatalogFixture();
-    catalog.groups[0].inbound_ids.push("missing-inbound");
+    catalog.groups[0].inbound_ids = [...catalog.groups[0].inbound_ids, "missing-inbound"];
     const result = resourceRelations(catalog, catalog.groups[0]);
     expect(result.complete).toBe(false);
     expect(result.branches[1].id).toBe("missing-inbound");
@@ -66,4 +66,60 @@ describe("configured resource relationships", () => {
     host.group_ids = ["missing-group"];
     expect(resourceRelations(catalog, host).complete).toBe(false);
   });
+});
+
+describe("subscription estimates", () => {
+  it("diagnoses a two-inbound group missing HY2 without changing the original allowlist", () => {
+    const catalog = consoleResourceCatalogFixture();
+    const [group, old] = catalog.groups;
+    group.inbound_ids = [...group.inbound_ids, ...old.inbound_ids];
+    const host = {
+      ...catalog.hosts[0],
+      id: "hy2",
+      name: "HY2 - Hong Kong",
+      group_mode: "ALLOW_ONLY" as const,
+      group_ids: [old.id],
+      inbound_ids: old.inbound_ids,
+    };
+    catalog.hosts.push(host);
+    const result = resourceRelations(catalog, group);
+    expect(result.published).toHaveLength(1);
+    expect(result.branches[1].withheld).toEqual([host]);
+    expect(publicationChanges(catalog, { ...host, group_ids: [old.id, group.id] })).toMatchObject([
+      { before: 1, after: 2 },
+      { before: 1, after: 1 },
+    ]);
+    expect(host.group_ids).toEqual([old.id]);
+  });
+  it("omits excluded, hidden and disabled hosts and keeps incomplete results unknown", () => {
+    const catalog = consoleResourceCatalogFixture();
+    const group = catalog.groups[0];
+    const host = catalog.hosts[0];
+    host.group_ids = [group.id];
+    expect(resourceRelations(catalog, group).branches[0].withheld).toEqual([host]);
+    host.group_ids = [];
+    host.is_hidden = true;
+    expect(resourceRelations(catalog, group).published).toEqual([]);
+    host.is_hidden = false;
+    host.is_disabled = true;
+    expect(resourceRelations(catalog, group).published).toEqual([]);
+    catalog.coverage = "partial";
+    expect(resourceRelations(catalog, group).published).toBeNull();
+  });
+});
+
+it("applies the same-group rule, de-duplicates by host id and does not mix permissions", () => {
+  const catalog = consoleResourceCatalogFixture();
+  const [a, b] = catalog.groups;
+  const host = catalog.hosts[0];
+  host.group_mode = "ALLOW_ONLY";
+  host.group_ids = [b.id];
+  const ids = [a.id, b.id];
+  expect(servicePublication(catalog, ids)?.visible).toEqual([]);
+  expect(servicePublication(catalog, ids)?.omitted[0].host.id).toBe(host.id);
+  b.inbound_ids = [...a.inbound_ids];
+  expect(servicePublication(catalog, ids)).toMatchObject({ visible: [host], omitted: [] });
+  host.group_ids.push(a.id);
+  expect(servicePublication(catalog, ids)?.visible).toHaveLength(1);
+  expect(servicePublication(catalog, [...ids, "missing"])).toBeNull();
 });

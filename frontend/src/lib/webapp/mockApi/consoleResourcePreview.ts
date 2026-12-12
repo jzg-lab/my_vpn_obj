@@ -54,6 +54,7 @@ export function consoleResourcePreviewFixture(change: NodeChange): Preview {
     (change.operation === "node_enable" ? "1" : change.operation === "node_disable" ? "2" : "3") +
     (change.force_restart ? "1" : "0");
   return {
+    permission: null,
     change: { ...change },
     current: found ? current : null,
     proposed:

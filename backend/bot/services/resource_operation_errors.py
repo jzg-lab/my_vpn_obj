@@ -18,6 +18,8 @@ SAFE_RESOURCE_ERRORS = frozenset(
         "resource_prior_write_unknown",
         "resource_replacement_in_progress",
         "resource_dry_run",
+        "resource_scope_missing",
+        "resource_no_changes",
         "resource_panel_unsupported",
         "resource_create_conflict",
         "resource_deployment_unavailable",

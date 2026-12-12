@@ -67,7 +67,9 @@
   type SettingsDirtyState = Record<string, SettingsDirtyEntry>;
   type DynamicComponent = ComponentType<SvelteComponent<Record<string, unknown>>>;
   const serviceModel = getAdminServiceModel();
-  const telegramMenuSettings = createTelegramMenuSettingsAdapter(getSettingsStore(), getAdminApi());
+  import ResourcePermissions from "../nodes/ResourcePermissions.svelte";
+  const api = getAdminApi();
+  const telegramMenuSettings = createTelegramMenuSettingsAdapter(getSettingsStore(), api);
   onMount(telegramMenuSettings.subscribeDraftInvalidation);
   let {
     at,
@@ -887,6 +889,9 @@
           {@const labelGroups = groups.filter((g) => g.label)}
           <div id={sectionContentId} class="admin-accordion-content" data-state="open">
             <div class="admin-settings-fields">
+              {#if section.id === "remnawave"}
+                <ResourcePermissions {at} {api} />
+              {/if}
               {#if section.id === "login_methods"}
                 {@render renderLoginMethodHints()}
               {/if}

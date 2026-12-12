@@ -63,7 +63,7 @@ async def run_resource_operation(
             finish_resource_operation(row, success=False, error=exc.code)
             await session.commit()
             return
-        receipt = await dispatch_resource(panel, change, row.id)
+        receipt = await dispatch_resource(panel, change, row.id, preview.current)
         row.attempts = [*row.attempts[:-1], {**row.attempts[-1], "receipt": receipt.result}]
         row.version += 1
         if receipt.target_id is not None:

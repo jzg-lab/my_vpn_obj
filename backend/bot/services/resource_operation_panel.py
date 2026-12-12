@@ -12,23 +12,13 @@ from bot.app.web.admin_console_resource_schemas import (
     ResourceHostCreate,
     ResourceNodeChange,
     ResourceNodeCreate,
+    ResourceValuesOut,
 )
 from bot.services.panel_api_contracts import PanelApiOperation, operation_contract
 from bot.services.panel_api_service import PanelApiService
-from bot.services.panel_dry_run_api_service import PanelDryRunApiService
+from bot.services.resource_permissions import resource_permission, resource_writes_enabled
 from bot.services.resource_preview_panel import _metadata
-from config.settings import Settings
 from db.dal.user_services_dal import ServiceConflict
-
-
-def resource_writes_enabled(panel: PanelApiService | None) -> bool:
-    settings: object = getattr(panel, "settings", None)
-    return (
-        panel is not None
-        and not isinstance(panel, PanelDryRunApiService)
-        and isinstance(settings, Settings)
-        and settings.panel_dry_run_enabled is False
-    )
 
 
 async def require_resource_panel(panel: PanelApiService | None) -> PanelApiService:
@@ -128,11 +118,31 @@ class ResourceReceipt:
 
 
 async def dispatch_resource(
-    panel: PanelApiService, change: ResourceChange, operation_id: str
+    panel: PanelApiService,
+    change: ResourceChange,
+    operation_id: str,
+    current: ResourceValuesOut | None = None,
 ) -> ResourceReceipt:
-    if not resource_writes_enabled(panel):
+    if (
+        not resource_writes_enabled(panel)
+        or resource_permission(panel, change.operation).status == "missing"
+    ):
         return ResourceReceipt("rejected")
     operation, path, payload = resource_payload(change, operation_id)
+    if isinstance(change, ResourceHostChange) and current and payload:
+        # The editor retains a full draft. Only send fields changed from the
+        # freshly revalidated snapshot, keeping each paired setting atomic.
+        before = _host_payload(
+            {**current.model_dump(mode="json"), "inbound_id": next(iter(current.inbound_ids), None)}
+        )
+        payload = {
+            key: value
+            for key, value in payload.items()
+            if key == "uuid" or before.get(key) != value
+        }
+        if len(payload) == 1:
+            # No external request on a no-op.
+            return ResourceReceipt("rejected")
     contract = operation_contract(operation)
     try:
         result = await panel._request_once(

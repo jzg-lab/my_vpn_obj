@@ -70,6 +70,9 @@
           <dd>{relations.peers.length}</dd>
         </div>
       </dl>
+      {#if kind === "group"}<p>
+          {at("publish_total")} · {relations.published?.length ?? at("console_unknown")}
+        </p>{/if}
       <p class="node-names">
         {relations.nodes
           .slice(0, 3)

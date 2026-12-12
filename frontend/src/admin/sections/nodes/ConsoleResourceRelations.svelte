@@ -47,6 +47,12 @@
   </div>
   <p class="scope">{at("console_rel_scope")}</p>
   {#if !relations.complete}<p role="status" class="partial">{at("console_rel_partial")}</p>{/if}
+  {#if resource.kind === "group"}
+    <strong data-published={relations.published?.length ?? "unknown"}
+      >{at("publish_total")} · {relations.published?.length ?? at("console_unknown")}</strong
+    >
+    <p class="scope">{at("publish_hint")}</p>
+  {/if}
   {#each relations.branches as branch (branch.id)}
     <article class="relation-branch" data-resource-inbound={branch.id}>
       <div class="relation-origin">
@@ -120,9 +126,33 @@
               </div>
             {/if}
           </div>
-        {:else}<p>
-            {at(relations.complete ? "console_rel_no_peers" : "console_rel_unknown_peers")}
-          </p>{/each}
+        {:else}{#if !branch.withheld.length || !relations.complete}<p>
+              {at(
+                !relations.complete
+                  ? "console_rel_unknown_peers"
+                  : resource.kind === "group"
+                    ? "publish_absent"
+                    : "console_rel_no_peers"
+              )}
+            </p>{/if}{/each}
+        {#if relations.complete}
+          {#each branch.withheld as peer (peer.id)}
+            <div class="target-row" data-withheld={peer.id}>
+              <a href={peerHref(peer.id)} onclick={navigateConsoleLink}
+                ><AdminEntityLink
+                  kind="code"
+                  label={peer.name}
+                  idText={`…${peer.id.slice(-8)}`}
+                /></a
+              >
+              <AdminBadge wrap variant="warning"
+                >{at(
+                  peer.group_mode === "ALLOW_ONLY" ? "publish_allow" : "publish_exclude"
+                )}</AdminBadge
+              >
+            </div>
+          {/each}
+        {/if}
       </div>
     </article>
   {:else}<p>{at("console_rel_no_inbounds")}</p>{/each}

@@ -19,6 +19,7 @@
     type ResourceCatalog,
     type ResourcesRoute,
   } from "$lib/admin/consoleResources";
+  import ResourcePermissions from "./nodes/ResourcePermissions.svelte";
   import ConsoleResourceCatalogStatus from "./nodes/ConsoleResourceCatalogStatus.svelte";
   import ConsoleResourceCatalogTable from "./nodes/ConsoleResourceCatalogTable.svelte";
   import ConsoleResourceCards from "./nodes/ConsoleResourceCards.svelte";
@@ -202,6 +203,7 @@
   {#if loading && !catalog}<p role="status">{at("loading")}</p>
   {:else if failed}<p role="alert">{at("console_catalog_load_failed")}</p>
   {:else if catalog}
+    <ResourcePermissions {at} {catalog} />
     <div class="catalog-views" role="group" aria-label={at("console_catalog_view")}>
       <AdminButton size="sm" aria-pressed={!table} onclick={() => (table = false)}
         >{at("console_catalog_view_cards")}</AdminButton
@@ -211,6 +213,7 @@
       >
     </div>
     {#if rows.length}{#if table}<ConsoleResourceCatalogTable
+          {catalog}
           onEditGroup={editGroup}
           {rows}
           kind={route.kind}

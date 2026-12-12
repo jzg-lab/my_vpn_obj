@@ -12232,6 +12232,13 @@
             ],
             "title": "Observed Panel Version"
           },
+          "permissions": {
+            "items": {
+              "$ref": "#/components/schemas/ResourcePermissionOut"
+            },
+            "title": "Permissions",
+            "type": "array"
+          },
           "profiles": {
             "items": {
               "$ref": "#/components/schemas/ResourceCatalogProfileOut"
@@ -12692,6 +12699,17 @@
               }
             ],
             "title": "Observed Panel Version"
+          },
+          "permission": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResourcePermissionOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "possible_reload": {
             "$ref": "#/components/schemas/ResourceImpactOut"
@@ -21674,6 +21692,67 @@
           "superseded"
         ],
         "type": "string"
+      },
+      "ResourcePermissionOut": {
+        "properties": {
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Attempt At"
+          },
+          "last_result": {
+            "anyOf": [
+              {
+                "enum": [
+                  "accepted",
+                  "rejected",
+                  "unknown"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Last Result"
+          },
+          "operation": {
+            "title": "Operation",
+            "type": "string"
+          },
+          "scope": {
+            "title": "Scope",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "verified",
+              "declared",
+              "missing",
+              "unknown",
+              "dry_run",
+              "unsupported"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation",
+          "scope",
+          "status"
+        ],
+        "title": "ResourcePermissionOut",
+        "type": "object"
       },
       "ResourceSourceOut": {
         "properties": {

@@ -71,6 +71,14 @@ def operation_output(
 
 
 def require_preview(preview: ConsoleResourcePreviewOut, fingerprint: str) -> None:
+    if preview.permission is not None and preview.permission.status == "missing":
+        raise ServiceConflict("resource_scope_missing", 403)
+    if (
+        preview.change.operation == "host_update"
+        and preview.current is not None
+        and preview.current == preview.proposed
+    ):
+        raise ServiceConflict("resource_no_changes", 409)
     if preview.coverage != "complete" or preview.fingerprint is None:
         raise ServiceConflict("resource_sources_incomplete")
     if not hmac.compare_digest(preview.fingerprint, fingerprint):

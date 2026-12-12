@@ -44,6 +44,8 @@ const errorKeys: Record<string, string> = {
   resource_recovery_invalid: "resource_ops_error_recovery",
   resource_prior_write_unknown: "resource_ops_error_busy",
   resource_replacement_in_progress: "resource_ops_error_busy",
+  resource_no_changes: "publish_unchanged",
+  resource_scope_missing: "access_fix",
   resource_dry_run: "resource_ops_error_disabled",
   resource_panel_unsupported: "resource_ops_error_disabled",
   resource_create_conflict: "resource_ops_error_conflict",

@@ -21,7 +21,7 @@ from bot.app.web.webapp.assets import _csrf_protection_middleware
 from bot.app.web.webapp_auth import create_webapp_session_token
 from bot.services.service_change_sync import ServiceChangeWorker
 from db.resource_operation_models import ResourceOperation
-from tests.unit.test_admin_console_resource_preview import N1, SECRET
+from tests.unit.test_admin_console_resource_preview import G1, G2, H1, I1, N1, P1, SECRET
 from tests.unit.test_resource_operations import ResourceOperationDatabaseCase
 
 PATH = "/api/admin/console/resources/operations"
@@ -151,3 +151,99 @@ class ResourceOperationHttpTests(ResourceOperationDatabaseCase):
         )
         assert response.status == 503 and SECRET not in await response.text()
         assert response.headers["Cache-Control"] == "private, no-store"
+
+    async def test_host_edit_preserves_existing_groups_and_unrelated_fields(self) -> None:
+        self.panel.settings.PANEL_RESOURCE_SCOPES = "hosts:update"
+        self.rows("/hosts")[0]["internalSquads"] = {"mode": "ALLOW_ONLY", "squads": [G1]}
+        patch = {
+            "name": "Host",
+            "node_ids": [N1],
+            "profile_id": P1,
+            "inbound_id": I1,
+            "is_hidden": False,
+            "is_disabled": False,
+            "group_mode": "ALLOW_ONLY",
+            "group_ids": [G1, G2],
+        }
+        change: dict[str, object] = {"operation": "host_update", "target_id": H1, "patch": patch}
+        queued = await self.submit(change)
+        await ServiceChangeWorker(self.sessions, self.panel).tick()
+        assert (await self.output(queued.id)).status == "succeeded"
+        assert self.writes.await_args is not None
+        assert self.writes.await_args.kwargs["json"] == {
+            "uuid": H1,
+            "internalSquads": {"mode": "ALLOW_ONLY", "squads": [G1, G2]},
+        }
+        patch["name"] = "HY2 - Hong Kong"
+        queued = await self.submit(change, key="rename")
+        await ServiceChangeWorker(self.sessions, self.panel).tick()
+        assert (await self.output(queued.id)).status == "succeeded"
+        assert self.writes.await_args.kwargs["json"] == {"uuid": H1, "remark": "HY2 - Hong Kong"}
+
+    async def test_unsupported_metadata_blocks_writes_even_without_version_text(self) -> None:
+        self.payloads["/system/metadata"] = {"version": "4.0.0"}
+        result = await self.client.get("/api/admin/console/resources/catalog", headers=self.admin)
+        catalog = await result.json()
+        assert not catalog["execution_available"]
+        assert (
+            next(p for p in catalog["permissions"] if p["operation"] == "host_update")["status"]
+            == "unsupported"
+        )
+
+    async def test_host_scope_restricts_preview_and_submit_but_not_groups(self) -> None:
+        self.panel.settings.PANEL_RESOURCE_SCOPES = "hosts:read, internal-squads:write"
+        base = PATH.rsplit("/", 1)[0]
+        catalog = await self.client.get(base + "/catalog", headers=self.admin)
+        assert catalog.status == 200, await catalog.text()
+        permissions = {p["operation"]: p for p in (await catalog.json())["permissions"]}
+        assert permissions["hosts"]["status"] == "verified"
+        assert permissions["group_inbounds"]["status"] == "declared"
+        assert permissions["host_update"]["scope"] == "hosts:update"
+        change = {"operation": "host_update", "target_id": H1, "patch": {"name": "HY2 - Hong Kong"}}
+        response = await self.client.post(
+            base + "/preview", headers=self.admin, json={"change": change}
+        )
+        preview = await response.json()
+        assert preview["permission"]["status"] == "missing"
+        assert preview["fingerprint"] and not preview["execution_available"]
+        response = await self.client.post(
+            PATH,
+            headers=self.admin,
+            json={
+                "change": change,
+                "expected_fingerprint": preview["fingerprint"],
+                "idempotency_key": "blocked-host",
+            },
+        )
+        assert (
+            response.status == 403 and (await response.json())["error"] == "resource_scope_missing"
+        )
+        self.panel.settings.PANEL_RESOURCE_SCOPES = "hosts:update"
+        catalog = await self.client.get(base + "/catalog", headers=self.admin)
+        states = {p["operation"]: p["status"] for p in (await catalog.json())["permissions"]}
+        assert states["host_update"] == "declared"
+        assert states["host_create"] == states["host_delete"] == "missing"
+        self.writes.assert_not_awaited()
+
+    async def test_scope_removed_after_submit_stops_worker(self) -> None:
+        queued = await self.submit()
+        self.panel.settings.PANEL_RESOURCE_SCOPES = "nodes:read"
+        await ServiceChangeWorker(self.sessions, self.panel).tick()
+        self.writes.assert_not_awaited()
+        assert (await self.output(queued.id)).error_code == "resource_scope_missing"
+
+    async def test_past_receipt_is_separate_from_current_scope(self) -> None:
+        self.reject = True
+        await self.submit()
+        await ServiceChangeWorker(self.sessions, self.panel).tick()
+        for mode, status in (("live", "unknown"), ("dry_run", "dry_run")):
+            self.panel.settings.PANEL_WRITE_MODE = mode
+            result = await self.client.get(
+                "/api/admin/console/resources/catalog", headers=self.admin
+            )
+            assert SECRET not in await result.text()
+            row = next(
+                p for p in (await result.json())["permissions"] if p["operation"] == "node_disable"
+            )
+            assert row["status"] == status
+            assert row["last_result"] == "rejected" and row["last_attempt_at"]

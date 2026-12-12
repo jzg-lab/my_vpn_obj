@@ -64,7 +64,9 @@
     >
     <a {href}>{at("resource_ops_title")}</a>
   {:else if preview}
-    {#if !preview.execution_available && !preview.blockers.length}<p role="status">
+    {#if !preview.execution_available && !preview.blockers.length && preview.permission?.status !== "missing"}<p
+        role="status"
+      >
         {at("resource_read_only")}
       </p>{/if}
     {#if $intent?.needsPreview && onRefresh}

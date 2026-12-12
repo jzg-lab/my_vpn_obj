@@ -79,6 +79,13 @@
 </script>
 
 <div class="resource-preview-result">
+  {#if preview.permission}
+    {@const perm = preview.permission}
+    <p role="status" data-permission={perm.status}>
+      {at("access_scope")} · <code>{perm.scope}</code> · {at(`access_${perm.status}`)}
+      {#if perm.status === "missing"}{at("access_fix")}{/if}
+    </p>
+  {/if}
   <p>{at("console_resource_scope")}</p>
   <div role="status">
     <AdminBadge variant={preview.coverage === "complete" ? "muted" : "warning"}

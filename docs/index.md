@@ -16,6 +16,7 @@
 | [项目概览](getting-started/overview.md) | 产品组成、客户与管理员的核心流程。 |
 | [需求基线](requirements.md) | 已确认规则、一期范围、待定事项。 |
 | [统一管理台实施指南](admin-console-guide.md) | 页面职责、客户与节点流程、指标及验收编号。 |
+| [Remnawave 管理功能整合计划书](remnawave-integration-plan.md) | 四阶段升级建议、首轮线路权限与订阅验收、上线和回退。 |
 | [信息展示与运营闭环实施方案](information-experience-plan.md) | 可信展示、关键反例、经营事实与真实任务验收，含实践调整机制。 |
 | [产品设计](product-design.md) | 用户体验、业务对象和服务生命周期。 |
 | [架构决策](architecture-assessment.md) | 为什么采用当前结构，以及保留哪些边界。 |

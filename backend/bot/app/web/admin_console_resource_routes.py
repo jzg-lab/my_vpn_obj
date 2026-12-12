@@ -22,7 +22,13 @@ from bot.app.web.route_contracts import (
     ok_envelope_for,
     register_contract,
 )
-from bot.services.resource_operation_panel import resource_writes_enabled
+from bot.services.resource_permissions import (
+    WRITE_SCOPES,
+    add_last_receipts,
+    catalog_permissions,
+    check_preview_access,
+    resource_writes_enabled,
+)
 from bot.services.resource_preview import build_resource_preview
 from bot.services.resource_preview_authorizations import read_preview_authorizations
 from bot.services.resource_preview_catalog import build_resource_catalog
@@ -59,9 +65,7 @@ async def _read_preview(request: web.Request, change: ResourceChange) -> Console
         archived_scope_unconfirmed=archived_scope_unconfirmed,
         authorizations=authorizations,
     )
-    result.execution_available = result.coverage == "complete" and resource_writes_enabled(
-        get_panel_service(request)
-    )
+    check_preview_access(result, get_panel_service(request))
     return result
 
 
@@ -91,8 +95,17 @@ async def admin_console_resource_catalog_route(request: web.Request) -> web.Resp
     else:
         inventory = await read_preview_inventory(get_panel_service(request))
         result = build_resource_catalog(inventory)
-        result.execution_available = result.coverage == "complete" and resource_writes_enabled(
-            get_panel_service(request)
+        panel = get_panel_service(request)
+        result.permissions = catalog_permissions(result, panel)
+        async with get_session_factory(request)() as session:
+            await add_last_receipts(session, result.permissions)
+        result.execution_available = (
+            result.coverage == "complete"
+            and resource_writes_enabled(panel)
+            and any(
+                p.status in {"declared", "unknown"} and p.operation in WRITE_SCOPES
+                for p in result.permissions
+            )
         )
         response = _ok(result.model_dump(mode="json"))
     response.headers["Cache-Control"] = "private, no-store"

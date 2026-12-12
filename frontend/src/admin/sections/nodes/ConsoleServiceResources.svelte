@@ -6,6 +6,7 @@
     ConsoleServiceResources,
     ConsoleNodesTranslate,
   } from "$lib/admin/consoleNodesTypes";
+  import ServicePublication from "./ServicePublication.svelte";
   import ConsoleServiceResourcesView from "./ConsoleServiceResourcesView.svelte";
   import type { UserService } from "$lib/admin/servicePlans";
   let {
@@ -80,5 +81,9 @@
       currentUrl={typeof window === "undefined"
         ? "http://localhost/admin/services"
         : window.location.href}
-    />{/if}
+    />
+    {#if !loading && resources.service_id === serviceId && resources.configured_group_ids.length}
+      {#key resources}<ServicePublication {resources} {api} {at} {routePrefix} />{/key}
+    {/if}
+  {/if}
 </section>

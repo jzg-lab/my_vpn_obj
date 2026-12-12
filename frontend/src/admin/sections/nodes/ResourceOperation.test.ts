@@ -69,7 +69,7 @@ describe("resource operation presentation", () => {
           new RegExp(`data-label="${at("console_resource_field")}"[^>]*>${name}</td>`)
         );
       const table = render(ConsoleResourceCatalogTable, {
-        props: { at, rows: catalog.groups, kind: "group", onOpen: () => {} },
+        props: { at, catalog, rows: catalog.groups, kind: "group", onOpen: () => {} },
       }).body;
       expect(table).toContain(`data-label="${name}"`);
       expect(table).not.toContain(at("services_name"));

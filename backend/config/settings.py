@@ -555,6 +555,11 @@ class Settings(
         description="Browser-facing Remnawave Panel URL; defaults to PANEL_API_URL when empty.",
     )
     PANEL_API_KEY: str | None = None
+    PANEL_RESOURCE_SCOPES: str | None = Field(
+        default=None,
+        exclude=True,
+        description="Optional resource scope limits. Never grants panel access.",
+    )
     ADMIN_EGRESS_EXECUTOR_MANIFEST: str | None = Field(
         default=None,
         description="Root-owned manifest authorizing node/inbound SOCKS egress executors.",

@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.app.web.admin_console_resource_schemas import ConsoleResourcePreviewOut, ResourceChange
 from bot.services.panel_api_service import PanelApiService
-from bot.services.resource_operation_panel import resource_writes_enabled
+from bot.services.resource_permissions import check_preview_access
 from bot.services.resource_preview import build_resource_preview
 from bot.services.resource_preview_authorizations import read_preview_authorizations
 from bot.services.resource_preview_panel import PreviewInventory, read_preview_inventory
@@ -84,7 +84,7 @@ async def read_resource_preview(
         group_references=references,
         authorizations=authorizations,
     )
-    result.execution_available = result.coverage == "complete" and resource_writes_enabled(panel)
+    check_preview_access(result, panel)
     return result, inventory
 
 
