@@ -3,9 +3,11 @@
 import hmac
 
 from aiohttp import web
+from sqlalchemy.exc import SQLAlchemyError
 
 from bot.app.web.admin_api_impl.auth import _require_admin_user_id
 from bot.app.web.admin_api_impl.common import _error, _ok
+from bot.app.web.admin_console_nodes_routes import annotate_catalog_nodes
 from bot.app.web.admin_console_resource_schemas import (
     ConsoleResourceCatalogOut,
     ConsoleResourcePreviewBody,
@@ -95,6 +97,12 @@ async def admin_console_resource_catalog_route(request: web.Request) -> web.Resp
     else:
         inventory = await read_preview_inventory(get_panel_service(request))
         result = build_resource_catalog(inventory)
+        try:
+            await annotate_catalog_nodes(request, list(result.node_labels.values()))
+        except SQLAlchemyError:
+            response = _error(503, "node_metadata_unavailable")
+            response.headers["Cache-Control"] = "private, no-store"
+            return response
         panel = get_panel_service(request)
         result.permissions = catalog_permissions(result, panel)
         async with get_session_factory(request)() as session:

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { groupEntryLabels } from "$lib/admin/nodeLabels";
   import { Checkbox } from "$components/ui";
   import type { ResourceCatalog } from "$lib/admin/consoleResources";
   import type { ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
@@ -13,29 +14,18 @@
     at: ConsoleNodesTranslate;
     onchange: (ids: string[]) => void;
   } = $props();
-  const entries = $derived(
-    catalog.profiles.flatMap((profile) =>
-      profile.inbounds.map((inbound) => ({
-        ...inbound,
-        profile: profile.name,
-        nodes: catalog.nodes
-          .filter((node) => node.profile_id === profile.id && node.inbound_ids.includes(inbound.id))
-          .map((node) => node.name),
-      }))
-    )
-  );
+  const entries = $derived(groupEntryLabels(catalog, at("group_entry_unassigned")));
 </script>
 
 <fieldset>
   <legend>{at("console_group_lines")}</legend>
   <p>{at("console_group_lines_help")}</p>
-  {#each entries as entry}
-    {@const names = entry.nodes.join(" · ") || at("group_entry_unassigned")}
+  {#each entries as entry (entry.id)}
     <label>
       <Checkbox
         checked={selected.includes(entry.id)}
         title={entry.tag + " · " + entry.id}
-        ariaLabel={names + " · " + entry.tag + " · " + entry.profile}
+        ariaLabel={entry.names + " · " + entry.detail}
         onCheckedChange={(checked) =>
           onchange(
             checked
@@ -43,7 +33,15 @@
               : selected.filter((id) => id !== entry.id)
           )}
       />
-      <span>{names}<small>{entry.tag} · {entry.profile}</small></span>
+      <span title={entry.detail}>
+        {#each entry.lines as line}
+          <span class="entry-name">{line.title}</span>
+          {#if line.address}<small>{line.address}</small>{/if}
+        {/each}
+        {#if entry.showDetail}
+          <small>{entry.detail}</small>
+        {/if}
+      </span>
     </label>
   {/each}
 </fieldset>
@@ -70,6 +68,17 @@
   legend {
     margin: 0;
     overflow-wrap: anywhere;
+  }
+  label > span {
+    min-width: 0;
+    flex: 1;
+  }
+  .entry-name {
+    display: block;
+    font-weight: 500;
+  }
+  .entry-name:not(:first-child) {
+    margin-top: 6px;
   }
   small {
     display: block;

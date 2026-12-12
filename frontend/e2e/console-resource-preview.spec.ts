@@ -513,9 +513,7 @@ for (const width of [1440, 390]) {
     await page.goto(baseUrl);
 
     const detail = page.getByRole("region", { name: label("console_nodes_detail") });
-    await expect(
-      detail.getByRole("heading", { name: consoleNodeFixture.name, exact: true })
-    ).toBeVisible();
+    await expect(detail.getByRole("heading", { name: /HK inventory node$/ })).toBeVisible();
     await detail
       .getByRole("button", { name: label("console_resource_node_disable"), exact: true })
       .click();
@@ -669,7 +667,7 @@ for (const width of [1440, 390]) {
         exact: true,
       });
       const firstInbound = dialog.getByRole("checkbox", {
-        name: `${consoleNodeFixture.name} · vless-main · HK profile`,
+        name: `${consoleNodeFixture.name} · VLESS · vless-main · HK profile`,
         exact: true,
       });
       await expect(firstInbound).toBeChecked();

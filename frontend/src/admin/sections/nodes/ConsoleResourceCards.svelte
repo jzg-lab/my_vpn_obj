@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { catalogNodeLabel } from "$lib/admin/nodeLabels";
   import { AdminBadge, AdminEntityLink } from "$components/patterns/admin";
   import type { CatalogResource, ResourceCatalog, ResourceKind } from "$lib/admin/consoleResources";
   import type { ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
@@ -76,7 +77,7 @@
       <p class="node-names">
         {relations.nodes
           .slice(0, 3)
-          .map((node) => node.name)
+          .map((node) => catalogNodeLabel(catalog, node).title)
           .join(" · ") ||
           at(
             relations.complete ? "console_rel_no_nodes" : "console_rel_unknown_nodes"

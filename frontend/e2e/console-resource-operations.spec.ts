@@ -71,6 +71,52 @@ for (const language of ["en", "ru", "zh-hans"] as const)
       const startWrites = (fixture: ResourceHarness) =>
         fixture.writes().filter((call) => call.path === "/admin/console/resources/operations");
 
+      test("private server labels distinguish protocols without changing customer names", async ({
+        page,
+      }, info) => {
+        const fixture = await installResources(page, language);
+        const { catalog } = fixture;
+        const node = catalog.nodes[0];
+        const profile = catalog.profiles[0];
+        const second = profile.inbounds[1];
+        profile.name = "Tokyo";
+        profile.inbounds[0].tag = "entry-one";
+        second.tag = "entry-two";
+        second.protocol = "hysteria2";
+        node.inbound_ids = [...node.inbound_ids, second.id];
+        catalog.node_labels = {
+          [consoleNodeFixture.id]: {
+            ...consoleNodeFixture,
+            country_code: "JP",
+            region: "Tokyo",
+            provider: "Example Networks",
+            display_name: "Relay 01",
+          },
+        };
+        const { target } = await startCreate(page, "group");
+        const name = "Tokyo · Example Networks · Relay 01 · ";
+        const first = target.getByRole("checkbox", { name: /Relay 01 · VLESS/ });
+        const hy2 = target.getByRole("checkbox", { name: /Relay 01 · HY2/ });
+        await expect(target).toContainText(name + "VLESS");
+        await expect(target).toContainText(name + "HY2");
+        await expect(target.getByText("192.0.2.1", { exact: true })).toHaveCount(2);
+        await hy2.check();
+        await expect(first).not.toBeChecked();
+        await capture(page, target, info, "server-labels");
+        await page.keyboard.press("Escape");
+        await page.locator(`[data-edit-group="${catalog.groups[0].id}"]`).click();
+        const edit = dialog(page, "console_draft_group_open");
+        await expect(edit.getByRole("checkbox", { name: /Relay 01 · VLESS/ })).toBeChecked();
+        await expect(edit.getByRole("checkbox", { name: /Relay 01 · HY2/ })).not.toBeChecked();
+        await page.keyboard.press("Escape");
+        const host = await startCreate(page, "host");
+        await expect(field(host.target, "console_resource_name")).toHaveValue("");
+        await expect(host.target).toContainText(label("console_host_public_name_hint"));
+        await expect(host.target).toContainText("Relay 01");
+        expect(startWrites(fixture)).toHaveLength(0);
+        fixture.finish();
+      });
+
       test("global directory keeps long identities, keyboard menus and service return context", async ({
         page,
       }, info) => {

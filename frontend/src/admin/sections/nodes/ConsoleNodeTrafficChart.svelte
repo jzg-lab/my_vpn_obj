@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { adminNodeName } from "$lib/admin/nodeLabels";
   import { AdminBadge, AdminButton } from "$components/patterns/admin/index.js";
   import AdminMetricChart from "$components/patterns/admin/AdminMetricChart.svelte";
   import type { ConsoleNodesPage, ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
@@ -28,7 +29,7 @@
   );
   const series = $derived(
     nodes?.nodes.map((node) => ({
-      label: node.name,
+      label: adminNodeName(node),
       values: dates.map(
         (date) => node.daily_traffic?.find((day) => day.date === date)?.bytes ?? null
       ),
@@ -78,7 +79,9 @@
             : null}
         <li>
           <div>
-            <AdminButton size="sm" onclick={() => onNode(node.id)}>{node.name}</AdminButton><strong
+            <AdminButton size="sm" onclick={() => onNode(node.id)}
+              >{adminNodeName(node)}</AdminButton
+            ><strong
               >{value === null ? at("console_nodes_window_missing") : serviceBytes(value)}</strong
             >
           </div>

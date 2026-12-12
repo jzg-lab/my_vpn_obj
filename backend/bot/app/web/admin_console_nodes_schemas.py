@@ -122,7 +122,7 @@ class ConsoleNodeTrafficWindowOut(HttpResponseModel):
     cache_ttl_seconds: int
 
 
-class ConsoleNodeOut(HttpResponseModel):
+class ConsoleNodeIdentityOut(HttpResponseModel):
     id: str
     name: str
     display_name: str | None = Field(
@@ -141,6 +141,9 @@ class ConsoleNodeOut(HttpResponseModel):
     country_looked_up_at: datetime | None = None
     region: str | None = Field(default=None, description="管理员在本项目填写的本地地区／城市标注")
     provider: str | None = Field(default=None, description="管理员在本项目填写的本地网络服务商标注")
+
+
+class ConsoleNodeOut(ConsoleNodeIdentityOut):
     status: ConsoleNodeStatus = Field(description="管理连接状态，不证明真实代理路径可用")
     is_disabled: bool | None
     is_connecting: bool | None

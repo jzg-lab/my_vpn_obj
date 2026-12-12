@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { adminNodeName } from "$lib/admin/nodeLabels";
   import { navigateConsoleLink } from "$lib/admin/consoleNavigation";
   import { AdminEntityLink } from "$components/patterns/admin/index.js";
   import { nodesRouteUrl, readNodesRoute, nodeRelatedUrl } from "$lib/admin/consoleNodesNavigation";
@@ -84,7 +85,7 @@
             onclick={navigateConsoleLink}
           >
             <small>{at("console_nodes_node")}</small>
-            <AdminEntityLink kind="code" label={node.name} idText={node.id} />
+            <AdminEntityLink kind="code" label={adminNodeName(node)} idText={node.id} />
           </a>
         {:else}<p>
             {at(missingNodesLabel)}
@@ -124,7 +125,7 @@
       <a
         href={nodesRouteUrl(currentUrl, { ...route, nodeId: node.id }, routePrefix).href}
         onclick={navigateConsoleLink}
-        ><AdminEntityLink kind="code" label={node.name} idText={node.id} /></a
+        ><AdminEntityLink kind="code" label={adminNodeName(node)} idText={node.id} /></a
       >
     {:else}<p>
         {at(missingNodesLabel)}

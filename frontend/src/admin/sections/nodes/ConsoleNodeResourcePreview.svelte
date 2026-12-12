@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { adminNodeName } from "$lib/admin/nodeLabels";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import Dialog from "$components/ui/dialog.svelte";
   import { Checkbox } from "$components/ui/index.js";
@@ -115,7 +116,7 @@
   onclose={closePreview}
 >
   <div bind:this={content} class="node-resource-preview" aria-busy={Boolean($previewState.busy)}>
-    <p>{node.name} · {node.id}</p>
+    <p>{adminNodeName(node)} · {node.id}</p>
     {#if route.operation === "node_delete" && !$previewState.preview}<p role="note">
         {at("console_resource_node_delete_hint")}
       </p>{/if}

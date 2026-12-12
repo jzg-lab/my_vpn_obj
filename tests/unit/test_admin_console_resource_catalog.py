@@ -21,6 +21,7 @@ from bot.services.resource_preview_catalog import build_resource_catalog
 from bot.services.resource_preview_panel import digest, read_preview_inventory
 from config.settings import Settings
 from db.auth_models import AccountRole
+from db.dal import node_metadata_dal
 from tests.unit.test_admin_console_resource_preview import (
     H1,
     I1,
@@ -120,7 +121,12 @@ class ResourceCatalogTests(IsolatedAsyncioTestCase):
             "node_ids",
             "config_digest",
         }
-        assert set(result.profiles[0].inbounds[0].model_dump()) == {"id", "profile_id", "tag"}
+        assert set(result.profiles[0].inbounds[0].model_dump()) == {
+            "id",
+            "profile_id",
+            "tag",
+            "protocol",
+        }
         assert SECRET not in result.model_dump_json()
         profile["config"] = {"privateKey": SECRET + "CHANGED"}
         after = build_resource_catalog(await read_preview_inventory(panel))
@@ -285,6 +291,42 @@ class ResourceCatalogRouteTests(ServiceDatabaseTestCase):
             user: {"Authorization": "Bearer " + create_webapp_session_token(settings, user)}
             for user in (1, 2, 3)
         }
+
+    async def test_admin_only_identity_by_uuid_and_protocol_by_profile_tag(self) -> None:
+        nodes = cast(list[dict[str, object]], self.payloads["/nodes"])
+        nodes[0]["address"] = "192.0.2.7"
+        nodes[1]["address"] = f"https://user:{SECRET}@example.test/"
+        profile = profile_rows(self.payloads)[0]
+        inbound = cast(list[dict[str, object]], profile["inbounds"])[0]
+        inbound["tag"] = "entry-1"
+        profile["config"] = {
+            "inbounds": [
+                {"tag": "entry-1", "protocol": "vless", "settings": {"key": SECRET}},
+                {"tag": "Same inbound tag", "protocol": SECRET},
+            ]
+        }
+        async with self.sessions.begin() as session:
+            await node_metadata_dal.save(
+                session,
+                N1,
+                display_name="Internal",
+                region="Tokyo",
+                provider="Vendor",
+                country_code="JP",
+            )
+        response = await self.client.get(
+            "/api/admin/console/resources/catalog", headers=self.headers[1]
+        )
+        body = await response.json()
+        assert SECRET not in str(body)
+        labels = body["node_labels"]
+        assert labels[N1]["display_name"] == "Internal"
+        assert labels[N1]["address"] == "192.0.2.7"
+        assert labels[N1]["country_code"] == "JP"
+        assert labels[N1]["provider"] == "Vendor"
+        assert labels[N2]["display_name"] is labels[N2]["address"] is None
+        assert [item["protocol"] for item in body["profiles"][0]["inbounds"]] == ["vless", None]
+        assert body["nodes"][0]["name"] == body["nodes"][1]["name"] == "Same name"
 
     async def test_permissions_checked_before_inventory_and_after_role_revocation(self) -> None:
         path = "/api/admin/console/resources/catalog"

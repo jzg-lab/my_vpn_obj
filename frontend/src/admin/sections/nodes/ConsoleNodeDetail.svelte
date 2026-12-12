@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { adminNodeName } from "$lib/admin/nodeLabels";
   import { navigateConsoleLink } from "$lib/admin/consoleNavigation";
   import { onMount, tick } from "svelte";
   import {
@@ -190,7 +191,7 @@
   <div><AdminButton onclick={onBack}>{at("console_nodes_back")}</AdminButton></div>
   <header class="node-heading">
     <div>
-      <h3 bind:this={heading} tabindex="-1">{detail.node.display_name ?? detail.node.name}</h3>
+      <h3 bind:this={heading} tabindex="-1">{adminNodeName(detail.node)}</h3>
       <AdminBadge
         variant={controlStatus === "online"
           ? "success"

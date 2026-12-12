@@ -22,7 +22,7 @@ from bot.app.web.admin_console_node_speed import NodeSpeedHistoryReader
 from bot.app.web.admin_console_nodes_panel import NodeInventory, NodeInventoryReader
 from bot.app.web.admin_console_nodes_schemas import (
     ConsoleNodeDetailOut,
-    ConsoleNodeOut,
+    ConsoleNodeIdentityOut,
     ConsoleNodeServiceOut,
     ConsoleNodesListOut,
     ConsoleNodeTrafficPreset,
@@ -79,9 +79,9 @@ async def _inventory(request: web.Request) -> NodeInventory:
     )
 
 
-async def _attach_local_metadata(
-    request: web.Request, nodes: list[ConsoleNodeOut]
-) -> list[ConsoleNodeOut]:
+async def _attach_local_metadata[T: ConsoleNodeIdentityOut](
+    request: web.Request, nodes: list[T]
+) -> list[T]:
     if not nodes:
         return nodes
     async with get_session_factory(request)() as session:
@@ -99,8 +99,8 @@ async def _attach_local_metadata(
     return nodes
 
 
-async def _locate_nodes(request: web.Request, nodes: list[ConsoleNodeOut]) -> None:
-    async def locate(node: ConsoleNodeOut) -> None:
+async def _locate_nodes[T: ConsoleNodeIdentityOut](request: web.Request, nodes: list[T]) -> None:
+    async def locate(node: ConsoleNodeIdentityOut) -> None:
         if not node.country_override:
             country = await request.app[_COUNTRY_READER].read(
                 node.country_lookup_ip or node.address
@@ -113,6 +113,12 @@ async def _locate_nodes(request: web.Request, nodes: list[ConsoleNodeOut]) -> No
     with contextlib.suppress(TimeoutError):
         async with asyncio.timeout(4):
             await asyncio.gather(*(locate(node) for node in nodes))
+
+
+async def annotate_catalog_nodes(request: web.Request, nodes: list[ConsoleNodeIdentityOut]) -> None:
+    await _attach_local_metadata(request, nodes)
+    if _COUNTRY_READER in request.app:
+        await _locate_nodes(request, nodes)
 
 
 async def admin_console_nodes_route(request: web.Request) -> web.Response:

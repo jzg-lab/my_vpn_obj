@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { adminNodeName } from "$lib/admin/nodeLabels";
   import type { Snippet } from "svelte";
   import { AdminBadge, AdminTable } from "$components/patterns/admin/index.js";
   import type { ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
@@ -167,7 +168,12 @@
     {#if node.daily_traffic?.some((day) => day.bytes !== null)}<AdminMetricChart
         title={at("console_node_daily_traffic")}
         labels={(node.daily_traffic ?? []).map((day) => day.date.slice(5))}
-        series={[{ label: node.name, values: (node.daily_traffic ?? []).map((day) => day.bytes) }]}
+        series={[
+          {
+            label: adminNodeName(node),
+            values: (node.daily_traffic ?? []).map((day) => day.bytes),
+          },
+        ]}
         variant="bar"
         height={280}
         format={serviceBytes}

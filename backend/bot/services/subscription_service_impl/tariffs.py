@@ -394,7 +394,6 @@ class TariffMixin(SubscriptionServiceMixinContract):
                         collected.append(ib_uuid)
             return collected
 
-        squad_name_map: dict[str, str] = {}
         squad_inbound_map: dict[str, list[str]] = {}
         try:
             squads = await self.panel_service.get_internal_squads() or []
@@ -404,9 +403,6 @@ class TariffMixin(SubscriptionServiceMixinContract):
                 squad_uuid = str(squad.get("uuid") or squad.get("id") or "")
                 if not squad_uuid:
                     continue
-                squad_name_map[squad_uuid] = str(
-                    squad.get("name") or squad.get("title") or squad_uuid
-                )
                 squad_inbound_map[squad_uuid] = _extract_inbound_uuids(squad)
         except Exception:
             logger.debug("Failed to load internal squad names for premium display", exc_info=True)
@@ -424,10 +420,6 @@ class TariffMixin(SubscriptionServiceMixinContract):
                 detail = None
             if isinstance(detail, dict):
                 squad_inbound_map[squad_uuid_str] = _extract_inbound_uuids(detail)
-                if squad_uuid_str not in squad_name_map:
-                    squad_name_map[squad_uuid_str] = str(
-                        detail.get("name") or detail.get("title") or squad_uuid_str
-                    )
 
         def _host_is_user_visible(host: dict[str, Any]) -> bool:
             return not bool(
@@ -471,82 +463,19 @@ class TariffMixin(SubscriptionServiceMixinContract):
         except Exception:
             logger.debug("Failed to load hosts for premium display", exc_info=True)
 
-        def _host_remark(host: dict[str, Any]) -> str:
-            for key in ("remark", "name", "label", "title"):
-                value = host.get(key)
-                if value is None:
-                    continue
-                candidate = str(value).strip()
-                if candidate:
-                    return candidate
-            return ""
-
+        # Only a visible Host remark is customer-facing. Node and squad names are internal.
         node_labels: list[str] = []
         for squad_uuid in tariff.premium_squad_uuids:
-            squad_uuid_str = str(squad_uuid)
-            inbound_uuids = squad_inbound_map.get(squad_uuid_str) or []
-            host_labels_for_squad: list[str] = []
-            for inbound_uuid in inbound_uuids:
+            for inbound_uuid in squad_inbound_map.get(str(squad_uuid), []):
                 for host in hosts_by_inbound.get(inbound_uuid, []):
-                    remark = _host_remark(host)
-                    if remark:
-                        host_labels_for_squad.append(remark)
+                    remark = host.get("remark")
+                    if isinstance(remark, str) and remark.strip():
+                        node_labels.append(remark.strip())
 
-            if host_labels_for_squad:
-                node_labels.extend(host_labels_for_squad)
-                continue
-
-            try:
-                nodes = (
-                    await self.panel_service.get_internal_squad_accessible_nodes(squad_uuid) or []
-                )
-            except Exception:
-                logger.debug(
-                    "Failed to load accessible nodes for premium squad %s",
-                    squad_uuid,
-                    exc_info=True,
-                )
-                nodes = []
-            for node in nodes:
-                if not isinstance(node, dict):
-                    continue
-                node_uuid = str(
-                    node.get("uuid") or node.get("nodeUuid") or node.get("node_uuid") or ""
-                )
-                node_name = ""
-                for key in (
-                    "nodeName",
-                    "name",
-                    "nodeRemark",
-                    "remark",
-                    "label",
-                    "title",
-                    "address",
-                    "host",
-                ):
-                    value = node.get(key)
-                    if value is None:
-                        continue
-                    candidate = str(value).strip()
-                    if candidate:
-                        node_name = candidate
-                        break
-                if node_name:
-                    label = node_name
-                elif node_uuid:
-                    label = f"{node_uuid[:8]}..."
-                else:
-                    continue
-                node_labels.append(label)
-
-        squad_labels = [
-            squad_name_map.get(str(uuid), f"{str(uuid)[:8]}...")
-            for uuid in tariff.premium_squad_uuids
-        ]
         payload: dict[str, Any] = {
             "ts": now_ts,
             "squad_uuids": list(tariff.premium_squad_uuids),
-            "squad_labels": list(dict.fromkeys(squad_labels)),
+            "squad_labels": [],
             "node_labels": list(dict.fromkeys(node_labels)),
         }
         self._premium_access_cache[cache_key] = payload

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { catalogNodeLabel } from "$lib/admin/nodeLabels";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import { publicationChanges } from "$lib/admin/resourceRelations";
   import Dialog from "$components/ui/dialog.svelte";
@@ -190,7 +191,10 @@
               {at("console_draft_empty_inbounds")}
             </p>{/if}
         {:else if host}
-          <AdminField label={at("console_resource_name")}>
+          <AdminField
+            hint={at("console_host_public_name_hint")}
+            label={at("console_resource_name")}
+          >
             <Input
               value={host.name}
               maxlength={100}
@@ -255,13 +259,16 @@
                 ><Checkbox
                   checked={node.id !== null && host.node_ids.includes(node.id)}
                   disabled={!node.id}
-                  ariaLabel={`${node.name} · ${node.id}`}
+                  ariaLabel={`${catalogNodeLabel(catalog, node).title} · ${node.id}`}
                   onCheckedChange={(checked) => {
                     if (host && node.id)
                       hostPatch({ node_ids: toggle(host.node_ids, node.id, checked) });
                   }}
                 />
-                <span>{node.name} · {node.id}</span></label
+                <span
+                  >{catalogNodeLabel(catalog, node).title} · {catalogNodeLabel(catalog, node)
+                    .address ?? node.id}</span
+                ></label
               >{/each}
           </fieldset>
           <AdminField label={at("console_draft_group_mode")}

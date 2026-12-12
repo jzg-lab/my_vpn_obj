@@ -10654,6 +10654,65 @@ export interface components {
       /** @default null */
       traffic: components["schemas"]["ConsoleNodeTrafficWindowOut"] | null;
     };
+    /** ConsoleNodeIdentityOut */
+    ConsoleNodeIdentityOut: {
+      /** Address */
+      address: string | null;
+      /**
+       * Country Code
+       * @description 手动纠正优先，否则按定位用公网 IP 或节点管理地址定位；不是出口核验
+       */
+      country_code: string | null;
+      /**
+       * Country Ip
+       * @default null
+       */
+      country_ip: string | null;
+      /**
+       * Country Looked Up At
+       * @default null
+       */
+      country_looked_up_at: string | null;
+      /**
+       * Country Lookup Ip
+       * @description 管理员指定的定位用公网 IP；不改变节点连接地址
+       * @default null
+       */
+      country_lookup_ip: string | null;
+      /**
+       * Country Override
+       * @default null
+       */
+      country_override: string | null;
+      /**
+       * Country Source
+       * @default unknown
+       * @enum {string}
+       */
+      country_source: "manual" | "geoip" | "unknown";
+      /**
+       * Display Name
+       * @description 本项目按 Node UUID 保存的本地显示名；不修改 Panel 名称
+       * @default null
+       */
+      display_name: string | null;
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /**
+       * Provider
+       * @description 管理员在本项目填写的本地网络服务商标注
+       * @default null
+       */
+      provider: string | null;
+      /**
+       * Region
+       * @description 管理员在本项目填写的本地地区／城市标注
+       * @default null
+       */
+      region: string | null;
+    };
     /** ConsoleNodeMetadataBody */
     ConsoleNodeMetadataBody: {
       /**
@@ -11144,6 +11203,13 @@ export interface components {
       groups: components["schemas"]["ResourceValuesOut"][];
       /** Hosts */
       hosts: components["schemas"]["ResourceValuesOut"][];
+      /**
+       * Node Labels
+       * @description 仅供后台按节点 UUID 显示，不参与草稿或客户线路命名
+       */
+      node_labels?: {
+        [key: string]: components["schemas"]["ConsoleNodeIdentityOut"];
+      };
       /** Nodes */
       nodes: components["schemas"]["ResourceValuesOut"][];
       /**
@@ -14727,6 +14793,12 @@ export interface components {
       id: string;
       /** Profile Id */
       profile_id: string;
+      /**
+       * Protocol
+       * @description 按入站标签匹配配置中的已知协议，仅供管理台显示
+       * @default null
+       */
+      protocol: string | null;
       /**
        * Tag
        * @description Remnawave 返回的入站标签，不是推断出的名称。
