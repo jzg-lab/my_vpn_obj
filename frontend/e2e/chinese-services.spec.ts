@@ -30,7 +30,8 @@ for (const width of [1440, 390]) {
     await expect(dialog).toContainText("等待核验");
     await expect(dialog).toContainText("北京时间");
     await expect(dialog).toContainText("192.0.2.10");
-    await expect(dialog).toContainText("暂未提供订阅链接");
+    await expect(dialog).toContainText("连接就绪后，这里会显示订阅入口。");
+    await expect(dialog.getByRole("region", { name: "导入订阅" })).toHaveCount(0);
     expect(
       await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)
     ).toBeLessThanOrEqual(2);

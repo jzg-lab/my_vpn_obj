@@ -48,7 +48,10 @@ for (const width of [1440, 390]) {
     await expect(dialog).toContainText("2026-10-22 12:00");
     await expect(dialog).toContainText("192.0.2.10");
     await expect(dialog).toContainText("Ожидает проверки");
-    await expect(dialog).toContainText("ссылка подписки пока недоступна");
+    await expect(dialog).toContainText(copy.wa_services_connection_pending);
+    await expect(dialog.getByRole("region", { name: copy.wa_services_subscription })).toHaveCount(
+      0
+    );
     await dialog.screenshot({ path: testInfo.outputPath(`service-detail-${width}.png`) });
     expect(
       await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)
