@@ -4,12 +4,36 @@ import {
   independentServiceScreen,
   serviceDate,
   serviceStatusKey,
+  serviceDisplayStatus,
   serviceNextStepKey,
   serviceUsage,
   serviceResetState,
 } from "./independentServices.js";
 
+import { consoleNodeServiceFixture } from "$lib/admin/consoleNodesFixtures";
+
 describe("independent service presentation", () => {
+  it("distinguishes automatic activation, exit checks, errors and legacy requests", () => {
+    const service = {
+      ...consoleNodeServiceFixture.service,
+      status: "pending",
+      automatic_delivery: true,
+    };
+    expect(serviceDisplayStatus(service)).toBe("activating");
+    expect(
+      serviceDisplayStatus({ ...service, preparation_error: "subscription_path_unconfirmed" })
+    ).toBe("setup_failed");
+    expect(serviceDisplayStatus({ ...service, automatic_delivery: false })).toBe("pending");
+    expect(serviceDisplayStatus({ ...service, resource_type: "dedicated", exit_ip: null })).toBe(
+      "allocating"
+    );
+    expect(
+      serviceDisplayStatus({ ...service, resource_type: "dedicated", exit_ip: "192.0.2.1" })
+    ).toBe("verifying");
+    expect(serviceDisplayStatus({ ...service, status: "active", sync_pending: true })).toBe(
+      "syncing"
+    );
+  });
   it("only offers import guidance for an active confirmed service", () => {
     expect(serviceNextStepKey({ status: "pending", sync_pending: false })).toBe(
       "wa_services_next_pending"

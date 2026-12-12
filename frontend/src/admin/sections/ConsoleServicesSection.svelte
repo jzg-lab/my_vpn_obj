@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { serviceDisplayStatus } from "$lib/webapp/independentServices";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import Input from "$components/ui/input.svelte";
   import {
@@ -256,8 +257,9 @@
               /></td
             >
             <td data-label={at("status")}
-              ><AdminBadge variant={row.service.status === "active" ? "success" : "muted"}
-                >{at(`services_status_${row.service.status}`)}</AdminBadge
+              ><AdminBadge
+                variant={serviceDisplayStatus(row.service) === "active" ? "success" : "muted"}
+                >{at(`services_status_${serviceDisplayStatus(row.service)}`)}</AdminBadge
               >
               {#if row.service.sync_error}<small>{at("console_filter_sync_error")}</small
                 >{:else if row.service.sync_pending}<small>{at("services_sync_pending")}</small

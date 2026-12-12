@@ -21,6 +21,7 @@ from tests.unit.test_user_services import ServiceDatabaseTestCase, sample_terms
 def panel_fixture() -> tuple[AsyncMock, dict[str, dict[str, Any]]]:
     panel = AsyncMock(spec=PanelApiService)
     users: dict[str, dict[str, Any]] = {}
+    panel._request.return_value = {"error": True}
 
     async def lookup(*, username: str) -> list[dict[str, Any]]:
         return [dict(users[username])] if username in users else []
@@ -219,6 +220,22 @@ class ServiceProvisioningTests(ServiceDatabaseTestCase):
             assert prepared is not None
         assert prepared.panel_user_uuid == "1" and prepared.state == "pending"
         assert users[prepared.username]["activeInternalSquads"] == [{"uuid": squad}]
+        from tests.unit.test_admin_console_nodes import panel_fixture as inventory_fixture
+        from tests.unit.test_admin_console_nodes import panel_responses
+
+        resources = panel_responses()
+        nodes = resources["/nodes"]
+        assert isinstance(nodes, list)
+        nodes[1].update(isConnected=True, isDisabled=False)
+        _, panel._request = inventory_fixture(resources)
+
+        async def enable(reference: str, enabled: bool) -> None:
+            assert reference == "1" and enabled
+            users[prepared.username]["status"] = "ACTIVE"
+
+        panel.update_user_status_on_panel.side_effect = enable
+        await worker.tick()
+        assert users[prepared.username]["status"] == "ACTIVE"
 
     async def test_name_collision_is_not_adopted_or_disabled(self) -> None:
         service, _, _ = await self.activate()

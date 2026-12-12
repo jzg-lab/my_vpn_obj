@@ -68,11 +68,39 @@ export function serviceDate(value: string | null): string {
   return value ? serviceDateFormatter.format(new Date(value)) : "—";
 }
 
+export function serviceDisplayStatus(service: UserService): string {
+  if (!service.automatic_delivery || service.replacement_order_id) return service.status;
+  if (service.status !== "pending") {
+    return service.status === "active" && service.sync_pending ? "syncing" : service.status;
+  }
+  if (service.resource_type === "dedicated" && !service.exit_verified)
+    return service.exit_ip ? "verifying" : "allocating";
+  if (
+    service.preparation_error ||
+    service.usage_error ||
+    (service.sync_error &&
+      !["service_delivery_pending", "panel_change_unconfirmed"].includes(service.sync_error))
+  )
+    return "setup_failed";
+  return "activating";
+}
+
 export function serviceStatusKey(status: string): string {
   return `wa_services_status_${
-    ["active", "pending", "expired", "exhausted", "paused", "cancelled", "account_banned"].includes(
-      status
-    )
+    [
+      "active",
+      "pending",
+      "expired",
+      "exhausted",
+      "paused",
+      "cancelled",
+      "account_banned",
+      "syncing",
+      "verifying",
+      "allocating",
+      "setup_failed",
+      "activating",
+    ].includes(status)
       ? status
       : "unknown"
   }`;

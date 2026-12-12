@@ -334,6 +334,7 @@ async def activate_service(
             "expires_at": service.expires_at.isoformat(),
             "exit_id": exit_id,
             "fulfillment": "manual",
+            "automatic_delivery": True,
         },
         created_at=now,
     )

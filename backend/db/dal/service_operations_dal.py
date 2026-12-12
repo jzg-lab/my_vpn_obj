@@ -288,13 +288,17 @@ async def retry_execution(
     if blocked:
         raise ServiceConflict(blocked)
     assert connection is not None
-    if operation.phase == "delivery" and not await session.scalar(
-        select(ServiceOrder.id)
-        .where(
-            ServiceOrder.service_id == service_id,
-            ServiceOrder.kind == "deliver",
+    if (
+        operation.phase == "delivery"
+        and not connection.automatic_delivery
+        and not await session.scalar(
+            select(ServiceOrder.id)
+            .where(
+                ServiceOrder.service_id == service_id,
+                ServiceOrder.kind == "deliver",
+            )
+            .limit(1)
         )
-        .limit(1)
     ):
         raise ServiceConflict("operation_not_retryable")
     if operation.phase in {"entitlement", "delivery", "revocation"}:

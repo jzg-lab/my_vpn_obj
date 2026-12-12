@@ -43,6 +43,7 @@
   const deliverable = $derived(
     editable &&
       !banned &&
+      !service.automatic_delivery &&
       service.status === "pending" &&
       service.connection_state === "pending" &&
       service.last_usage_sync_at &&

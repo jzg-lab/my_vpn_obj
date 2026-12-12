@@ -1,7 +1,9 @@
 """Subscription credentials and exit release are service-scoped and fail closed."""
 
+from base64 import b64decode
 from datetime import UTC, datetime, timedelta
 from typing import cast
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 from aiohttp import web
@@ -11,6 +13,7 @@ from sqlalchemy.orm import sessionmaker
 
 from bot.app.web.admin_api_impl.auth import admin_auth_middleware
 from bot.app.web.context import PANEL_SERVICE, SESSION_FACTORY, SETTINGS
+from bot.app.web.service_delivery_routes import named_subscription_url
 from bot.app.web.service_delivery_schemas import ExitReclaimBody, ExitVerifyBody
 from bot.app.web.service_routes import setup_service_admin_routes, setup_service_user_routes
 from bot.app.web.webapp_auth import create_webapp_session_token
@@ -590,7 +593,7 @@ class ServiceDeliveryTests(ServiceDatabaseTestCase):
             assert response.headers["Cache-Control"] == "private, no-store"
             assert (await response.json())["subscription"]["subscription_url"] == remote[
                 "subscriptionUrl"
-            ]
+            ] + "#Yourouter-Configured%20plan"
             response = await client.get("/api/services", headers=admin)
             assert "subscriptionUrl" not in await response.text()
             for route in (
@@ -752,3 +755,21 @@ class ExitEvidenceTests(ServiceDatabaseTestCase):
             assert len(list(await session.scalars(select(DedicatedExitAudit)))) == 1
             stored = await session.get(DedicatedExit, resource.id)
             assert stored is not None and stored.service_id == next_service.id
+
+
+def test_named_subscription_is_scoped_to_the_managed_edge() -> None:
+    url = "https://vpn.yourouter.org/sub/example?mode=test"
+    for name in ("家宽", "三网优化", "US / #1 & 2"):
+        result = urlsplit(named_subscription_url(url, name))
+        assert result.path == "/sub/example"
+        params = parse_qs(result.query)
+        assert params["mode"] == ["test"]
+        assert (
+            b64decode(params["yrtitle"][0]).decode()
+            == unquote(result.fragment)
+            == f"Yourouter-{name}"
+        )
+    assert (
+        named_subscription_url("https://example.org/test?a=1", "A")
+        == "https://example.org/test?a=1#Yourouter-A"
+    )

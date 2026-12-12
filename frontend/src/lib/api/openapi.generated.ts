@@ -16778,6 +16778,11 @@ export interface components {
     };
     /** UserServiceOut */
     UserServiceOut: {
+      /**
+       * Automatic Delivery
+       * @default null
+       */
+      automatic_delivery: boolean | null;
       /** Connection State */
       connection_state: string;
       /** Cycle Ends At */
@@ -16812,6 +16817,11 @@ export interface components {
       plan_id: string;
       /** Plan Revision */
       plan_revision: number;
+      /**
+       * Preparation Error
+       * @default null
+       */
+      preparation_error: string | null;
       /** Quota Bytes */
       quota_bytes: number;
       /**

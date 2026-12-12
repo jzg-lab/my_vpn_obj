@@ -25757,6 +25757,18 @@
       },
       "UserServiceOut": {
         "properties": {
+          "automatic_delivery": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Automatic Delivery"
+          },
           "connection_state": {
             "title": "Connection State",
             "type": "string"
@@ -25845,6 +25857,18 @@
           "plan_revision": {
             "title": "Plan Revision",
             "type": "integer"
+          },
+          "preparation_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preparation Error"
           },
           "quota_bytes": {
             "title": "Quota Bytes",

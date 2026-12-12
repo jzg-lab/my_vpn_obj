@@ -552,6 +552,10 @@ class ServiceOperationTests(ServiceChangeTestCase):
         update_status = panel.update_user_status_on_panel.side_effect
         panel.update_user_status_on_panel.side_effect = None
         panel.update_user_status_on_panel.return_value = True
+        from tests.unit.test_admin_console_nodes import panel_fixture as inventory_fixture
+        from tests.unit.test_admin_console_nodes import panel_responses
+
+        _, self.panel._request = inventory_fixture(panel_responses())
         await deliver_service_identity(cast(sessionmaker, self.sessions), service.id, panel)
         assert remote["status"] == "DISABLED"
         assert (await self.execution(order.id)).status == "unknown"

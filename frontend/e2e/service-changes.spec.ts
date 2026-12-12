@@ -73,7 +73,7 @@ for (const width of [1440, 390]) {
       await dialog.getByRole("button", { name: "Сохранить", exact: true }).click();
       await expect(dialog).toHaveCount(0);
       await expect(first).toContainText(
-        action === "Приостановить" ? "Приостановлена" : "Ожидает настройки подключения"
+        action === "Приостановить" ? "Приостановлена" : "Подключение услуги"
       );
       expect(await other.innerText()).toBe(originalOther);
     }
