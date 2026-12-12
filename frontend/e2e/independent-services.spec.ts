@@ -70,6 +70,8 @@ for (const width of [1440, 390]) {
     const removeSquad = editDialog.getByRole("checkbox", { name: "Base EU", exact: true });
     await expect(removeSquad).toHaveAttribute("data-state", "checked");
     await removeSquad.click();
+    await editDialog.getByRole("button", { name: "Проверить изменения тарифа" }).click();
+    await expect(editDialog).toContainText("Убрать группы Base EU");
     await editDialog.getByRole("button", { name: "Сохранить", exact: true }).click();
     await expect(editDialog).toHaveCount(0);
 
