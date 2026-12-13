@@ -326,7 +326,6 @@
           </tr>{/each}</tbody
       >
     </AdminTable>
-    <p class="admin-muted">{at("services_snapshot_hint")}</p>
   {/if}
   {#if total > planPageSize}<AdminPagination
       {page}

@@ -139,11 +139,13 @@
 <style>
   .admin-user-picker {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     min-width: 0;
   }
   .picker-users {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 6px;
     padding: 0;
     margin: 0;
@@ -157,6 +159,10 @@
     min-height: 64px;
     gap: 12px;
     border: 1px solid var(--admin-border);
+  }
+  .picker-users :global(.admin-user-cell-id) {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
   .picker-user-state {
     display: grid;

@@ -52,6 +52,12 @@ for (const width of [1440, 390, 320, 1024]) {
     await expect(picker.getByRole("searchbox")).toHaveValue("910001");
     await expect(picker.locator(".admin-user-picker")).toHaveAttribute("aria-busy", "false");
     await capture("picker");
+    for (const control of [
+      picker.locator(".dialog-close-button"),
+      picker.locator(".picker-user"),
+    ]) {
+      await expect(control).toBeInViewport({ ratio: 0.99 });
+    }
     await expect(picker.locator(".picker-user")).toHaveCount(1);
     await picker.locator(".picker-user").click();
     await expect(page).toHaveURL(/admin\/users\/ms_[a-z0-9]+/);
