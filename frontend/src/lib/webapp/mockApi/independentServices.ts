@@ -68,6 +68,7 @@ const exits: DedicatedExit[] = [
   },
 ];
 const services: UserService[] = [];
+const lineNotes = new Map<string, components["schemas"]["LineExitNoteOut"]>();
 const orders: ServiceOrder[] = [];
 const exitAudit: components["schemas"]["ExitAuditOut"][] = [];
 const exitRequests = new Map<string, string>();
@@ -346,6 +347,37 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
     plan.enabled = body.enabled;
     plan.revision++;
     return { ok: true, plan };
+  }
+  if (route === "/admin/console/line-exits" && method === "PUT") {
+    const body = jsonBody(options) as components["schemas"]["LineExitNoteBody"];
+    const note =
+      body.ip_address || body.network !== "unknown" || body.usage !== "unknown"
+        ? { ...body, updated_at: stamp }
+        : null;
+    if (note) lineNotes.set(body.host_id, note);
+    else lineNotes.delete(body.host_id);
+    return { ok: true, note };
+  }
+  if (route === "/admin/console/line-exits" && method === "GET") {
+    return {
+      ok: true,
+      notes: [...lineNotes.values()],
+      dedicated: exits.map((exit) => ({
+        group_id: exit.squad_uuid,
+        ip_address: exit.ip_address,
+        verified: !!exit.verified_at,
+      })),
+      services: services
+        .filter((s) => s.resource_type === "shared")
+        .slice(0, 2)
+        .map((s) => ({
+          service_id: s.id,
+          customer_id: s.user_id,
+          customer_name: "Demo",
+          name: s.name,
+          group_ids: ["40000000-0000-0000-0000-000000000001"],
+        })),
+    };
   }
   if (route === "/admin/dedicated-exits" && method === "GET")
     return { ok: true, exits: exits.slice(offset, offset + limit), total: exits.length };

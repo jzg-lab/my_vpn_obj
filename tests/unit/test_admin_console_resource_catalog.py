@@ -292,6 +292,38 @@ class ResourceCatalogRouteTests(ServiceDatabaseTestCase):
             for user in (1, 2, 3)
         }
 
+    async def test_line_exit_notes_do_not_create_inventory_or_change_service_groups(self) -> None:
+        path = "/api/admin/console/line-exits"
+        headers = self.headers[1]
+        service, _, _ = await self.activate(user_id=2)
+        note = {
+            "host_id": H1,
+            "ip_address": "2001:db8::1",
+            "network": "residential",
+            "usage": "personal",
+        }
+        for invalid in ({"ip_address": "bad"}, {"usage": "exclusive"}, {"verified": True}):
+            assert (await self.client.put(path, headers=headers, json=note | invalid)).status == 400
+        self.panel_request.assert_not_awaited()
+        missing = await self.client.put(path, headers=headers, json=note | {"host_id": uid(985)})
+        assert missing.status == 404
+        response = await self.client.put(path, headers=headers, json=note)
+        assert response.status == 200
+        saved = (await response.json())["note"]
+        assert saved.pop("updated_at") and saved == note
+        response = await self.client.get(path, headers=headers)
+        body = await response.json()
+        assert response.headers["Cache-Control"] == "private, no-store"
+        assert body["dedicated"] == [] and body["notes"][0]["ip_address"] == "2001:db8::1"
+        assert len(body["services"]) == 1
+        item = body["services"][0]
+        assert item["customer_id"] == 2 and item["service_id"] == service.id
+        assert item["group_ids"] == service.terms["squad_uuids"]
+        assert SECRET not in str(body)
+        cleared = {"host_id": H1, "ip_address": None, "network": "unknown", "usage": "unknown"}
+        assert (await self.client.put(path, headers=headers, json=cleared)).status == 200
+        assert (await (await self.client.get(path, headers=headers)).json())["notes"] == []
+
     async def test_admin_only_identity_by_uuid_and_protocol_by_profile_tag(self) -> None:
         nodes = cast(list[dict[str, object]], self.payloads["/nodes"])
         nodes[0]["address"] = "192.0.2.7"

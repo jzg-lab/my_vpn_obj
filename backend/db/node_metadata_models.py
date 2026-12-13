@@ -30,3 +30,15 @@ class NodeMetadata(Base):
     country_code: Mapped[str | None] = mapped_column(String(2))
     country_lookup_ip: Mapped[str | None] = mapped_column(String(45))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class LineExitNote(Base):
+    """Local notes only. Never used to select a route or allocate a dedicated IP."""
+
+    __tablename__ = "line_exit_notes"
+
+    host_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    ip_address: Mapped[str | None] = mapped_column(String(45))
+    network: Mapped[str] = mapped_column(String(16))
+    usage: Mapped[str] = mapped_column(String(16))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

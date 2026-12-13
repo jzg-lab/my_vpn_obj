@@ -7,9 +7,11 @@
     AdminListToolbar,
     AdminPagination,
     AdminTable,
+    AdminSectionHeader,
   } from "$components/patterns/admin/index.js";
   import { builtApiPath, unwrap, type ApiClient } from "$lib/webapp/publicApi.js";
   import type { DedicatedExit, ServiceTranslate } from "$lib/admin/servicePlans.js";
+  import LineExits from "./dedicated-exits/LineExits.svelte";
   import ExitEvidenceDialog from "./services/ExitEvidenceDialog.svelte";
   import DedicatedExitEditor from "./services/DedicatedExitEditor.svelte";
   import ConsoleServiceDetail from "./services/ConsoleServiceDetail.svelte";
@@ -46,6 +48,8 @@
   const selected = $derived(
     loadedPage === page ? exits.find((resource) => resource.id === route.exitId) : undefined
   );
+  let groupNames = $state(new Map<string, string>());
+  let lines: LineExits | undefined;
   let inventory: HTMLElement | undefined;
   let editorOpen = $state(false);
   let request = 0;
@@ -62,6 +66,7 @@
   async function closeEvidence() {
     const exitId = route.exitId;
     navigate({ exitId: "", auditPage: 0 });
+    void lines?.reload();
     await load(page);
     await tick();
     const trigger = inventory?.querySelector<HTMLButtonElement>(
@@ -126,7 +131,21 @@
   });
 </script>
 
+<LineExits
+  bind:this={lines}
+  bind:groupNames
+  {api}
+  {at}
+  {routePrefix}
+  {currentUrl}
+  onOpenService={openService}
+/>
 <section bind:this={inventory} class="exits" aria-busy={loading} tabindex="-1">
+  <AdminSectionHeader
+    stackOnMobile
+    title={at("line_exit_stock")}
+    description={at("line_exit_stock_hint")}
+  />
   <AdminListToolbar {total} totalLabel={at("services_exits_count")}>
     {#snippet actions()}<AdminButton disabled={loading} onclick={() => load(page)}
         >{at("refresh")}</AdminButton
@@ -137,7 +156,7 @@
         }}>{at("services_new_exit")}</AdminButton
       >{/snippet}
   </AdminListToolbar>
-  <p class="admin-muted">{at("services_exit_registration_hint")}</p>
+
   {#if failed}<p role="alert">{at("services_request_failed")}</p>{:else if loading}<p role="status">
       {at("loading")}
     </p>{:else if !exits.length}<AdminEmptyState tone="card"
@@ -152,7 +171,12 @@
         ></thead
       ><tbody>
         {#each exits as resource (resource.id)}<tr data-exit-id={resource.id}>
-            <td data-label={at("services_exit_label")}>{resource.label}</td>
+            <td data-label={at("services_exit_label")}
+              >{resource.label}
+              {#if groupNames.has(resource.squad_uuid)}<small class="admin-muted"
+                  >{groupNames.get(resource.squad_uuid)}</small
+                >{/if}</td
+            >
             <td data-label={at("services_exit_ip")}>{resource.ip_address}</td>
             <td data-label={at("services_pool")}>{resource.resource_pool}</td>
             <td data-label={at("services_allocation")}
@@ -197,7 +221,7 @@
       </tbody></AdminTable
     >
   {/if}
-  {#if total !== undefined}<AdminPagination
+  {#if total !== undefined && total > 25}<AdminPagination
       {page}
       pageCount={Math.ceil(total / 25)}
       {total}
@@ -223,6 +247,7 @@
     }}
     onsaved={() => {
       editorOpen = false;
+      void lines?.reload();
       void load(page);
     }}
   />{/if}
@@ -257,7 +282,13 @@
 <style>
   .exits {
     display: grid;
-    gap: 16px;
+    margin-top: 28px;
+    min-width: 0;
+    gap: 12px;
+  }
+  small {
+    display: block;
+    overflow-wrap: anywhere;
   }
   p {
     margin: 0;

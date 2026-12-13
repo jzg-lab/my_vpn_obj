@@ -16628,6 +16628,205 @@
         "title": "LibraryOut",
         "type": "object"
       },
+      "LineExitInventoryOut": {
+        "properties": {
+          "group_id": {
+            "title": "Group Id",
+            "type": "string"
+          },
+          "ip_address": {
+            "title": "Ip Address",
+            "type": "string"
+          },
+          "verified": {
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "group_id",
+          "ip_address",
+          "verified"
+        ],
+        "title": "LineExitInventoryOut",
+        "type": "object"
+      },
+      "LineExitNoteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "host_id": {
+            "format": "uuid",
+            "title": "Host Id",
+            "type": "string"
+          },
+          "ip_address": {
+            "anyOf": [
+              {
+                "maxLength": 45,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip Address"
+          },
+          "network": {
+            "enum": [
+              "unknown",
+              "residential",
+              "datacenter"
+            ],
+            "title": "Network",
+            "type": "string"
+          },
+          "usage": {
+            "enum": [
+              "unknown",
+              "personal",
+              "shared"
+            ],
+            "title": "Usage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "host_id",
+          "ip_address",
+          "network",
+          "usage"
+        ],
+        "title": "LineExitNoteBody",
+        "type": "object"
+      },
+      "LineExitNoteOut": {
+        "properties": {
+          "host_id": {
+            "title": "Host Id",
+            "type": "string"
+          },
+          "ip_address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip Address"
+          },
+          "network": {
+            "title": "Network",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "usage": {
+            "title": "Usage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "host_id",
+          "ip_address",
+          "network",
+          "usage",
+          "updated_at"
+        ],
+        "title": "LineExitNoteOut",
+        "type": "object"
+      },
+      "LineExitSavedOut": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LineExitNoteOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "note"
+        ],
+        "title": "LineExitSavedOut",
+        "type": "object"
+      },
+      "LineExitServiceOut": {
+        "properties": {
+          "customer_id": {
+            "title": "Customer Id",
+            "type": "integer"
+          },
+          "customer_name": {
+            "title": "Customer Name",
+            "type": "string"
+          },
+          "group_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Group Ids",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "service_id": {
+            "title": "Service Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "service_id",
+          "name",
+          "customer_id",
+          "customer_name",
+          "group_ids"
+        ],
+        "title": "LineExitServiceOut",
+        "type": "object"
+      },
+      "LineExitsOut": {
+        "properties": {
+          "dedicated": {
+            "items": {
+              "$ref": "#/components/schemas/LineExitInventoryOut"
+            },
+            "title": "Dedicated",
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/LineExitNoteOut"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "services": {
+            "items": {
+              "$ref": "#/components/schemas/LineExitServiceOut"
+            },
+            "title": "Services",
+            "type": "array"
+          }
+        },
+        "required": [
+          "notes",
+          "services",
+          "dedicated"
+        ],
+        "title": "LineExitsOut",
+        "type": "object"
+      },
       "LogOut": {
         "properties": {
           "content": {
@@ -32155,6 +32354,106 @@
           }
         ],
         "summary": "读取账号操作的持久审计记录",
+        "tags": [
+          "管理后台"
+        ]
+      }
+    },
+    "/api/admin/console/line-exits": {
+      "get": {
+        "operationId": "get_admin_console_line_exits_route",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LineExitsOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON 响应"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "读取线路出口记录、节点组关联服务和独享库存",
+        "tags": [
+          "管理后台"
+        ]
+      },
+      "put": {
+        "operationId": "put_admin_console_line_exit_note_route",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LineExitNoteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "ok": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "ok"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LineExitSavedOut"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": "JSON 响应"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "更新线路出口的本地标注",
         "tags": [
           "管理后台"
         ]

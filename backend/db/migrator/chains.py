@@ -56,6 +56,7 @@ from .chain_0124_node_country_lookup_ip import CHAIN_0124_NODE_COUNTRY_LOOKUP_IP
 from .chain_0125_service_weekly_traffic import CHAIN_0125_SERVICE_WEEKLY_TRAFFIC
 from .chain_0126_service_plan_archive import CHAIN_0126_SERVICE_PLAN_ARCHIVE
 from .chain_0127_plan_squads import CHAIN_0127_PLAN_SQUADS
+from .chain_0128_line_exit_notes import CHAIN_0128_LINE_EXIT_NOTES
 from .engine import Migration
 
 MIGRATIONS: list[Migration] = [
@@ -113,4 +114,5 @@ MIGRATIONS: list[Migration] = [
     *CHAIN_0125_SERVICE_WEEKLY_TRAFFIC,
     *CHAIN_0126_SERVICE_PLAN_ARCHIVE,
     *CHAIN_0127_PLAN_SQUADS,
+    *CHAIN_0128_LINE_EXIT_NOTES,
 ]

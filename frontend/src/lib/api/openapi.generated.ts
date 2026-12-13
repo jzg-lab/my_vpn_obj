@@ -1162,6 +1162,24 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/console/line-exits": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** 读取线路出口记录、节点组关联服务和独享库存 */
+    get: operations["get_admin_console_line_exits_route"];
+    /** 更新线路出口的本地标注 */
+    put: operations["put_admin_console_line_exit_note_route"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/console/maintenance": {
     parameters: {
       query?: never;
@@ -12932,6 +12950,77 @@ export interface components {
       /** Writable */
       writable: boolean;
     };
+    /** LineExitInventoryOut */
+    LineExitInventoryOut: {
+      /** Group Id */
+      group_id: string;
+      /** Ip Address */
+      ip_address: string;
+      /** Verified */
+      verified: boolean;
+    };
+    /** LineExitNoteBody */
+    LineExitNoteBody: {
+      /**
+       * Host Id
+       * Format: uuid
+       */
+      host_id: string;
+      /** Ip Address */
+      ip_address: string | null;
+      /**
+       * Network
+       * @enum {string}
+       */
+      network: "unknown" | "residential" | "datacenter";
+      /**
+       * Usage
+       * @enum {string}
+       */
+      usage: "unknown" | "personal" | "shared";
+    };
+    /** LineExitNoteOut */
+    LineExitNoteOut: {
+      /** Host Id */
+      host_id: string;
+      /** Ip Address */
+      ip_address: string | null;
+      /** Network */
+      network: string;
+      /**
+       * Updated At
+       * Format: date-time
+       */
+      updated_at: string;
+      /** Usage */
+      usage: string;
+    };
+    /** LineExitSavedOut */
+    LineExitSavedOut: {
+      note: components["schemas"]["LineExitNoteOut"] | null;
+    };
+    /** LineExitServiceOut */
+    LineExitServiceOut: {
+      /** Customer Id */
+      customer_id: number;
+      /** Customer Name */
+      customer_name: string;
+      /** Group Ids */
+      group_ids: string[];
+      /** Name */
+      name: string;
+      /** Service Id */
+      service_id: string;
+    };
+    /** LineExitsOut */
+    LineExitsOut: {
+      /** Dedicated */
+      dedicated: components["schemas"]["LineExitInventoryOut"][];
+      /** Notes */
+      notes: components["schemas"]["LineExitNoteOut"][];
+      /** Services */
+      services: components["schemas"]["LineExitServiceOut"][];
+    };
     /** LogOut */
     LogOut: {
       /**
@@ -19725,6 +19814,56 @@ export interface operations {
             ok: true;
             operation: components["schemas"]["ConsoleAccountOperationOut"];
           };
+        };
+      };
+    };
+  };
+  get_admin_console_line_exits_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description JSON 响应 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["LineExitsOut"];
+        };
+      };
+    };
+  };
+  put_admin_console_line_exit_note_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LineExitNoteBody"];
+      };
+    };
+    responses: {
+      /** @description JSON 响应 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            /** @constant */
+            ok: true;
+          } & components["schemas"]["LineExitSavedOut"];
         };
       };
     };

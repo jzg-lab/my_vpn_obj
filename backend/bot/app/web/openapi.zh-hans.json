@@ -99,6 +99,8 @@
     "post_admin_console_service_exit_replacement_start_route": "申请更换独立服务的专用出口",
     "post_admin_console_service_exit_replacement_confirm_route": "确认出口更换并申请按原权益恢复",
     "post_admin_console_service_exit_replacement_evidence_route": "提交出口更换的人工核验记录",
+    "get_admin_console_line_exits_route": "读取线路出口记录、节点组关联服务和独享库存",
+    "put_admin_console_line_exit_note_route": "更新线路出口的本地标注",
     "get_admin_console_resource_catalog_route": "读取资源变更草稿的脱敏目录",
     "post_admin_console_resource_preview_route": "预览共享资源变更的潜在影响",
     "post_admin_console_resource_revalidate_route": "重新核对共享资源变更预览",

@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from bot.app.web.admin_api_impl.auth import _require_admin_user_id
 from bot.app.web.admin_api_impl.common import _error, _ok
+from bot.app.web.admin_console_line_exits import setup_line_exits
 from bot.app.web.admin_console_nodes_routes import annotate_catalog_nodes
 from bot.app.web.admin_console_resource_schemas import (
     ConsoleResourceCatalogOut,
@@ -155,6 +156,7 @@ async def admin_console_resource_revalidate_route(request: web.Request) -> web.R
 
 
 def setup_admin_console_resource_routes(app: web.Application) -> None:
+    setup_line_exits(app)
     register_contract(
         admin_console_resource_catalog_route.__name__,
         RouteContract(

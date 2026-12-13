@@ -51,6 +51,8 @@ def test_console_deep_links_use_the_core_shell(path: str) -> None:
         ),
         ("POST", "/api/admin/console/resources/preview"),
         ("GET", "/api/admin/console/resources/catalog"),
+        ("GET", "/api/admin/console/line-exits"),
+        ("PUT", "/api/admin/console/line-exits"),
         ("POST", "/api/admin/console/resources/revalidate"),
         ("GET", "/api/admin/console/resources/operations"),
         ("GET", "/api/admin/console/resources/operations/" + "a" * 32),

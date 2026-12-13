@@ -583,7 +583,7 @@ for (const width of [1440, 390]) {
       await expect(inventory).toHaveAttribute("aria-busy", "false");
       const restoredExit = inventory.locator(`tbody tr[data-exit-id="${boundExit.id}"]`);
       await expect(restoredExit).toBeVisible();
-      await expect(restoredExit.locator("td").nth(0)).toHaveText(boundExit.label);
+      await expect(restoredExit.locator("td").nth(0)).toHaveText(`${boundExit.label} Shared HK`);
       await expect(restoredExit.locator("td").nth(1)).toHaveText(boundExit.ip_address);
       await expect(restoredExit.locator("td").nth(2)).toHaveText(boundExit.resource_pool);
       await expect(
