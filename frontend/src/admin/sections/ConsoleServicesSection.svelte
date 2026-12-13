@@ -238,13 +238,12 @@
       >
       <tbody
         >{#each rows as row (row.service.id)}
-          <tr>
+          <tr data-service-id={row.service.id}>
             <td data-label={at("console_customer")}
               >{#if row.customer.user_id === null}
                 {at("services_history_title")}
               {:else}<AdminEntityLink
                   label={customerLabel(row.customer)}
-                  idText={row.customer.minishop_id ?? undefined}
                   onclick={() => onOpenUserCard(row.customer.user_id)}
                 />{/if}</td
             >
@@ -252,7 +251,6 @@
               ><AdminEntityLink
                 kind="code"
                 label={row.service.name}
-                idText={row.service.id}
                 onclick={() => openDetail(row.service.id)}
               /></td
             >

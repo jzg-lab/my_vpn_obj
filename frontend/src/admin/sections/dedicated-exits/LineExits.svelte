@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Relationships from "../Relationships.svelte";
   import { onMount, onDestroy } from "svelte";
   import {
     AdminBadge,
@@ -45,7 +46,17 @@
   let loading = $state(true);
   let controller: AbortController | undefined;
   const lines = $derived(catalog ? exitLines(catalog, info) : []);
-  const rows = $derived(lines.filter((row) => matchesExit(row, query)));
+  const lineId = $derived(new URL(currentUrl).searchParams.get("line_id"));
+  function showAll() {
+    const url = new URL(window.location.href);
+    query = "";
+    url.searchParams.delete("line_id");
+    window.history.pushState(null, "", url);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+  const rows = $derived(
+    lines.filter((row) => (!lineId || row.host.id === lineId) && matchesExit(row, query))
+  );
   const partial = $derived(catalog?.coverage === "partial" || lines.some((line) => !line.complete));
   export async function reload() {
     controller?.abort();
@@ -93,8 +104,8 @@
         aria-label={at("line_exit_search")}
         placeholder={at("line_exit_search")}
       />{/snippet}
-    {#snippet actions()}<AdminButton disabled={loading} onclick={reload}
-        >{at("line_exit_reload")}</AdminButton
+    {#snippet actions()}{#if lineId}<AdminButton onclick={showAll}>{at("links_clear")}</AdminButton
+        >{/if}<AdminButton disabled={loading} onclick={reload}>{at("line_exit_reload")}</AdminButton
       >{/snippet}
   </AdminListToolbar>
   {#if loading}<p role="status">{at("loading")}</p>
@@ -197,9 +208,16 @@
                   >{/if}
               </td>
               <td data-label={at("actions")}
-                ><AdminButton size="sm" disabled={!info} onclick={() => (editing = row)}
-                  >{at(row.note ? "line_exit_edit" : "line_exit_add")}</AdminButton
-                ></td
+                ><div class="stack">
+                  <Relationships
+                    {api}
+                    {at}
+                    {routePrefix}
+                    target={{ kind: "host", id: row.host.id }}
+                  /><AdminButton size="sm" disabled={!info} onclick={() => (editing = row)}
+                    >{at(row.note ? "line_exit_edit" : "line_exit_add")}</AdminButton
+                  >
+                </div></td
               >
             </tr>
           {/each}
@@ -207,7 +225,7 @@
       </AdminTable>
     {:else if !partial}
       <AdminEmptyState tone="card"
-        >{at(query.trim() ? "line_exit_no_match" : "line_exit_empty")}</AdminEmptyState
+        >{at(query.trim() || lineId ? "line_exit_no_match" : "line_exit_empty")}</AdminEmptyState
       >
     {/if}
   {/if}

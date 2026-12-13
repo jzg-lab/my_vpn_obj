@@ -12956,6 +12956,8 @@ export interface components {
       group_id: string;
       /** Ip Address */
       ip_address: string;
+      /** Service Id */
+      service_id: string | null;
       /** Verified */
       verified: boolean;
     };
@@ -13005,10 +13007,17 @@ export interface components {
       customer_id: number;
       /** Customer Name */
       customer_name: string;
+      /**
+       * Expires At
+       * Format: date-time
+       */
+      expires_at: string;
       /** Group Ids */
       group_ids: string[];
       /** Name */
       name: string;
+      /** Plan Id */
+      plan_id: string;
       /** Service Id */
       service_id: string;
     };
@@ -13018,8 +13027,25 @@ export interface components {
       dedicated: components["schemas"]["LineExitInventoryOut"][];
       /** Notes */
       notes: components["schemas"]["LineExitNoteOut"][];
+      /** Plans */
+      plans: components["schemas"]["LinkedPlanOut"][];
       /** Services */
       services: components["schemas"]["LineExitServiceOut"][];
+    };
+    /** LinkedPlanOut */
+    LinkedPlanOut: {
+      /** Archived */
+      archived: boolean;
+      /** Dedicated */
+      dedicated: boolean;
+      /** Enabled */
+      enabled: boolean;
+      /** Group Ids */
+      group_ids: string[];
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
     };
     /** LogOut */
     LogOut: {
@@ -23536,6 +23562,8 @@ export interface operations {
     parameters: {
       query?: {
         archived?: boolean;
+        /** @description 仅返回指定的套餐模板，归档范围由 archived 决定。 */
+        plan_id?: string;
       };
       header?: never;
       path?: never;

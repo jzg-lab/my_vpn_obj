@@ -279,7 +279,7 @@ for (const language of ["en", "zh-hans"] as const) {
     const host =
       consumer === "detail"
         ? page.getByRole("dialog", { name: label("console_service_detail"), exact: true })
-        : page.locator(".user-services tbody tr").filter({ hasText: fixture.detail.service.id });
+        : page.locator(`.user-services tr[data-service-id="${fixture.detail.service.id}"]`);
     await expect(host).toContainText("Replacement fixture");
     const trigger = host.getByRole("button", { name: label("replacement_title"), exact: true });
     await trigger.focus();

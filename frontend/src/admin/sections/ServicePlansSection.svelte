@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Relationships from "./Relationships.svelte";
   import Dialog from "$components/ui/dialog.svelte";
   import { onMount } from "svelte";
   import { consumeConsoleAction } from "$lib/admin/consoleNavigation";
@@ -19,7 +20,11 @@
   } from "$lib/admin/servicePlans.js";
   import ServicePlanEditor from "./services/ServicePlanEditor.svelte";
 
-  let { api, at }: { api: ApiClient["api"]; at: ServiceTranslate } = $props();
+  let {
+    api,
+    at,
+    routePrefix = "",
+  }: { routePrefix?: string; api: ApiClient["api"]; at: ServiceTranslate } = $props();
   let plans = $state<ServicePlan[]>([]);
   let total = $state(0);
   let page = $state(0);
@@ -31,6 +36,29 @@
     if (consumeConsoleAction("create-plan")) editorOpen = true;
   });
   let archived = $state(false);
+  let planId = $state("");
+  function readTarget() {
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get("plan_id") || "";
+    const archivedTarget = !!next && params.get("plan_archive") === "1";
+    if (next === planId && (!next || archivedTarget === archived)) return;
+    planId = next;
+    archived = archivedTarget;
+    page = 0;
+  }
+  function clearTarget() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("plan_id");
+    url.searchParams.delete("plan_archive");
+    window.history.pushState(null, "", url);
+    planId = "";
+    page = 0;
+  }
+  onMount(() => {
+    readTarget();
+    window.addEventListener("popstate", readTarget);
+    return () => window.removeEventListener("popstate", readTarget);
+  });
   let action = $state<"archive" | "restore" | "delete">("archive");
   let target = $state<ServicePlan | null>(null);
   let busy = $state(false);
@@ -72,7 +100,7 @@
       const result = unwrap(
         await api(
           builtApiPath<"/api/admin/service-plans">(
-            `/admin/service-plans?limit=25&offset=${currentPage * 25}&archived=${archived}`
+            `/admin/service-plans?limit=25&offset=${currentPage * 25}&archived=${archived}${planId ? "&plan_id=" + encodeURIComponent(planId) : ""}`
           )
         )
       );
@@ -95,8 +123,10 @@
 <section class="service-plans" aria-busy={loading}>
   <AdminListToolbar {total} totalLabel={at("services_plans_count")}>
     {#snippet actions()}
+      {#if planId}<AdminButton onclick={clearTarget}>{at("links_clear")}</AdminButton>{/if}
       <AdminButton
         onclick={() => {
+          if (planId) clearTarget();
           archived = !archived;
           page = 0;
         }}>{at(archived ? "plans_current" : "plans_archived")}</AdminButton
@@ -153,6 +183,7 @@
             >
             <td data-label={at("actions")}
               ><div class="plan-actions">
+                <Relationships {api} {at} {routePrefix} target={{ kind: "plan", id: plan.id }} />
                 {#if !archived}<AdminButton
                     size="sm"
                     onclick={() => {
@@ -176,23 +207,23 @@
       >
     </AdminTable>
   {/if}
-  <AdminPagination
-    {page}
-    pageCount={Math.ceil(total / 25)}
-    {total}
-    disabled={loading}
-    onPageChange={(value) => {
-      page = value;
-    }}
-    prevLabel={at("services_previous")}
-    nextLabel={at("services_next")}
-    pageLabel={at("services_page")}
-    ofLabel={at("services_of")}
-    totalLabel={at("services_plans_count")}
-    jumpLabel={at("services_page")}
-    jumpAriaLabel={at("services_go_page")}
-    goLabel={at("services_go_page")}
-  />
+  {#if total > 25}<AdminPagination
+      {page}
+      pageCount={Math.ceil(total / 25)}
+      {total}
+      disabled={loading}
+      onPageChange={(value) => {
+        page = value;
+      }}
+      prevLabel={at("services_previous")}
+      nextLabel={at("services_next")}
+      pageLabel={at("services_page")}
+      ofLabel={at("services_of")}
+      totalLabel={at("services_plans_count")}
+      jumpLabel={at("services_page")}
+      jumpAriaLabel={at("services_go_page")}
+      goLabel={at("services_go_page")}
+    />{/if}
 </section>
 {#if editorOpen}<ServicePlanEditor
     {api}

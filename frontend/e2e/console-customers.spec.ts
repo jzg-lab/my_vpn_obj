@@ -300,6 +300,8 @@ for (const width of [1440, 390]) {
       await section.getByRole("button", { name: /Independent A/ }).click();
       await expect(page).toHaveURL(/service_id=/);
       const detail = page.getByRole("dialog", { name: label("console_service_detail") });
+      await expect(detail.locator("[data-service-technical]")).not.toHaveAttribute("open", "");
+      await detail.locator("[data-service-technical] summary").click();
       await expect(detail.getByText(serviceId, { exact: true })).toBeVisible();
       await expect(
         detail.getByText("11111111-1111-4111-8111-111111111111", { exact: true })
@@ -342,6 +344,8 @@ for (const width of [1440, 390]) {
         path: testInfo.outputPath(`service-terms-${width}-${language}.png`),
       });
       await page.reload();
+      await expect(detail.locator("[data-service-technical]")).not.toHaveAttribute("open", "");
+      await detail.locator("[data-service-technical] summary").click();
       await expect(detail.getByText(serviceId, { exact: true })).toBeVisible();
       await detail
         .getByRole("button", { name: label("services_view_history"), exact: true })
@@ -528,6 +532,7 @@ for (const width of [1440, 390]) {
     await installConsoleApi(page, "unconnected");
     await page.goto(`${url("services")}&service_id=${serviceId}`);
     const detail = page.getByRole("dialog", { name: label("console_service_detail") });
+    await detail.locator("[data-service-technical] summary").click();
     const connection = detail.getByRole("region", { name: label("console_connection_details") });
     await expect(
       connection.getByText(label("console_connection_identity")).locator("..")

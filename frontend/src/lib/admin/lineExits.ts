@@ -18,7 +18,7 @@ export function exitLines(catalog: ResourceCatalog, info: LineExits | null) {
   }
   const inventory = new Map(info?.dedicated.map((item) => [item.group_id, item]));
   return catalogResources(catalog, "host").map((host) => {
-    const { peers: groups, complete } = resourceRelations(catalog, host);
+    const { peers: groups, nodes, complete } = resourceRelations(catalog, host);
     const services = [
       ...new Map(
         groups.flatMap((group) => linked.get(group.id) ?? []).map((s) => [s.service_id, s])
@@ -30,6 +30,7 @@ export function exitLines(catalog: ResourceCatalog, info: LineExits | null) {
     });
     return {
       host,
+      nodes,
       groups,
       complete,
       dedicated,

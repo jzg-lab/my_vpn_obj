@@ -37,7 +37,6 @@
             <AdminEntityLink
               kind="code"
               label={row.name}
-              idText={row.id}
               title={at("console_catalog_detail")}
               onclick={() => onOpen(row.id)}
             />

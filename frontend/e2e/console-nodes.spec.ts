@@ -111,14 +111,41 @@ async function installNodesApi(page: Page, mode = "normal", language = "ru") {
                     : { ok: true, state: "unavailable", reason_code: "executor_not_provisioned" };
                 if (request.pathname.endsWith("/egress/preview")) {
                   const body = JSON.parse(String(options?.body || "{}")) as Record<string, unknown>;
-                  return { ok: true, preview_token: "fixture-preview-token", executable: true, state: "ready", node_uuid: body.node_uuid, inbound_uuid: body.inbound_uuid, expected_exit_ip: "198.51.100.25", changes: [{ field: "host", before: null, after: body.host }, { field: "port", before: null, after: body.port }, { field: "username", before: null, after: "redacted" }, { field: "password", before: null, after: "redacted" }] };
+                  return {
+                    ok: true,
+                    preview_token: "fixture-preview-token",
+                    executable: true,
+                    state: "ready",
+                    node_uuid: body.node_uuid,
+                    inbound_uuid: body.inbound_uuid,
+                    expected_exit_ip: "198.51.100.25",
+                    changes: [
+                      { field: "host", before: null, after: body.host },
+                      { field: "port", before: null, after: body.port },
+                      { field: "username", before: null, after: "redacted" },
+                      { field: "password", before: null, after: "redacted" },
+                    ],
+                  };
                 }
                 if (request.pathname.endsWith("/egress/probe"))
-                  return { ok: true, state: "verified", exit_ip: "198.51.100.25", expected_exit_ip: "198.51.100.25", checked_at: "2026-12-04T00:00:00Z", failure_code: null };
+                  return {
+                    ok: true,
+                    state: "verified",
+                    exit_ip: "198.51.100.25",
+                    expected_exit_ip: "198.51.100.25",
+                    checked_at: "2026-12-04T00:00:00Z",
+                    failure_code: null,
+                  };
                 if (request.pathname.endsWith("/egress/apply")) {
                   const body = JSON.parse(String(options?.body || "{}")) as Record<string, unknown>;
                   sessionStorage.setItem("egress-apply", JSON.stringify(body));
-                  return { ok: true, state: "applied", node_uuid: body.node_uuid, inbound_uuid: body.inbound_uuid, applied_at: "2026-12-04T00:00:01Z" };
+                  return {
+                    ok: true,
+                    state: "applied",
+                    node_uuid: body.node_uuid,
+                    inbound_uuid: body.inbound_uuid,
+                    applied_at: "2026-12-04T00:00:01Z",
+                  };
                 }
                 if (
                   mode === "visual" &&
@@ -321,9 +348,14 @@ for (const width of [320, 1440]) {
 async function openEgress(page: Page, mode: string) {
   await installNodesApi(page, mode);
   await page.goto(url);
-  await page.locator("[data-node-card-id]").getByRole("button", { name: /HK inventory node/ }).click();
-  await page.getByRole("region", { name: label("console_nodes_detail") })
-    .getByRole("button", { name: label("console_egress_open") }).click();
+  await page
+    .locator("[data-node-card-id]")
+    .getByRole("button", { name: /HK inventory node/ })
+    .click();
+  await page
+    .getByRole("region", { name: label("console_nodes_detail") })
+    .getByRole("button", { name: label("console_egress_open") })
+    .click();
   return page.getByRole("dialog", { name: label("console_egress_title") });
 }
 
@@ -331,18 +363,28 @@ test("egress unavailable remains read-only", async ({ page }) => {
   const dialog = await openEgress(page, "normal");
   await expect(dialog.getByText(label("console_egress_unavailable"))).toBeVisible();
   await expect(dialog.getByRole("textbox", { name: label("console_egress_host") })).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: label("console_egress_preview") })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: label("console_egress_preview") })).toHaveCount(
+    0
+  );
   await expect(dialog.getByRole("button", { name: label("console_egress_apply") })).toHaveCount(0);
 });
 
-test("egress preview probe and confirmed apply stay route-scoped and redact credentials", async ({ page }) => {
+test("egress preview probe and confirmed apply stay route-scoped and redact credentials", async ({
+  page,
+}) => {
   const dialog = await openEgress(page, "egress-ready");
-  await dialog.getByRole("textbox", { name: label("console_egress_host") }).fill("proxy.example.test");
-  await dialog.getByRole("textbox", { name: label("console_egress_username") }).fill("fixture-user");
+  await dialog
+    .getByRole("textbox", { name: label("console_egress_host") })
+    .fill("proxy.example.test");
+  await dialog
+    .getByRole("textbox", { name: label("console_egress_username") })
+    .fill("fixture-user");
   await dialog.locator('input[type="password"]').fill("fixture-secret");
   await dialog.getByRole("button", { name: label("console_egress_preview") }).click();
   await expect(dialog.getByRole("region", { name: label("console_egress_review") })).toBeVisible();
-  await expect(dialog.getByRole("textbox", { name: label("console_egress_username") })).toHaveValue("");
+  await expect(dialog.getByRole("textbox", { name: label("console_egress_username") })).toHaveValue(
+    ""
+  );
   await expect(dialog.locator('input[type="password"]')).toHaveValue("");
   await expect(dialog).not.toContainText("fixture-user");
   await expect(dialog).not.toContainText("fixture-secret");
@@ -353,8 +395,14 @@ test("egress preview probe and confirmed apply stay route-scoped and redact cred
   await dialog.getByRole("checkbox", { name: label("console_egress_confirm") }).check();
   await apply.click();
   await expect(dialog.getByText(label("console_egress_applied"))).toBeVisible();
-  const applied = await page.evaluate(() => JSON.parse(sessionStorage.getItem("egress-apply") || "{}"));
-  expect(applied).toEqual({ node_uuid: consoleNodeFixture.id, inbound_uuid: consoleNodeFixture.inbound_ids[0], preview_token: "fixture-preview-token" });
+  const applied = await page.evaluate(() =>
+    JSON.parse(sessionStorage.getItem("egress-apply") || "{}")
+  );
+  expect(applied).toEqual({
+    node_uuid: consoleNodeFixture.id,
+    inbound_uuid: consoleNodeFixture.inbound_ids[0],
+    preview_token: "fixture-preview-token",
+  });
 });
 
 for (const [width, language] of [
@@ -510,7 +558,8 @@ for (const [width, language] of [
     await expect(
       userServices
         .locator(":scope > details:not([data-customer-relations])")
-        .getByText(consoleNodeServiceFixture.service.id, { exact: true })
+        .locator(`tr[data-service-id="${consoleNodeServiceFixture.service.id}"]`)
+        .getByText(consoleNodeServiceFixture.service.name, { exact: true })
     ).toBeVisible();
     const loadedCustomerUrl = page.url();
     await page.reload();

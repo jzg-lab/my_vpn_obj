@@ -1,5 +1,6 @@
 import type { components } from "$lib/api/openapi.generated";
 import type { DedicatedExit, ServicePlan, UserService } from "$lib/admin/servicePlans";
+import { consoleNodeDetailFixture } from "$lib/admin/consoleNodesFixtures";
 import { demoAdminUserById } from "./users";
 
 type Schema = components["schemas"];
@@ -264,6 +265,8 @@ export function adminConsoleDemoResponse(url: URL, state: State): unknown {
     };
     return { ok: true, ...result };
   }
+  if (route === `/admin/console/nodes/${consoleNodeDetailFixture.node.id}`)
+    return { ok: true, ...consoleNodeDetailFixture };
   if (route.startsWith("/admin/console/nodes/")) return { ok: false, error: "node_not_found" };
   if (route === "/admin/console/services") {
     const q = (url.searchParams.get("q") || "").toLowerCase();

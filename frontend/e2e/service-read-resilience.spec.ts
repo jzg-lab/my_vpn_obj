@@ -77,7 +77,11 @@ for (const surface of surfaces) {
         service.id
       );
       await expect(root.locator(".service-id")).toHaveCount(0);
-    } else await expect(root).toContainText(service.id);
+    } else if (surface === "detail") {
+      await expect(root.locator("[data-service-technical]")).toContainText(service.id);
+    } else {
+      await expect(root.locator(`tr[data-service-id="${service.id}"]`)).toContainText(service.name);
+    }
     await expect(root).toContainText(surface === "user" ? "77 GiB" : "23 GiB");
     if (surface !== "user") await expect(root).toContainText(displayTime(time));
     if (surface === "customer" || surface === "detail") {

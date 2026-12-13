@@ -327,8 +327,7 @@ async function openConsumer(page: Page, consumer: Consumer, label: (key: string)
       : page.locator(".user-services");
   if (consumer === "customer")
     await host.locator(":scope > details:not([data-customer-relations]) > summary").click();
-  const actions =
-    consumer === "detail" ? host : host.locator("tbody tr").filter({ hasText: serviceId });
+  const actions = consumer === "detail" ? host : host.locator(`tr[data-service-id="${serviceId}"]`);
   await expect(actions).toContainText("Fixture service");
   if (consumer === "customer")
     await expect(page).toHaveURL(
@@ -396,6 +395,7 @@ for (const width of [1440, 390]) {
         await expect(host).toContainText("Fixture service");
         await expect(host).toContainText(label("services_history_hint"));
         if (consumer === "detail") {
+          await host.locator("[data-service-technical] summary").click();
           await expect(host).toContainText(label("user_deleted"));
           await expect(host).toContainText(label("services_history_title"));
           await expect(host.locator("button.admin-entity-link.is-person")).toHaveCount(0);
@@ -458,9 +458,10 @@ for (const width of [1440, 390]) {
         const evidence = await installFixture(page, language);
         const { host, actions } = await openConsumer(page, consumer, label);
         const beforeUrl = page.url();
-        const other = page.locator(".user-services tbody tr").filter({ hasText: otherId });
+        const other = page.locator(`.user-services tr[data-service-id="${otherId}"]`);
         const otherBefore = consumer === "customer" ? await other.innerText() : "";
         if (consumer === "detail") {
+          await host.locator("[data-service-technical] summary").click();
           const terms = host.getByRole("region", { name: label("console_terms_snapshot") });
           await expect(terms).toContainText("Fixture original terms");
           await expect(terms).toContainText("19.90 CNY");
@@ -613,10 +614,10 @@ for (const width of [1440, 390]) {
         if ((await serviceList.getAttribute("open")) === null)
           await serviceList.locator("summary").click();
         await expect(
-          page.locator(".user-services tbody tr").filter({ hasText: createdId })
+          page.locator(`.user-services tr[data-service-id="${createdId}"]`)
         ).toBeVisible();
         await expect(
-          page.locator(".user-services tbody tr").filter({ hasText: serviceId })
+          page.locator(`.user-services tr[data-service-id="${serviceId}"]`)
         ).toContainText(label("services_status_cancelled"));
         if (consumer === "detail") {
           await page.getByRole("button", { name: label("user_back"), exact: true }).click();

@@ -16638,12 +16638,24 @@
             "title": "Ip Address",
             "type": "string"
           },
+          "service_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Id"
+          },
           "verified": {
             "title": "Verified",
             "type": "boolean"
           }
         },
         "required": [
+          "service_id",
           "group_id",
           "ip_address",
           "verified"
@@ -16769,6 +16781,11 @@
             "title": "Customer Name",
             "type": "string"
           },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
           "group_ids": {
             "items": {
               "type": "string"
@@ -16780,14 +16797,20 @@
             "title": "Name",
             "type": "string"
           },
+          "plan_id": {
+            "title": "Plan Id",
+            "type": "string"
+          },
           "service_id": {
             "title": "Service Id",
             "type": "string"
           }
         },
         "required": [
+          "plan_id",
           "service_id",
           "name",
+          "expires_at",
           "customer_id",
           "customer_name",
           "group_ids"
@@ -16811,6 +16834,13 @@
             "title": "Notes",
             "type": "array"
           },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/LinkedPlanOut"
+            },
+            "title": "Plans",
+            "type": "array"
+          },
           "services": {
             "items": {
               "$ref": "#/components/schemas/LineExitServiceOut"
@@ -16820,11 +16850,53 @@
           }
         },
         "required": [
+          "plans",
           "notes",
           "services",
           "dedicated"
         ],
         "title": "LineExitsOut",
+        "type": "object"
+      },
+      "LinkedPlanOut": {
+        "properties": {
+          "archived": {
+            "title": "Archived",
+            "type": "boolean"
+          },
+          "dedicated": {
+            "title": "Dedicated",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "group_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Group Ids",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "group_ids",
+          "archived",
+          "enabled",
+          "dedicated"
+        ],
+        "title": "LinkedPlanOut",
         "type": "object"
       },
       "LogOut": {
@@ -40126,6 +40198,14 @@
             "schema": {
               "default": false,
               "type": "boolean"
+            }
+          },
+          {
+            "description": "仅返回指定的套餐模板，归档范围由 archived 决定。",
+            "in": "query",
+            "name": "plan_id",
+            "schema": {
+              "type": "string"
             }
           }
         ],

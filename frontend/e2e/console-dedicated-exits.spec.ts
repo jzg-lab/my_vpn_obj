@@ -556,8 +556,12 @@ for (const width of [1440, 390]) {
         .getByRole("button", { name: label("console_manage_customer"), exact: true })
         .click();
       await expect(page.locator(".admin-user-hero")).toContainText(customerId);
-      await expect(page.locator(".user-services")).toContainText(currentService.service.id);
-      await expect(page.locator(".user-services")).not.toContainText(archivedService.service.id);
+      await expect(
+        page.locator(`.user-services tr[data-service-id="${currentService.service.id}"]`)
+      ).toContainText(currentService.service.name);
+      await expect(
+        page.locator(`.user-services tr[data-service-id="${archivedService.service.id}"]`)
+      ).toHaveCount(0);
       const customerUrl = page.url();
       await page.reload();
       await expect(page.locator(".admin-user-hero")).toContainText(customerId);

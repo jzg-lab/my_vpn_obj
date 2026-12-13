@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Relationships from "../Relationships.svelte";
   import { consoleServiceErrorKey } from "$lib/admin/consoleServiceOperations";
   import { serviceDisplayStatus } from "$lib/webapp/independentServices";
   import { onDestroy, untrack } from "svelte";
@@ -152,6 +153,7 @@
       >{at(userId === null ? "services_no_history" : "services_no_services")}</AdminEmptyState
     >{:else if services.length}
     {#if userId !== null}
+      <Relationships {api} {at} {routePrefix} target={{ kind: "customer", id: String(userId) }} />
       <CustomerServiceUsage {services} {api} {at} />
       <details
         class="customer-relations"
@@ -204,12 +206,12 @@
             {@const problem =
               service.preparation_error || service.usage_error || service.sync_error}
             {@const reset = serviceResetState(service)}
-            <tr>
+            <tr data-service-id={service.id}>
               <td data-label={at("services_name")}
                 ><div>
                   <strong>{service.name}</strong><small
                     >{at(`services_${service.traffic_rule}`)}</small
-                  ><small>{service.id}</small>
+                  >
                 </div></td
               >
               <td data-label={at("status")}

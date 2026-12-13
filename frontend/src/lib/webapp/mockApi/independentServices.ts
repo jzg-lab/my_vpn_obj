@@ -297,7 +297,9 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
   }
   if (route === "/admin/service-plans" && method === "GET") {
     const rows = plans.filter(
-      (plan) => archivedPlans.has(plan.id) === (url.searchParams.get("archived") === "true")
+      (plan) =>
+        (!url.searchParams.get("plan_id") || plan.id === url.searchParams.get("plan_id")) &&
+        archivedPlans.has(plan.id) === (url.searchParams.get("archived") === "true")
     );
     return { ok: true, plans: rows.slice(offset, offset + limit), total: rows.length };
   }
@@ -361,8 +363,18 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
   if (route === "/admin/console/line-exits" && method === "GET") {
     return {
       ok: true,
+      plans: plans.map((plan) => ({
+        id: plan.id,
+        name: plan.terms.name,
+        archived: archivedPlans.has(plan.id),
+        enabled: plan.enabled,
+        dedicated: plan.terms.resource_type === "dedicated",
+        group_ids:
+          plan.terms.resource_type === "shared" ? ["40000000-0000-0000-0000-000000000001"] : [],
+      })),
       notes: [...lineNotes.values()],
       dedicated: exits.map((exit) => ({
+        service_id: exit.service_id,
         group_id: exit.squad_uuid,
         ip_address: exit.ip_address,
         verified: !!exit.verified_at,
@@ -372,8 +384,10 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
         .slice(0, 2)
         .map((s) => ({
           service_id: s.id,
+          plan_id: s.plan_id,
           customer_id: s.user_id,
           customer_name: "Demo",
+          expires_at: s.expires_at,
           name: s.name,
           group_ids: ["40000000-0000-0000-0000-000000000001"],
         })),

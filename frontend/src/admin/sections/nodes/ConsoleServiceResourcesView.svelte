@@ -74,7 +74,7 @@
         onclick={openService}
       >
         <small>{at("services_title")} · {at(`services_status_${service.status}`)}</small>
-        <AdminEntityLink kind="code" label={service.name} idText={service.id} />
+        <AdminEntityLink kind="code" label={service.name} />
         <small>{at(eligibilityLabel)}</small>
       </a>
       <span class="relation-connector" aria-hidden="true"></span>
@@ -85,7 +85,7 @@
             onclick={navigateConsoleLink}
           >
             <small>{at("console_nodes_node")}</small>
-            <AdminEntityLink kind="code" label={adminNodeName(node)} idText={node.id} />
+            <AdminEntityLink kind="code" label={adminNodeName(node)} />
           </a>
         {:else}<p>
             {at(missingNodesLabel)}
@@ -108,8 +108,7 @@
               { kind: "group", query: "", resourceId: id },
               routePrefix
             ).href}
-            onclick={navigateConsoleLink}
-            ><AdminEntityLink kind="code" label={name} idText={id} /></a
+            onclick={navigateConsoleLink}><AdminEntityLink kind="code" label={name} /></a
           >
         {:else}
           {at("console_unknown")} · {id}
@@ -124,8 +123,7 @@
     {#each resources.nodes as node (node.id)}
       <a
         href={nodesRouteUrl(currentUrl, { ...route, nodeId: node.id }, routePrefix).href}
-        onclick={navigateConsoleLink}
-        ><AdminEntityLink kind="code" label={adminNodeName(node)} idText={node.id} /></a
+        onclick={navigateConsoleLink}><AdminEntityLink kind="code" label={adminNodeName(node)} /></a
       >
     {:else}<p>
         {at(missingNodesLabel)}

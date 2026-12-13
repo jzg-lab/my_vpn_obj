@@ -392,6 +392,13 @@ class UserServicesTests(ServiceDatabaseTestCase):
             )
             assert (await list_plans(session, limit=5, offset=0))[1] == 0
             assert (await list_plans(session, limit=5, offset=0, archived=True))[1] == 1
+            filtered, total = await list_plans(
+                session, limit=5, offset=0, archived=True, plan_id=self.plan.id
+            )
+            assert total == 1 and filtered[0].id == self.plan.id
+            assert (await list_plans(session, limit=5, offset=0, archived=True, plan_id="other"))[
+                1
+            ] == 0
             with pytest.raises(ServiceConflict, match="plan_archived"):
                 await book("blocked", 3)
             await change_plan_lifecycle(
@@ -704,6 +711,10 @@ class UserServicesTests(ServiceDatabaseTestCase):
             assert (
                 await (await client.get(count_path + "&user_id=1", headers=user_headers)).json()
             )["total"] == 0
+            filtered = await client.get(
+                "/api/admin/service-plans?plan_id=missing", headers=admin_headers
+            )
+            assert await filtered.json() == {"ok": True, "plans": [], "total": 0}
             assert (await client.get(count_path, headers=banned_headers)).status == 403
             assert (await client.get("/api/services?limit=0", headers=admin_headers)).status == 400
             assert (

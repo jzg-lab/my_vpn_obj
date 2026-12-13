@@ -25,7 +25,7 @@ from config.service_periods import as_utc
 from config.service_plans import ServicePlanTerms
 from db.models import User
 from db.node_metadata_models import LineExitNote
-from db.service_models import DedicatedExit, ServiceConnection, UserService
+from db.service_models import DedicatedExit, ServiceConnection, ServicePlan, UserService
 
 
 class LineExitNoteBody(HttpBodyModel):
@@ -67,21 +67,34 @@ class LineExitSavedOut(HttpResponseModel):
     note: LineExitNoteOut | None
 
 
+class LinkedPlanOut(HttpResponseModel):
+    id: str
+    name: str
+    group_ids: list[str]
+    archived: bool
+    enabled: bool
+    dedicated: bool
+
+
 class LineExitServiceOut(HttpResponseModel):
+    plan_id: str
     service_id: str
     name: str
+    expires_at: datetime
     customer_id: int
     customer_name: str
     group_ids: list[str]
 
 
 class LineExitInventoryOut(HttpResponseModel):
+    service_id: str | None
     group_id: str
     ip_address: str
     verified: bool
 
 
 class LineExitsOut(HttpResponseModel):
+    plans: list[LinkedPlanOut]
     notes: list[LineExitNoteOut]
     services: list[LineExitServiceOut]
     dedicated: list[LineExitInventoryOut]
@@ -90,6 +103,21 @@ class LineExitsOut(HttpResponseModel):
 async def admin_console_line_exits_route(request: web.Request) -> web.Response:
     _require_admin_user_id(request)
     async with get_session_factory(request)() as session:
+        plans = []
+        for plan in await session.scalars(
+            select(ServicePlan).order_by(ServicePlan.created_at.desc(), ServicePlan.id)
+        ):
+            terms = ServicePlanTerms.model_validate(plan.terms)
+            plans.append(
+                LinkedPlanOut(
+                    id=plan.id,
+                    name=terms.name,
+                    group_ids=[str(group) for group in terms.squad_uuids],
+                    archived=plan.archived,
+                    enabled=plan.enabled,
+                    dedicated=terms.resource_type == "dedicated",
+                )
+            )
         notes = [
             LineExitNoteOut.from_orm_note(row)
             for row in await session.scalars(select(LineExitNote))
@@ -97,6 +125,7 @@ async def admin_console_line_exits_route(request: web.Request) -> web.Response:
         inventory = await session.scalars(select(DedicatedExit))
         dedicated = [
             LineExitInventoryOut(
+                service_id=row.service_id,
                 group_id=row.squad_uuid.lower(),
                 ip_address=row.ip_address,
                 verified=row.verified_at is not None,
@@ -107,10 +136,13 @@ async def admin_console_line_exits_route(request: web.Request) -> web.Response:
         query = (
             select(
                 UserService.id,
+                UserService.plan_id,
                 UserService.terms,
+                UserService.expires_at,
                 User.user_id,
                 User.username,
                 User.first_name,
+                User.email,
                 User.minishop_id,
                 DedicatedExit.squad_uuid,
             )
@@ -125,22 +157,24 @@ async def admin_console_line_exits_route(request: web.Request) -> web.Response:
             .order_by(User.user_id, UserService.id)
         )
         services = []
-        for sid, raw, uid, username, first, account, squad in await session.execute(query):
+        for row in await session.execute(query):
+            sid, plan_id, raw, expires, uid, username, first, email, account, squad = row
             terms = ServicePlanTerms.model_validate(raw)
             groups = [str(group) for group in terms.squad_uuids]
             if terms.resource_type == "dedicated":
                 groups = [squad.lower()] if squad else []
-            if groups:
-                services.append(
-                    LineExitServiceOut(
-                        service_id=sid,
-                        name=terms.name,
-                        customer_id=uid,
-                        customer_name=username or first or account or str(uid),
-                        group_ids=groups,
-                    )
+            services.append(
+                LineExitServiceOut(
+                    plan_id=plan_id,
+                    service_id=sid,
+                    name=terms.name,
+                    expires_at=as_utc(expires),
+                    customer_id=uid,
+                    customer_name=username or email or first or account or str(uid),
+                    group_ids=groups,
                 )
-        result = LineExitsOut(notes=notes, services=services, dedicated=dedicated)
+            )
+        result = LineExitsOut(plans=plans, notes=notes, services=services, dedicated=dedicated)
     response = _ok(result.model_dump(mode="json"))
     response.headers["Cache-Control"] = "private, no-store"
     return response

@@ -319,6 +319,9 @@ class ResourceCatalogRouteTests(ServiceDatabaseTestCase):
         item = body["services"][0]
         assert item["customer_id"] == 2 and item["service_id"] == service.id
         assert item["group_ids"] == service.terms["squad_uuids"]
+        assert item["expires_at"]
+        assert item["plan_id"] == body["plans"][0]["id"] == service.plan_id
+        assert body["plans"][0]["group_ids"] == item["group_ids"]
         assert SECRET not in str(body)
         cleared = {"host_id": H1, "ip_address": None, "network": "unknown", "usage": "unknown"}
         assert (await self.client.put(path, headers=headers, json=cleared)).status == 200

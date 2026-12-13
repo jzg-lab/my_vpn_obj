@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Relationships from "./Relationships.svelte";
   import { onDestroy, untrack } from "svelte";
   import {
     AdminBadge,
@@ -305,6 +306,7 @@
     <AdminButton disabled={loading} onclick={() => load()}>{at("refresh")}</AdminButton>
   </header>
   <div class="overview-actions">
+    <Relationships {api} {at} {routePrefix} />
     <AdminButton variant="primary" onclick={() => openSection("service-plans", "", "create-plan")}
       >{at("services_new_plan")}</AdminButton
     >

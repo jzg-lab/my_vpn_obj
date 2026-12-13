@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { catalogNodeLabel } from "$lib/admin/nodeLabels";
+  import { catalogNodeLabel, inboundProtocol } from "$lib/admin/nodeLabels";
   import { navigateConsoleLink } from "$lib/admin/consoleNavigation";
   import { AdminBadge, AdminEntityLink } from "$components/patterns/admin";
   import { Server, Share2, Radio } from "$components/ui/icons";
@@ -54,15 +54,17 @@
     >
     <p class="scope">{at("publish_hint")}</p>
   {/if}
-  {#each relations.branches as branch (branch.id)}
+  {#each relations.branches as branch, index (branch.id)}
     <article class="relation-branch" data-resource-inbound={branch.id}>
       <div class="relation-origin">
         <div class="column-label">
           <Share2 size={16} aria-hidden="true" /><span>{at("console_rel_inbounds")}</span>
         </div>
-        <strong>{branch.inbound?.tag ?? at("console_unknown")}</strong>
-        <span>{branch.profile?.name ?? at("console_unknown")}</span>
-        <small title={branch.id}>…{branch.id.slice(-8)}</small>
+        <strong
+          >{index + 1} · {branch.inbound
+            ? inboundProtocol(branch.inbound)
+            : at("console_unknown")}</strong
+        >
       </div>
       <div class="relation-targets nodes">
         <div class="column-label">
@@ -73,11 +75,7 @@
         {#each branch.nodes as node (node.id)}
           <div class="target-row">
             <a href={nodeHref(node.id)} onclick={navigateConsoleLink}
-              ><AdminEntityLink
-                kind="code"
-                label={catalogNodeLabel(catalog, node, branch.inbound).title}
-                idText={`…${node.id.slice(-8)}`}
-              /></a
+              ><AdminEntityLink kind="code" label={catalogNodeLabel(catalog, node).title} /></a
             >
             <AdminBadge wrap variant={node.is_disabled === true ? "warning" : "muted"}
               >{at(
@@ -104,7 +102,7 @@
         {#each branch.peers as peer (peer.id)}
           <div class="target-row">
             <a href={peerHref(peer.id)} onclick={navigateConsoleLink}
-              ><AdminEntityLink kind="code" label={peer.name} idText={`…${peer.id.slice(-8)}`} /></a
+              ><AdminEntityLink kind="code" label={peer.name} /></a
             >
             {#if resource.kind === "group"}<p>
                 {peer.address ?? at("console_unknown")} · {peer.port ?? at("console_unknown")}
@@ -144,11 +142,7 @@
           {#each branch.withheld as peer (peer.id)}
             <div class="target-row" data-withheld={peer.id}>
               <a href={peerHref(peer.id)} onclick={navigateConsoleLink}
-                ><AdminEntityLink
-                  kind="code"
-                  label={peer.name}
-                  idText={`…${peer.id.slice(-8)}`}
-                /></a
+                ><AdminEntityLink kind="code" label={peer.name} /></a
               >
               <AdminBadge wrap variant="warning"
                 >{at(
@@ -212,11 +206,6 @@
   }
   .relation-origin > strong {
     font-size: 16px;
-  }
-  .relation-origin > span,
-  .relation-origin > small {
-    color: var(--admin-muted);
-    font-size: 12px;
   }
   .relation-targets {
     border-left: 1px solid var(--admin-border);

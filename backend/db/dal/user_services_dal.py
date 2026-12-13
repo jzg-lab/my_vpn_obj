@@ -388,8 +388,11 @@ async def list_plans(
     offset: int,
     enabled_only: bool = False,
     archived: bool = False,
+    plan_id: str | None = None,
 ) -> tuple[list[ServicePlan], int]:
     filters = [ServicePlan.archived.is_(archived)]
+    if plan_id:
+        filters.append(ServicePlan.id == plan_id)
     if enabled_only:
         filters.append(ServicePlan.enabled.is_(True))
     total = int(

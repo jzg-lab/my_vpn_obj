@@ -151,6 +151,12 @@ def _register_contracts() -> None:
                         "in": "query",
                         "schema": {"type": "boolean", "default": False},
                     },
+                    {
+                        "name": "plan_id",
+                        "in": "query",
+                        "schema": {"type": "string"},
+                        "description": "仅返回指定的套餐模板，归档范围由 archived 决定。",
+                    },
                 )
                 if name == "admin_service_plans_route"
                 else (),
@@ -219,7 +225,11 @@ async def admin_service_plans_route(request: web.Request) -> web.Response:
     limit, offset = _pagination(request)
     async with get_session_factory(request)() as session:
         rows, total = await user_services_dal.list_plans(
-            session, limit=limit, offset=offset, archived=request.query.get("archived") == "true"
+            session,
+            limit=limit,
+            offset=offset,
+            archived=request.query.get("archived") == "true",
+            plan_id=request.query.get("plan_id"),
         )
         plans = [ServicePlanOut.from_orm_plan(row).model_dump(mode="json") for row in rows]
     return _ok({"plans": plans, "total": total})

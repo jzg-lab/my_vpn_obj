@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Relationships from "../Relationships.svelte";
   import { adminNodeName } from "$lib/admin/nodeLabels";
   import { navigateConsoleLink } from "$lib/admin/consoleNavigation";
   import { onMount, tick } from "svelte";
@@ -126,7 +127,7 @@
               <a
                 href={nodeRelatedUrl(currentUrl, { serviceId: service.id }, routePrefix).href}
                 onclick={navigateConsoleLink}
-                ><AdminEntityLink kind="code" label={service.name} idText={service.id} /></a
+                ><AdminEntityLink kind="code" label={service.name} /></a
               >
               <a
                 href={nodeRelatedUrl(currentUrl, { userId: service.user_id }, routePrefix).href}
@@ -204,12 +205,19 @@
           ? serviceDate(detail.node.observed_at)
           : at("console_unknown")}
       </p>
-      <p class="node-id">{detail.node.id}</p>
+
       {#if detail.node.display_name}<p class="node-id">
           {at("console_nodes_panel_name")}: {detail.node.name}
         </p>{/if}
     </div>
     <div class="node-heading-actions">
+      <Relationships
+        {api}
+        {at}
+        {routePrefix}
+        target={{ kind: "node", id: detail.node.id }}
+        disabled={loading || stale}
+      />
       <AdminButton size="sm" disabled={loading || stale} onclick={openMetadata}
         ><Pencil size={16} />{at("console_nodes_metadata_edit")}</AdminButton
       >
@@ -226,6 +234,7 @@
   </header>
   <details class="node-facts-panel">
     <summary>{at("console_nodes_identity_details")}</summary>
+    <p class="node-id">{detail.node.id}</p>
     <dl class="node-facts">
       <div>
         <dt>{at("console_nodes_address")}</dt>
@@ -300,11 +309,7 @@
                   routePrefix
                 ).href}
                 onclick={navigateConsoleLink}
-                ><AdminEntityLink
-                  kind="code"
-                  label={group.name ?? at("console_unknown")}
-                  idText={group.id}
-                /></a
+                ><AdminEntityLink kind="code" label={group.name ?? at("console_unknown")} /></a
               >
               <AdminButton
                 size="sm"
@@ -327,11 +332,7 @@
                   routePrefix
                 ).href}
                 onclick={navigateConsoleLink}
-                ><AdminEntityLink
-                  kind="code"
-                  label={host.name ?? at("console_unknown")}
-                  idText={host.id}
-                /></a
+                ><AdminEntityLink kind="code" label={host.name ?? at("console_unknown")} /></a
               >
               <small>{at("console_line_exit_unverified")}</small>
               <AdminButton size="sm" onclick={(event) => openEgress(host, event)}

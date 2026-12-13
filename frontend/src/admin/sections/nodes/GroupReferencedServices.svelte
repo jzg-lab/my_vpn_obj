@@ -135,12 +135,7 @@
                       return;
                     event.preventDefault();
                     onOpenService(service.service_id);
-                  }}
-                  ><AdminEntityLink
-                    kind="code"
-                    label={service.name}
-                    idText={service.service_id}
-                  /></a
+                  }}><AdminEntityLink kind="code" label={service.name} /></a
                 >
               </td>
               <td data-label={at("console_customer")}>{service.customer_id}</td>

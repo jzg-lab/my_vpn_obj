@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Relationships from "../Relationships.svelte";
   import ConsoleServiceDetail from "../services/ConsoleServiceDetail.svelte";
   import { servicesRouteUrl } from "$lib/admin/consoleServices";
   import GroupReferencedServices from "./GroupReferencedServices.svelte";
@@ -157,6 +158,7 @@
       </div>
     {/if}
     <div class="resource-preview-trigger">
+      <Relationships {api} {at} {routePrefix} target={{ kind, id: resource.id }} />
       <AdminButton
         disabled={kind !== "group" && !catalogAvailable(catalog)}
         data-resource-action="edit"
