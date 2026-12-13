@@ -1,4 +1,6 @@
 <script lang="ts">
+  import NodeGroupPlans from "./NodeGroupPlans.svelte";
+  import type { GroupPlans } from "$lib/admin/groupPlans";
   import { adminNodeName } from "$lib/admin/nodeLabels";
   import { AdminBadge, AdminEntityLink, AdminTable } from "$components/patterns/admin/index.js";
   import { serviceBytes } from "$lib/admin/servicePlans";
@@ -14,6 +16,9 @@
   import { nodeControlStatus } from "./nodeSystemMetrics";
   let {
     nodes,
+    currentUrl = "",
+    routePrefix = "",
+    plans = "loading",
     at,
     onOpenNode,
     traffic,
@@ -22,6 +27,9 @@
     stale = false,
   }: {
     nodes: ConsoleNode[];
+    currentUrl?: string;
+    routePrefix?: string;
+    plans?: GroupPlans;
     at: ConsoleNodesTranslate;
     onOpenNode?: (id: string) => void;
     traffic?: ConsoleNodeTraffic | null;
@@ -47,7 +55,7 @@
       <tr data-node-id={node.id}>
         <td class="node-identity" data-label={at("console_nodes_node")}
           ><AdminEntityLink
-            kind="code"
+            kind="node"
             label={adminNodeName(node)}
             title={node.display_name ? `${node.name} · ${node.id}` : node.id}
             idText={node.id}
@@ -77,9 +85,14 @@
           ></td
         >
         <td data-label={at("console_nodes_groups")}
-          >{#each node.groups as group (group.id)}<small>{group.name ?? group.id}</small>{:else}{at(
-              "console_nodes_no_known_groups"
-            )}{/each}</td
+          >{#if currentUrl}<NodeGroupPlans
+              groups={node.groups}
+              {currentUrl}
+              {routePrefix}
+              {plans}
+              {at}
+            />{:else}{#each node.groups as group (group.id)}<small>{group.name ?? group.id}</small
+              >{:else}{at("console_nodes_no_known_groups")}{/each}{/if}</td
         >
         <td data-label={at("console_nodes_online")}
           >{node.users_online_quality === "reported" &&

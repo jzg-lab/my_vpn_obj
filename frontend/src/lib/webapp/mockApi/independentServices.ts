@@ -1,3 +1,4 @@
+import { consoleNodeFixture } from "$lib/admin/consoleNodesFixtures";
 import { serviceExpiringSoon } from "../independentServices";
 import type { DemoAdminUser } from "./dataset";
 import type { components } from "$lib/api/openapi.generated.js";
@@ -27,7 +28,7 @@ const plans: ServicePlan[] = [
       validity_days: 90,
       price: "29.90",
       currency: "CNY",
-      squad_uuids: [uuid],
+      squad_uuids: [consoleNodeFixture.groups[0].id],
       resource_pool: null,
     },
   },

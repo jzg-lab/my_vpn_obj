@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { AdminButton } from "$components/patterns/admin/index.js";
+  import type { GroupPlans } from "$lib/admin/groupPlans";
   import type {
     ConsoleNode,
     ConsoleNodeSource,
@@ -10,6 +10,9 @@
   import ConsoleNodeTable from "./ConsoleNodeTable.svelte";
   let {
     nodes,
+    currentUrl = "",
+    routePrefix = "",
+    plans = "loading",
     source,
     traffic,
     pending = false,
@@ -20,6 +23,9 @@
     table = $bindable(false),
   }: {
     nodes: ConsoleNode[];
+    currentUrl?: string;
+    routePrefix?: string;
+    plans?: GroupPlans;
     source?: ConsoleNodeSource;
     traffic?: ConsoleNodeTraffic | null;
     pending?: boolean;
@@ -31,28 +37,38 @@
   } = $props();
 </script>
 
-<div class="inventory-view" role="group" aria-label={at("console_nodes_view")}>
-  <AdminButton size="sm" aria-pressed={!table} onclick={() => (table = false)}
-    >{at("console_nodes_view_cards")}</AdminButton
-  >
-  <AdminButton size="sm" aria-pressed={table} onclick={() => (table = true)}
-    >{at("console_nodes_view_table")}</AdminButton
-  >
-</div>
-{#if !table}<div>
-    <ConsoleNodeCardGrid {compact} {nodes} {source} {traffic} {pending} {stale} {at} {onOpenNode} />
+{#if !table}<div class="inventory-content">
+    <ConsoleNodeCardGrid
+      {currentUrl}
+      {routePrefix}
+      {plans}
+      {compact}
+      {nodes}
+      {source}
+      {traffic}
+      {pending}
+      {stale}
+      {at}
+      {onOpenNode}
+    />
   </div>
-{:else}<div>
-    <ConsoleNodeTable {nodes} {source} {traffic} {pending} {stale} {at} {onOpenNode} />
+{:else}<div class="inventory-content">
+    <ConsoleNodeTable
+      {currentUrl}
+      {routePrefix}
+      {plans}
+      {nodes}
+      {source}
+      {traffic}
+      {pending}
+      {stale}
+      {at}
+      {onOpenNode}
+    />
   </div>{/if}
 
 <style>
-  .inventory-view {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .inventory-view ~ div {
+  .inventory-content {
     min-width: 0;
   }
 </style>

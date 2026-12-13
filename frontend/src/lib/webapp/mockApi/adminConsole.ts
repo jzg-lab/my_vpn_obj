@@ -1,6 +1,6 @@
 import type { components } from "$lib/api/openapi.generated";
 import type { DedicatedExit, ServicePlan, UserService } from "$lib/admin/servicePlans";
-import { consoleNodeDetailFixture } from "$lib/admin/consoleNodesFixtures";
+import { consoleNodeDetailFixture, consoleNodeFixture } from "$lib/admin/consoleNodesFixtures";
 import { demoAdminUserById } from "./users";
 
 type Schema = components["schemas"];
@@ -251,6 +251,32 @@ export function adminConsoleDemoResponse(url: URL, state: State): unknown {
       },
     };
     return { ok: true, ...summary };
+  }
+  if (
+    route.startsWith("/admin/console/nodes") &&
+    new URLSearchParams(window.location.search).get("relations_demo") === "1"
+  ) {
+    const node = consoleNodeFixture;
+    if (route === `/admin/console/nodes/${node.id}`) {
+      return { ok: true, ...consoleNodeDetailFixture, services: [] };
+    }
+    if (route === "/admin/console/nodes") {
+      const q = url.searchParams.get("q")?.trim().toLowerCase() ?? "";
+      const matches =
+        ["all", "unknown"].includes(url.searchParams.get("status") || "all") &&
+        [node.name, node.id, node.address].some((text) => text?.toLowerCase().includes(q));
+      const result: Schema["ConsoleNodesListOut"] = {
+        nodes: matches && !page ? [node] : [],
+        traffic: null,
+        total: matches ? 1 : 0,
+        page,
+        page_size: pageSize,
+        coverage: "partial",
+        sources: consoleNodeDetailFixture.sources,
+        cache_ttl_seconds: 30,
+      };
+      return { ok: true, ...result };
+    }
   }
   if (route === "/admin/console/nodes") {
     const result: Schema["ConsoleNodesListOut"] = {

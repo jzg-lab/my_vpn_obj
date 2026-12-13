@@ -17,22 +17,25 @@
 
 <article class="service-todo">
   <div>
-    <strong
-      >{customerLabel(operation.customer) || operation.customer.user_id || at("console_unknown")} · {operation.service_name}</strong
-    >
-    <p>
-      {operation.kind === "renew" && operation.status !== "succeeded"
-        ? at("console_renew_check")
-        : at(kind === "console_unknown" ? phase : kind)}
-      <AdminBadge
-        wrap
-        variant={operation.status === "succeeded"
-          ? "success"
-          : operation.status === "failed"
-            ? "danger"
-            : "warning"}>{at(consoleServiceLabel("operation", operation.status))}</AdminBadge
+    <div class="subject">
+      <strong
+        >{customerLabel(operation.customer) || operation.customer.user_id || at("console_unknown")} ·
+        {operation.service_name}</strong
       >
-    </p>
+      <span>
+        {operation.kind === "renew" && operation.status !== "succeeded"
+          ? at("console_renew_check")
+          : at(kind === "console_unknown" ? phase : kind)}
+        <AdminBadge
+          wrap
+          variant={operation.status === "succeeded"
+            ? "success"
+            : operation.status === "failed"
+              ? "danger"
+              : "warning"}>{at(consoleServiceLabel("operation", operation.status))}</AdminBadge
+        >
+      </span>
+    </div>
     {#if operation.status !== "succeeded"}<p>
         {at(
           operation.error_code
@@ -60,15 +63,29 @@
     padding-block: 12px;
     border-bottom: 1px solid var(--admin-border);
   }
-  .service-todo div {
+  .subject {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 14px;
+  }
+  .subject span {
+    font-size: 13px;
+    color: var(--admin-muted);
+  }
+  .service-todo > div {
     min-width: 0;
     flex: 1 1 14rem;
     overflow-wrap: anywhere;
   }
   .service-todo p {
-    margin: 4px 0;
+    margin: 6px 0;
+    font-size: 14px;
+    line-height: 1.5;
   }
   small {
+    font-size: 12px;
     color: var(--admin-muted);
   }
 </style>

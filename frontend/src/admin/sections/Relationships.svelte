@@ -95,6 +95,9 @@
     const source = new URL(window.location.href);
     for (const key of [
       "line_id",
+      "plans_page",
+      "plans_archived",
+      "focus_plan",
       "plan_id",
       "plan_archive",
       "action",
@@ -140,9 +143,10 @@
   size={target ? "sm" : "default"}
   {disabled}
   onclick={start}
+  title={target ? undefined : at("links_find")}
   data-links-for={target?.kind ?? "all"}
 >
-  {at(target ? "links_open" : "links_find")}
+  {at("links_open")}
 </AdminButton>
 {#snippet choice(item: LinkItem)}
   <AdminButton size="sm" onclick={() => go(item)}>{item.name}</AdminButton>

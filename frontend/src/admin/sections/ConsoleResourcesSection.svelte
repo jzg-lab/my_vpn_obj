@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { readGroupPlans, type GroupPlans } from "$lib/admin/groupPlans";
   import { onMount, onDestroy, tick } from "svelte";
   import { useQueryClient } from "@tanstack/svelte-query";
   import Input from "$components/ui/input.svelte";
@@ -112,10 +113,15 @@
     );
     (trigger ?? content?.querySelector<HTMLInputElement>("input"))?.focus();
   }
+  let plans = $state.raw<GroupPlans>("loading");
   async function load() {
     const token = ++request;
     controller?.abort();
     controller = new AbortController();
+    plans = "loading";
+    void readGroupPlans(api, controller.signal).then((result) => {
+      if (token === request) plans = result;
+    });
     loading = true;
     failed = false;
     try {
@@ -222,6 +228,9 @@
       >
     </div>
     {#if rows.length}{#if table}<ConsoleResourceCatalogTable
+          {plans}
+          {currentUrl}
+          {routePrefix}
           {catalog}
           onEditGroup={editGroup}
           {rows}
@@ -229,6 +238,9 @@
           {at}
           onOpen={(resourceId) => navigate({ resourceId })}
         />{:else}<ConsoleResourceCards
+          {plans}
+          {currentUrl}
+          {routePrefix}
           onEditGroup={editGroup}
           {rows}
           {catalog}
@@ -251,6 +263,7 @@
   {#if catalog}<ConsoleResourceCatalogStatus {catalog} {at} compact />{/if}
 </section>
 {#if resource && catalog && !createKind}{#key `${route.kind}:${resource.id}`}<ConsoleResourceDetail
+      {plans}
       {api}
       {catalog}
       {resource}

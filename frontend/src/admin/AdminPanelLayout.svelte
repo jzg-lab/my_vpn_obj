@@ -257,6 +257,10 @@
     languageOptions.find((option) => option.value === currentLang) || languageOptions[0]
   );
 
+  function sectionFade() {
+    return { duration: prefersReducedMotion.current ? 0 : 200 };
+  }
+
   function sidebarBackdropFade() {
     return { duration: prefersReducedMotion.current ? 0 : 180 };
   }
@@ -664,7 +668,11 @@
       >
         <ConfigAlertsBanner {at} section={active} onNavigate={onSetActive} />
         {#key `${active}:${runtimeSectionEntry}`}
-          <div class="admin-section-stage" data-admin-active-section={active}>
+          <div
+            class="admin-section-stage"
+            data-admin-active-section={active}
+            in:fade={sectionFade()}
+          >
             <AdminSectionTabs
               sectionId={active}
               {currentLang}
@@ -751,10 +759,10 @@
 
   .admin-sidebar :global(.admin-sidebar-group-toggle) {
     width: 100%;
-    min-height: 34px;
+    min-height: 30px;
     height: auto;
-    margin-top: 8px;
-    padding: 7px 10px;
+    margin-top: 6px;
+    padding: 5px 10px;
     justify-content: space-between;
     text-align: left;
     white-space: normal;

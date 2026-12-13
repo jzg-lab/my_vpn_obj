@@ -1,10 +1,15 @@
 <script lang="ts">
+  import type { GroupPlans } from "$lib/admin/groupPlans";
+  import GroupPlanSummary from "./GroupPlanSummary.svelte";
   import { AdminEntityLink, AdminTable } from "$components/patterns/admin";
   import GroupActions from "./GroupActions.svelte";
   import { resourceRelations } from "$lib/admin/resourceRelations";
   import type { CatalogResource, ResourceKind, ResourceCatalog } from "$lib/admin/consoleResources";
   import type { ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
   let {
+    plans = "loading",
+    currentUrl = "",
+    routePrefix = "",
     catalog,
     rows,
     kind,
@@ -12,6 +17,9 @@
     onOpen,
     onEditGroup,
   }: {
+    plans?: GroupPlans;
+    currentUrl?: string;
+    routePrefix?: string;
     catalog: ResourceCatalog;
     rows: CatalogResource[];
     kind: ResourceKind;
@@ -40,6 +48,13 @@
               title={at("console_catalog_detail")}
               onclick={() => onOpen(row.id)}
             />
+            {#if kind === "group" && currentUrl}<GroupPlanSummary
+                {currentUrl}
+                {routePrefix}
+                {plans}
+                id={row.id}
+                {at}
+              />{/if}
             {#if kind === "group"}<p>
                 {at("publish_total")} · {resourceRelations(catalog, row).published?.length ??
                   at("console_unknown")}

@@ -20,6 +20,7 @@
 
   let {
     at,
+    initialQuery = "",
     excludedId,
     disabled = false,
     excludeBanned = false,
@@ -27,6 +28,7 @@
     onquerychange = () => {},
   }: {
     at: TranslateFn;
+    initialQuery?: string;
     excludedId?: number;
     excludeBanned?: boolean;
     disabled?: boolean;
@@ -36,6 +38,7 @@
   const api = getAdminApi();
   const picker = createUserPicker((query, page) => fetchMergeCandidates(api, query, page));
   onMount(() => {
+    if (initialQuery) picker.changeQuery(initialQuery);
     void picker.load();
   });
   onDestroy(() => picker.dispose());

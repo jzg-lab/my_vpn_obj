@@ -28,10 +28,8 @@ describe("overview data boundaries", () => {
         props: {
           nodes: { ...inventory, nodes: [], coverage },
           stale: false,
-          stats: null,
           at,
           onNodes: () => {},
-          onFeedback: () => {},
         },
       }).body;
       expect(html).not.toContain("0 / 0");
@@ -42,10 +40,8 @@ describe("overview data boundaries", () => {
     const props = {
       nodes: { ...inventory, nodes: [], coverage: "complete" as const },
       stale: false,
-      stats: null,
       at,
       onNodes: () => {},
-      onFeedback: () => {},
     };
     expect(render(ConsoleOverviewSignals, { props }).body).toContain("0 / 0");
     expect(
@@ -86,10 +82,8 @@ describe("overview data boundaries", () => {
             ),
           },
           stale: false,
-          stats: null,
           at,
           onNodes: () => {},
-          onFeedback: () => {},
         },
       }).body;
       expect(html).toContain("console_unknown / 1");

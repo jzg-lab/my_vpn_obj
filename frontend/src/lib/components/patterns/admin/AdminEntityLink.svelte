@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { CreditCard, FileText, WalletCards } from "$components/ui/icons.js";
+  import { CreditCard, FileText, WalletCards, Server } from "$components/ui/icons.js";
 
-  type EntityKind = "user" | "partner" | "payment" | "withdrawal" | "application" | "code";
+  type EntityKind = "user" | "partner" | "payment" | "withdrawal" | "application" | "code" | "node";
 
   type Props = {
     /** Primary line — the person's name or the record's title. */
@@ -49,6 +49,8 @@
       {:else}
         <span>{fallbackInitials}</span>
       {/if}
+    {:else if kind === "node"}
+      <Server size={15} />
     {:else if kind === "payment"}
       <CreditCard size={15} />
     {:else if kind === "withdrawal"}

@@ -5,6 +5,7 @@
     AdminEmptyState,
     AdminEntityLink,
   } from "$components/patterns/admin/index.js";
+  import { MessageSquare, ArrowRight } from "$components/ui/icons.js";
   import { buildAdminSupportPath } from "$lib/webapp/publicApi";
   import { withRoutePrefix } from "$lib/webapp/routes";
   import { nodeRelatedUrl } from "$lib/admin/consoleNodesNavigation";
@@ -34,8 +35,12 @@
   } = $props();
 </script>
 
-<h3>{at("console_feedback_title")}</h3>
-<p>{at("console_ops_feedback_scope")}</p>
+<header>
+  <h3><MessageSquare size={17} aria-hidden="true" />{at("console_feedback_title")}</h3>
+  <AdminButton size="sm" variant="ghost" onclick={onOpen}
+    >{at("console_feedback_open")} <ArrowRight size={14} aria-hidden="true" /></AdminButton
+  >
+</header>
 {#if failed}<p role="status">{at("console_feedback_failed")}</p>{/if}
 <dl>
   <div>
@@ -45,6 +50,10 @@
   <div>
     <dt>{at("console_feedback_unread")}</dt>
     <dd data-feedback-unread>{stats?.total_unread_admin ?? at("console_unknown")}</dd>
+  </div>
+  <div>
+    <dt>{at("support_filter_active")}</dt>
+    <dd>{stats?.active ?? at("console_unknown")}</dd>
   </div>
 </dl>
 {#if listFailed}<p role="status">{at("console_ops_feedback_list_failed")}</p>
@@ -84,10 +93,25 @@
 {:else if tickets && !loading}<AdminEmptyState>{at("console_ops_feedback_empty")}</AdminEmptyState
   >{/if}
 {#if readAt}<small>{at("console_nodes_last_success")}: {serviceDate(readAt)}</small>{/if}
-<p>{at("support_filter_active")}: {stats?.active ?? at("console_unknown")}</p>
-<AdminButton size="sm" onclick={onOpen}>{at("console_feedback_open")}</AdminButton>
+<p>{at("console_ops_feedback_scope")}</p>
 
 <style>
+  header,
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  header {
+    justify-content: space-between;
+  }
+  header :global(.admin-btn) {
+    padding-inline: 0;
+    white-space: normal;
+    height: auto;
+    min-height: 30px;
+  }
   h3 {
     margin: 0;
     font-size: 16px;
@@ -96,17 +120,17 @@
     color: var(--admin-muted);
     font-size: 12px;
     line-height: 1.6;
-    margin: 10px 0;
+    margin: 4px 0 0;
   }
   dl {
     display: flex;
     flex-wrap: wrap;
-    gap: 24px;
+    gap: 12px 24px;
     margin: 16px 0;
   }
   dl > div {
     display: grid;
-    gap: 8px;
+    gap: 5px;
   }
   dt,
   small {
@@ -116,13 +140,13 @@
   }
   dd {
     margin: 0;
-    font-size: 26px;
+    font-size: 21px;
     font-weight: 700;
   }
   .feedback-list {
     list-style: none;
     padding: 0;
-    margin: 0 0 16px;
+    margin: 0;
   }
   li {
     display: grid;

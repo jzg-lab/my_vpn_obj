@@ -83,7 +83,16 @@ describe("resource catalog presentation", () => {
       is_disabled: flag,
     }));
     const html = render(ConsoleResourceCards, {
-      props: { catalog, rows, kind: "host", at, onOpen: () => {}, onEditGroup: () => {} },
+      props: {
+        currentUrl: "https://console.test/app/admin/node-resources",
+        routePrefix: "/app",
+        catalog,
+        rows,
+        kind: "host",
+        at,
+        onOpen: () => {},
+        onEditGroup: () => {},
+      },
     }).body;
     for (const key of [
       "disabled",

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { readGroupPlans, type GroupPlans } from "$lib/admin/groupPlans";
   import { consumeConsoleAction, navigateConsoleLink } from "$lib/admin/consoleNavigation";
   import { onDestroy, onMount, tick, untrack } from "svelte";
   import Input from "$components/ui/input.svelte";
@@ -30,6 +31,7 @@
   import ConsoleNodeSources from "./nodes/ConsoleNodeSources.svelte";
   import ConsoleNodeInventory from "./nodes/ConsoleNodeInventory.svelte";
   import ConsoleNodeTrafficChart from "./nodes/ConsoleNodeTrafficChart.svelte";
+  import NodeViewSwitch from "./nodes/NodeViewSwitch.svelte";
   import NodeTrafficWindow from "./nodes/NodeTrafficWindow.svelte";
   import ResourceCreateDialog from "./nodes/ResourceCreateDialog.svelte";
   import { resourceOperationsUrl } from "$lib/admin/resourceOperations";
@@ -89,6 +91,7 @@
     await tick();
     onboardingTrigger?.focus();
   }
+  let plans = $state.raw<GroupPlans>("loading");
   let request = 0;
   let controller: AbortController | null = null;
   let scope = "";
@@ -116,6 +119,10 @@
     const token = ++request;
     controller?.abort();
     controller = new AbortController();
+    plans = "loading";
+    void readGroupPlans(api, controller.signal).then((result) => {
+      if (token === request) plans = result;
+    });
     loading = true;
     const nextScope = current.nodeId
       ? consoleNodeDetailPath(current)
@@ -279,7 +286,7 @@
         · {at("console_nodes_inventory_scope")}
       </p>{/if}
     {#if !route.nodeId}
-      <p>{at("console_nodes_purpose")}</p>
+      <p class="admin-muted purpose">{at("console_nodes_purpose")}</p>
       <AdminListToolbar
         compact
         total={data?.total ?? undefined}
@@ -315,6 +322,7 @@
         {loading}
         onChange={(trafficWindow) => navigate({ trafficWindow })}
       />
+      {#if !route.nodeId && data?.nodes.length}<NodeViewSwitch {at} bind:table />{/if}
       {#if detail}<AdminButton size="sm" disabled={loading} onclick={() => load(route)}
           >{at("refresh")}</AdminButton
         >{/if}
@@ -332,9 +340,10 @@
         </div>{/if}
     {:else if detail}
       <ConsoleNodeDetail
+        {plans}
         {api}
-        {at}
         {detail}
+        {at}
         {currentUrl}
         {routePrefix}
         {onOpenUserCard}
@@ -348,6 +357,9 @@
     {:else if data}
       {#if data.nodes.length}
         <ConsoleNodeInventory
+          {currentUrl}
+          {routePrefix}
+          {plans}
           pending={loading && !data.traffic}
           bind:table
           nodes={data.nodes}
@@ -445,6 +457,10 @@
   }
   .node-controls :global(.node-traffic-window) {
     flex: 1 1 400px;
+  }
+  .purpose {
+    font-size: 13px;
+    line-height: 1.5;
   }
   .node-actions {
     font-size: 12px;

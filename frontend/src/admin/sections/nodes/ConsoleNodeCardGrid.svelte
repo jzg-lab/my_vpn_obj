@@ -1,4 +1,6 @@
 <script lang="ts">
+  import NodeGroupPlans from "./NodeGroupPlans.svelte";
+  import type { GroupPlans } from "$lib/admin/groupPlans";
   import { adminNodeName } from "$lib/admin/nodeLabels";
   import {
     AdminBadge,
@@ -21,6 +23,9 @@
 
   let {
     nodes,
+    currentUrl = "",
+    routePrefix = "",
+    plans = "loading",
     at,
     source,
     traffic,
@@ -30,6 +35,9 @@
     onOpenNode,
   }: {
     nodes: ConsoleNode[];
+    currentUrl?: string;
+    routePrefix?: string;
+    plans?: GroupPlans;
     at: ConsoleNodesTranslate;
     source?: ConsoleNodeSource;
     traffic?: ConsoleNodeTraffic | null;
@@ -64,6 +72,13 @@
 </script>
 
 <div class="node-card-grid" class:compact aria-label={at("console_node_visuals_title")}>
+  {#if compact}
+    <div class="headings" aria-hidden="true">
+      <span>{at("console_nodes_node")}</span>
+      <span>{at("console_nodes_groups")}</span>
+      <span>{at("console_group_plans")}</span>
+    </div>
+  {/if}
   {#each nodes as node (node.id)}
     {@const controlStatus = stale ? "unknown" : nodeControlStatus(node, source)}
     {@const oldValue = stale || source?.availability === "stale"}
@@ -73,15 +88,15 @@
       <header class="node-card-head">
         <div class="node-card-title">
           <AdminEntityLink
-            kind="code"
+            kind="node"
             label={adminNodeName(node)}
             title={`${node.name} · ${node.id}`}
             onclick={onOpenNode ? () => onOpenNode?.(node.id) : undefined}
           />
-          <small>{node.address ?? at("console_unknown")}</small>
           <small
-            >{at("console_nodes_country")}: {consoleNodeCountryLabel(node.country_code) ??
-              at(pending ? "loading" : "console_unknown")}</small
+            >{node.address ?? at("console_unknown")}{#if !node.country_code || node.region}
+              · {consoleNodeCountryLabel(node.country_code) ??
+                at(pending ? "loading" : "console_unknown")}{/if}</small
           >
           {#if node.display_name}<small>{at("console_nodes_panel_name")}: {node.name}</small>{/if}
         </div>
@@ -93,71 +108,74 @@
               : "muted"}>{at(`console_node_control_${controlStatus}`)}</AdminBadge
         >
       </header>
-      {#if !compact}<p class="card-note">
-          {at("console_observed_at")}: {node.observed_at
-            ? serviceDate(node.observed_at)
-            : at("console_unknown")}
-        </p>
-      {/if}
       {#if oldValue}<p class="card-note">{at("console_stale")}</p>{/if}
       {#if node.is_disabled}<p class="card-note">{at("console_nodes_disabled")}</p>{/if}
       {#if node.is_connecting}<p class="card-note">{at("console_nodes_connecting")}</p>{/if}
-      {#if !compact}<p class="card-note">
-          {at("console_nodes_groups")}: {node.groups.map((group) => group.name).join(" / ") ||
-            at("console_nodes_no_known_groups")}
-        </p>{/if}
-      <div class="node-card-metrics">
-        <div class="node-card-metric">
-          <span>{at("console_nodes_window_traffic")}</span>
-          <strong
-            >{pending
-              ? at("loading")
-              : trafficQuality === "reported" && node.window_traffic_bytes !== null
-                ? serviceBytes(node.window_traffic_bytes)
-                : at(
-                    trafficQuality === "invalid"
-                      ? "console_nodes_window_invalid"
-                      : "console_nodes_window_missing"
-                  )}</strong
-          >
-        </div>
-      </div>
-      <div class="node-card-bars">
-        <div class="bar-metric">
-          <div>
-            <span>{at("console_node_metrics_memory_used_bytes")}</span><strong
-              >{memory === null ? at("console_unknown") : `${memory.toFixed(0)}%`}</strong
-            >
+      {#if currentUrl}
+        <NodeGroupPlans {compact} groups={node.groups} {currentUrl} {routePrefix} {plans} {at} />
+      {:else}
+        <small class="card-note"
+          >{node.groups.map((group) => group.name ?? group.id).join(" / ") ||
+            at("console_nodes_no_known_groups")}</small
+        >
+      {/if}
+      {#if !compact}<div class="node-stats">
+          <div class="node-card-metrics">
+            <div class="node-card-metric">
+              <span>{at("console_nodes_window_traffic")}</span>
+              <strong
+                >{pending
+                  ? at("loading")
+                  : trafficQuality === "reported" && node.window_traffic_bytes !== null
+                    ? serviceBytes(node.window_traffic_bytes)
+                    : at(
+                        trafficQuality === "invalid"
+                          ? "console_nodes_window_invalid"
+                          : "console_nodes_window_missing"
+                      )}</strong
+              >
+            </div>
           </div>
-          <div class="bar-track" aria-hidden="true">
-            <span style={`width:${memory ?? 0}%`} class:bar-unknown={memory === null}></span>
+          <div class="node-card-bars">
+            <div class="bar-metric">
+              <div>
+                <span>{at("console_node_metrics_memory_used_bytes")}</span><strong
+                  >{memory === null ? at("console_unknown") : `${memory.toFixed(0)}%`}</strong
+                >
+              </div>
+              <div class="bar-track" aria-hidden="true">
+                <span style={`width:${memory ?? 0}%`} class:bar-unknown={memory === null}></span>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-      {#if compact}<small class="card-note"
-          >{node.groups.map((group) => group.name).join(" / ") || at("console_unknown")}</small
-        >{/if}
-      {#if !compact}<details class="card-note node-auxiliary">
-          <summary>{at("console_node_auxiliary")}</summary>
-          <AdminCopyableValue
-            value={node.id}
-            wrap
-            copyLabel={at("copy_value", { value: node.id })}
-            oncopy={copyId}
-          />
-          <p>
-            {at("console_nodes_online")}: {node.users_online_quality === "reported" &&
-            node.users_online !== null &&
-            node.users_online > 0
-              ? node.users_online
-              : at("console_unknown")}
-          </p>
-        </details>{/if}
-      {#if onOpenNode}<AdminButton
-          size="sm"
-          variant={compact ? "default" : "primary"}
-          onclick={() => onOpenNode?.(node.id)}>{at("console_nodes_detail")}</AdminButton
-        >{/if}
+        <p class="card-note">
+          {at("console_observed_at")} · {node.observed_at
+            ? serviceDate(node.observed_at)
+            : at("console_unknown")}
+        </p>
+        <div class="node-footer">
+          <details class="card-note node-auxiliary">
+            <summary>{at("console_node_auxiliary")}</summary>
+            <AdminCopyableValue
+              value={node.id}
+              wrap
+              copyLabel={at("copy_value", { value: node.id })}
+              oncopy={copyId}
+            />
+            <p>
+              {at("console_nodes_online")}: {node.users_online_quality === "reported" &&
+              node.users_online !== null &&
+              node.users_online > 0
+                ? node.users_online
+                : at("console_unknown")}
+            </p>
+          </details>
+          {#if onOpenNode}<AdminButton size="sm" onclick={() => onOpenNode?.(node.id)}
+              >{at("console_nodes_detail")}</AdminButton
+            >{/if}
+        </div>
+      {/if}
     </article>
   {/each}
 </div>
@@ -166,33 +184,68 @@
 <style>
   .node-auxiliary summary {
     cursor: pointer;
-    margin-bottom: 8px;
+    margin-bottom: 0;
   }
   .node-auxiliary p {
     margin: 8px 0 0;
   }
   .node-card-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
     gap: 12px;
     min-width: 0;
   }
   .node-card-grid.compact {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
-  }
-  .compact .node-card-metrics {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    margin-top: 12px;
+    container-type: inline-size;
   }
   .compact .node-card {
-    padding: 12px;
-    gap: 8px;
+    padding: 16px 0;
+    gap: 12px;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    border-top: 1px solid var(--admin-border);
   }
-  .compact .node-card-head {
-    flex-direction: column;
+  .compact .node-card-title {
+    gap: 3px;
+  }
+  .headings {
+    display: none;
+  }
+  @container (min-width:550px) {
+    .headings {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr);
+      gap: 18px;
+      color: var(--admin-muted);
+      font-size: 12px;
+      padding: 10px 0;
+    }
+    .compact .node-card {
+      display: grid;
+      grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1.2fr);
+      align-items: start;
+      gap: 6px 18px;
+    }
+    .compact .node-card-head {
+      flex-direction: column;
+      gap: 6px;
+    }
+    .compact .node-card-head :global(.admin-badge) {
+      max-width: 100%;
+    }
+    .compact .node-card :global(.group-list) {
+      grid-column: 2 / -1;
+      grid-row: 1;
+    }
   }
   .node-card {
-    display: grid;
-    align-content: start;
+    display: flex;
+    flex-direction: column;
     gap: 12px;
     min-width: 0;
     overflow-wrap: anywhere;
@@ -201,6 +254,36 @@
     border-radius: 14px;
     background: var(--admin-card-bg);
     box-shadow: var(--admin-card-shadow);
+  }
+  .node-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .node-footer details[open] {
+    flex-basis: 100%;
+    min-width: 0;
+  }
+  .node-footer summary {
+    min-height: 24px;
+    margin: 0;
+    line-height: 24px;
+  }
+  .node-stats {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 16px;
+    align-items: center;
+    border-block: 1px solid var(--admin-border);
+    padding-block: 12px;
+    margin-top: auto;
+  }
+  .node-card-grid .node-card .node-card-title :global(.admin-entity-link-label) {
+    color: var(--admin-text);
+    font-size: 15px;
+    line-height: 1.4;
   }
   .node-card-head,
   .bar-metric > div {
@@ -240,19 +323,25 @@
     gap: 4px;
     font-size: 12px;
   }
-  .node-card-metric strong {
-    font-size: 16px;
-  }
+
   .bar-metric {
     font-size: 12px;
   }
   .node-card-metrics {
     grid-template-columns: 1fr;
   }
-  .node-card-metric {
-    padding: 10px;
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--accent) 6%, var(--admin-surface));
+  .node-card-metric strong {
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
+  }
+  .bar-metric > div {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .node-card-head :global(.admin-badge) {
+    flex-shrink: 0;
+    max-width: 45%;
+    white-space: normal;
   }
   .bar-track {
     height: 7px;
@@ -273,10 +362,5 @@
       transparent 0 6px,
       color-mix(in srgb, var(--admin-muted) 30%, transparent) 6px 12px
     );
-  }
-  @media (max-width: 520px) {
-    .node-card-metrics {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

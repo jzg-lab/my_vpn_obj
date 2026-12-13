@@ -1,19 +1,27 @@
 <script lang="ts">
-  import { catalogNodeLabel } from "$lib/admin/nodeLabels";
+  import type { GroupPlans } from "$lib/admin/groupPlans";
+  import GroupPlanSummary from "./GroupPlanSummary.svelte";
+  import CatalogNodeLinks from "./CatalogNodeLinks.svelte";
   import { AdminBadge, AdminEntityLink } from "$components/patterns/admin";
   import type { CatalogResource, ResourceCatalog, ResourceKind } from "$lib/admin/consoleResources";
   import type { ConsoleNodesTranslate } from "$lib/admin/consoleNodesTypes";
   import { resourceRelations } from "$lib/admin/resourceRelations";
   import GroupActions from "./GroupActions.svelte";
   let {
+    plans = "loading",
     rows,
+    currentUrl,
+    routePrefix,
     catalog,
     kind,
     at,
     onOpen,
     onEditGroup,
   }: {
+    plans?: GroupPlans;
     rows: CatalogResource[];
+    currentUrl: string;
+    routePrefix: string;
     catalog: ResourceCatalog;
     kind: ResourceKind;
     at: ConsoleNodesTranslate;
@@ -31,10 +39,14 @@
           <AdminEntityLink
             kind="code"
             label={row.name}
-            title={`${at("console_catalog_detail")} · ${row.name}`}
+            idText={`…${row.id.slice(-8)}`}
+            title={`${at("console_catalog_detail")} · ${row.id}`}
             onclick={() => onOpen(row.id)}
           />
         </div>
+        <AdminBadge wrap
+          >{at(kind === "group" ? "console_rel_group" : "console_rel_host")}</AdminBadge
+        >
       </header>
       {#if kind === "host"}
         <p class="endpoint">
@@ -61,7 +73,17 @@
           >
         </div>
       {/if}
+      <div class="inbound-tags">
+        {#each relations.branches.slice(0, 3) as branch (branch.id)}<span title={branch.id}
+            >{branch.inbound?.tag ?? at("console_unknown")}</span
+          >{/each}
+        {#if relations.branches.length > 3}<span>+{relations.branches.length - 3}</span>{/if}
+      </div>
       <dl>
+        <div>
+          <dt>{at("console_rel_inbounds")}</dt>
+          <dd>{relations.branches.length}</dd>
+        </div>
         <div>
           <dt>{at("console_rel_known_nodes")}</dt>
           <dd>{relations.nodes.length}</dd>
@@ -73,17 +95,19 @@
       </dl>
       {#if kind === "group"}<p>
           {at("publish_total")} · {relations.published?.length ?? at("console_unknown")}
-        </p>{/if}
-      <p class="node-names">
-        {relations.nodes
-          .slice(0, 3)
-          .map((node) => catalogNodeLabel(catalog, node).title)
-          .join(" · ") ||
-          at(
-            relations.complete ? "console_rel_no_nodes" : "console_rel_unknown_nodes"
-          )}{#if relations.nodes.length > 3}
-          · +{relations.nodes.length - 3}{/if}
-      </p>
+        </p>
+        <GroupPlanSummary {currentUrl} {routePrefix} id={row.id} {plans} {at} />{/if}
+      <div class="node-names">
+        <span>{at("console_rel_known_nodes")}</span>
+        <CatalogNodeLinks
+          {catalog}
+          nodes={relations.nodes}
+          complete={relations.complete}
+          {at}
+          {currentUrl}
+          {routePrefix}
+        />
+      </div>
       {#if !relations.complete}<p class="partial">{at("console_rel_partial")}</p>{/if}
       {#if kind === "group"}<GroupActions id={row.id} {at} {onEditGroup} />{/if}
     </article>
@@ -100,7 +124,7 @@
   .resource-card {
     display: grid;
     align-content: start;
-    gap: 16px;
+    gap: 12px;
     min-width: 0;
     padding: 20px;
     border: 1px solid var(--admin-border);
@@ -122,17 +146,25 @@
     white-space: normal;
     overflow-wrap: anywhere;
   }
+  .inbound-tags,
   .flags {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     min-width: 0;
   }
+  .inbound-tags span {
+    padding: 5px 8px;
+    border-radius: 6px;
+    background: var(--admin-surface-2);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
   dl {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
-    padding-block: 16px;
+    padding-block: 12px;
     border-block: 1px solid var(--admin-border);
   }
   dl,
@@ -147,13 +179,19 @@
   }
   dd {
     margin-top: 6px;
-    font-size: 26px;
+    font-size: 21px;
     font-weight: 650;
     font-variant-numeric: tabular-nums;
   }
   .endpoint {
     font-size: 14px;
     overflow-wrap: anywhere;
+  }
+  .node-names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 12px;
+    align-items: baseline;
   }
   .node-names,
   .partial {

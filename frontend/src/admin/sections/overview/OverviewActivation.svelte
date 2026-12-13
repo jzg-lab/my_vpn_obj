@@ -11,12 +11,16 @@
     api,
     at,
     onclose,
-    oncreated,
+    onopen,
+    activate,
+    initialQuery,
   }: {
     api: ApiClient["api"];
     at: ServiceTranslate;
     onclose: () => void;
-    oncreated: (id: number) => void;
+    onopen: (id: number) => void;
+    activate: boolean;
+    initialQuery: string;
   } = $props();
   let customer = $state<AdminUser | null>(null);
 </script>
@@ -28,17 +32,25 @@
     userId={Number(customer.user_id)}
     customerName={userDisplayName(customer)}
     {onclose}
-    oncreated={() => oncreated(Number(customer?.user_id))}
+    oncreated={() => onopen(Number(customer?.user_id))}
   />
 {:else}
   <Dialog
     open
     portal
-    title={at("console_pick_customer")}
+    title={at(activate ? "console_pick_customer" : "console_lookup_customer")}
     closeLabel={at("close")}
     {onclose}
     class="admin-dialog"
   >
-    <AdminUserPicker {at} excludeBanned onselect={(user) => (customer = user)} />
+    <AdminUserPicker
+      {at}
+      {initialQuery}
+      excludeBanned={activate}
+      onselect={(user) => {
+        if (activate) customer = user;
+        else if (user.user_id != null) onopen(Number(user.user_id));
+      }}
+    />
   </Dialog>
 {/if}

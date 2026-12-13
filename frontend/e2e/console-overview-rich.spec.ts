@@ -42,6 +42,77 @@ async function install(page: Page, language: string, scenario = "normal") {
                   );
                 }
 
+                if (url.pathname === "/admin/service-plans" && scenario === "plans-denied")
+                  return { ok: false, error: "forbidden" };
+                if (url.pathname === "/admin/service-plans" && scenario === "plans-unavailable")
+                  return { ok: false, error: "temporarily_unavailable" };
+                if (scenario === "workbench" && url.pathname === "/admin/service-plans") {
+                  const makePlan = (id: string, name: string, group: string) => ({
+                    id,
+                    enabled: true,
+                    terms: { name, resource_type: "shared", squad_uuids: [group] },
+                  });
+                  return {
+                    ok: true,
+                    total: 3,
+                    plans: [
+                      makePlan("first", "亚洲畅享 · 100 GB", node.groups[0].id),
+                      makePlan("second", "香港月包 · 50 GB", node.groups[0].id),
+                      makePlan("third", "日本轻量 · 30 GB", "jp"),
+                    ],
+                  };
+                }
+                if (scenario === "workbench" && url.pathname === "/admin/console/nodes") {
+                  const rows = [
+                    {
+                      ...node,
+                      name: "九龙 01",
+                      status: "online",
+                      groups: [{ ...node.groups[0], name: "香港高速组" }],
+                    },
+                    {
+                      ...node,
+                      name: "东京 02",
+                      country_code: "JP",
+                      address: "192.0.2.2",
+                      id: "tokyo",
+                      status: "offline",
+                      groups: [{ name: "东京标准组", id: "jp" }],
+                    },
+                    {
+                      ...node,
+                      name: "裕廊 01",
+                      country_code: "SG",
+                      address: "192.0.2.3",
+                      id: "sg",
+                      status: "unknown",
+                      groups: [{ name: "新加坡备用组", id: "sg" }],
+                    },
+                  ];
+                  return {
+                    ok: true,
+                    nodes: rows.map((row, i) => ({
+                      ...row,
+                      daily_traffic: [12, 25, 17, 33, 22, 37, 19].map((v, index) => ({
+                        date: "2026-10-" + (18 + index),
+                        bytes: (v + i * 3) * (3 - i) * 2 ** 30,
+                      })),
+                    })),
+                    total: 12,
+                    page: 0,
+                    page_size: 5,
+                    coverage: "partial",
+                    sources: detail.sources,
+                    traffic: {
+                      ...traffic,
+                      preset: "7d",
+                      start_at: "2026-10-18T00:00:00Z",
+                      inventory_nodes: 12,
+                      matched_nodes: 3,
+                    },
+                    cache_ttl_seconds: 15,
+                  };
+                }
                 if (url.pathname === "/admin/console/nodes") {
                   const preview = url.searchParams.has("inventory_only");
                   if (scenario === "slow-nodes" && !preview)
@@ -117,6 +188,15 @@ async function install(page: Page, language: string, scenario = "normal") {
                         phase: "delivery",
                         status: "failed",
                         error_code: "private-token-must-not-display",
+                        ...(scenario === "workbench"
+                          ? {
+                              customer: { user_id: 42, first_name: "林晓" },
+                              service_name: "香港月包 · 50 GB",
+                              attempt_count: 2,
+                              attempted_at: node.observed_at,
+                              error_code: "subscription_path_unconfirmed",
+                            }
+                          : {}),
                         first_failed_at: node.observed_at,
                         created_at: node.observed_at,
                       },
@@ -128,8 +208,12 @@ async function install(page: Page, language: string, scenario = "normal") {
                     tickets: [
                       {
                         ticket_id: 123,
-                        subject: "Connection drops",
+                        subject:
+                          scenario === "workbench"
+                            ? "换了手机，怎么重新导入订阅？"
+                            : "Connection drops",
                         user_id: 910002,
+                        user: { username: "liang", user_id: 910002 },
                         priority: "high",
                         category: "technical",
                         status: "awaiting_admin",
@@ -335,8 +419,8 @@ for (const width of [1440, 390]) {
     );
     await page.screenshot({ path: info.outputPath("customers.png"), animations: "disabled" });
     await page.goto(base + "console-overview" + query);
-    await page.getByRole("button", { name: "给客户开通", exact: true }).click();
-    const picker = page.getByRole("dialog", { name: "选择要开通服务的客户" });
+    await page.getByRole("button", { name: "开通或续期", exact: true }).click();
+    const picker = page.getByRole("dialog", { name: "选择要开通或续期的客户" });
     await picker.getByRole("button", { name: /林晓/ }).click();
     await expect(page.getByRole("dialog", { name: /开通服务.*林晓/ })).toBeVisible();
     await page.keyboard.press("Escape");
@@ -362,3 +446,58 @@ for (const width of [1440, 390]) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const width of [1440, 390]) {
+  for (const theme of ["dark", "light"]) {
+    test(`workbench separates sample status and template membership at ${width}px in ${theme}`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: 990 });
+      await install(page, "zh-hans", "workbench");
+      await page.goto(`/demo/runtime/admin/console-overview?mock=services&theme_preview=${theme}`);
+      const home = page.locator(".console-overview");
+      await expect(home).toHaveAttribute("aria-busy", "false");
+      await expect(home).toContainText("库存 12 个，显示 3 个");
+      await expect(home.locator(".overview-signals")).toContainText("1 / 3");
+      const rows = home.locator("[data-node-card-id]");
+      await expect(rows).toHaveCount(3);
+      await expect(rows.first().getByRole("link")).toHaveCount(3);
+      await expect(rows.nth(1)).toContainText("管理离线");
+      await expect(rows.nth(1)).toContainText("日本轻量");
+      await expect(rows.last()).toContainText("未关联当前模板");
+      await expect(rows.last()).toContainText("管理状态未知");
+      expect(
+        await home.evaluate((element) => element.scrollWidth - element.clientWidth)
+      ).toBeLessThanOrEqual(1);
+      await page.screenshot({
+        path: info.outputPath(`example-${theme}-${width}.png`),
+        animations: "disabled",
+      });
+      if (width < 700) {
+        await home.locator(".operations-priority").scrollIntoViewIfNeeded();
+        await page.screenshot({
+          path: info.outputPath(`inventory-${theme}-${width}.png`),
+          animations: "disabled",
+        });
+      }
+    });
+  }
+}
+
+test("unreadable plan catalog keeps node status but never declares zero matches", async ({
+  page,
+}) => {
+  await install(page, "zh-hans", "plans-unavailable");
+  await page.goto("/demo/runtime/admin/console-overview?mock=services");
+  const row = page.locator("[data-node-card-id]").first();
+  await expect(row).toContainText("模板关联暂不可用");
+  await expect(row).toContainText("管理在线");
+  await expect(row).not.toContainText("未关联当前模板");
+});
+
+test("catalog access denial clears the workbench", async ({ page }) => {
+  await install(page, "zh-hans", "plans-denied");
+  await page.goto("/demo/runtime/admin/console-overview?mock=services");
+  await expect(page.locator(".console-overview")).toHaveAttribute("aria-busy", "false");
+  await expect(page.locator("[data-node-card-id], [data-ticket-id], .service-todo")).toHaveCount(0);
+});

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { GroupPlans } from "$lib/admin/groupPlans";
+  import NodeGroupPlans from "./NodeGroupPlans.svelte";
   import Relationships from "../Relationships.svelte";
   import { adminNodeName } from "$lib/admin/nodeLabels";
   import { navigateConsoleLink } from "$lib/admin/consoleNavigation";
@@ -29,6 +31,7 @@
   import ConsoleNodeMetadataDialog from "./ConsoleNodeMetadataDialog.svelte";
   import type { DraftTarget } from "./resourceDraftPreview";
   let {
+    plans = "loading",
     api,
     detail,
     at,
@@ -42,6 +45,7 @@
     onOpenUserCard,
     onMetadataSaved,
   }: {
+    plans?: GroupPlans;
     api: ApiClient["api"];
     detail: ConsoleNodeDetail;
     at: ConsoleNodesTranslate;
@@ -232,6 +236,7 @@
       />
     </div>
   </header>
+  <NodeGroupPlans groups={detail.groups} {at} {plans} {currentUrl} {routePrefix} />
   <details class="node-facts-panel">
     <summary>{at("console_nodes_identity_details")}</summary>
     <p class="node-id">{detail.node.id}</p>

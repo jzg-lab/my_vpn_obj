@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { GroupPlans } from "$lib/admin/groupPlans";
+  import GroupPlanSummary from "./GroupPlanSummary.svelte";
   import Relationships from "../Relationships.svelte";
   import ConsoleServiceDetail from "../services/ConsoleServiceDetail.svelte";
   import { servicesRouteUrl } from "$lib/admin/consoleServices";
@@ -28,6 +30,7 @@
   import ConsoleResourceCatalogStatus from "./ConsoleResourceCatalogStatus.svelte";
   import ConsoleResourceDraftPreview from "./ConsoleResourceDraftPreview.svelte";
   let {
+    plans = "loading",
     api,
     catalog,
     resource,
@@ -38,6 +41,7 @@
     onclose,
     onOpenUserCard,
   }: {
+    plans?: GroupPlans;
     api: ApiClient["api"];
     catalog: ResourceCatalog;
     resource: CatalogResource;
@@ -179,7 +183,14 @@
       <ConsoleResourceCatalogStatus {catalog} {at} compact />
     {/if}
     <ConsoleResourceRelations {catalog} {resource} {at} {currentUrl} {routePrefix} />
-    {#if kind === "group"}<GroupReferencedServices
+    {#if kind === "group"}<GroupPlanSummary
+        {currentUrl}
+        {routePrefix}
+        id={resource.id}
+        {plans}
+        {at}
+        expanded
+      /><GroupReferencedServices
         {api}
         {resource}
         {at}
