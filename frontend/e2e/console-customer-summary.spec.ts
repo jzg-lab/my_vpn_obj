@@ -73,6 +73,7 @@ for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await prepare(page, language);
       await page.goto(customerList);
+      await page.locator(".admin-users-toolbar .admin-view-switch button").last().click();
       const list = rows(page, width);
       await expect(list).toHaveCount(25);
       expect(await list.first().locator("[data-customer-service-total]").count()).toBe(1);
@@ -219,6 +220,7 @@ for (const width of [1440, 390]) {
       if (width < 721) await page.getByRole("button", { name: label("done"), exact: true }).click();
       await expect(list).toHaveCount(0);
       await page.goto(customerList + "&issues_demo=1");
+      await page.locator(".admin-users-toolbar .admin-view-switch button").last().click();
       await search.fill("review.2@example.com");
       await search.press("Enter");
       await expect(list).toHaveCount(1);
@@ -241,6 +243,7 @@ for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await prepare(page, "zh-hans", true);
     await page.goto(customerList);
+    await page.locator(".admin-users-toolbar .admin-view-switch button").last().click();
     const list = rows(page, width);
     await expect(list).toHaveCount(25);
     await expect(list.first().locator("[data-customer-summary-unknown]")).toBeVisible();

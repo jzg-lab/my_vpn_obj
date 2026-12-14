@@ -11,7 +11,14 @@
     serviceId,
     t,
     guided = false,
-  }: { guided?: boolean; api: ApiClient["api"]; serviceId: string; t: Translate } = $props();
+    guideOnly = false,
+  }: {
+    guideOnly?: boolean;
+    guided?: boolean;
+    api: ApiClient["api"];
+    serviceId: string;
+    t: Translate;
+  } = $props();
   let url = $state("");
   let busy = $state(false);
   let failed = $state(false);
@@ -60,8 +67,12 @@
           { signal: current.signal }
         )
       );
-      if (!current.signal.aborted && result.subscription.service_id === serviceId)
-        url = result.subscription.subscription_url;
+      if (current.signal.aborted) return;
+      if (result.subscription.service_id !== serviceId || !result.subscription.subscription_url) {
+        failed = true;
+        return;
+      }
+      url = result.subscription.subscription_url;
     } catch {
       if (!current.signal.aborted) failed = true;
     } finally {
@@ -78,7 +89,7 @@
   }
   onMount(() => {
     if (guided) {
-      void load();
+      if (!guideOnly) void load();
       void loadGuide();
     }
   });
@@ -109,6 +120,7 @@
 {/snippet}
 
 <section class="service-subscription" aria-label={t("wa_services_subscription")}>
+  {#if guideOnly}{@render guideContent()}{/if}
   {#if !guided || failed}<Button disabled={busy} onclick={load}
       >{t(url ? "wa_services_subscription_refresh" : "wa_services_subscription")}</Button
     >

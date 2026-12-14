@@ -35,7 +35,10 @@ for (const width of [1440, 390]) {
     await lines.getByRole("button", { name: "刷新线路" }).click();
     await expect(row).toContainText("个人使用");
     await expect(row).toContainText("住宅 IP");
-    await expect(page.locator(".exits tbody tr")).toHaveCount(1);
+    const inventory = page.locator(".exits");
+    await expect(inventory.locator(".dedicated-exit-card")).toHaveCount(1);
+    await inventory.getByRole("button", { name: "列表", exact: true }).click();
+    await expect(inventory.locator("tbody tr")).toHaveCount(1);
     await expect(page.locator(".exits .admin-pagination-summary")).toHaveCount(0);
     await row.locator("summary").click();
     await page.screenshot({ path: info.outputPath("exits.png") });

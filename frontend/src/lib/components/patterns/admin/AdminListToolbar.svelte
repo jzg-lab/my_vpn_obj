@@ -3,6 +3,7 @@
   import { cn } from "$lib/utils.js";
 
   let {
+    leading,
     search,
     searchActions,
     mobileFilters,
@@ -19,6 +20,7 @@
     onsubmit,
     class: className = "",
   }: {
+    leading?: Snippet;
     search?: Snippet;
     searchActions?: Snippet;
     mobileFilters?: Snippet;
@@ -53,6 +55,7 @@
     onsubmit?.(event);
   }}
 >
+  {@render leading?.()}
   {#if search}
     <div class="admin-list-toolbar-search">
       <div class="admin-list-toolbar-input">{@render search()}</div>

@@ -39,7 +39,7 @@ for (const width of [1440, 390]) {
 
   test(`resource evidence and audit at ${width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto("/demo/runtime/admin/dedicated-exits?theme_preview=dark");
+    await page.goto("/demo/runtime/admin/dedicated-exits?exits_view=table&theme_preview=dark");
     const row = page.locator("tbody tr").filter({ hasText: "192.0.2.10" });
     await row.getByRole("button", { name: "Проверка и возврат" }).click();
     const dialog = page.getByRole("dialog");

@@ -1,6 +1,12 @@
 ﻿<script lang="ts">
   import {
     ArrowLeft,
+    UsersRound,
+    Server,
+    Megaphone,
+    LifeBuoy,
+    Settings,
+    Plus,
     Check,
     ChevronRight,
     ChevronsUpDown,
@@ -17,7 +23,7 @@
   import BrandMark from "$lib/webapp/BrandMark.svelte";
   import AdminHeaderActions from "./AdminHeaderActions.svelte";
   import AdminLazyModals from "./AdminLazyModals.svelte";
-  import { getUsersStore } from "$lib/admin/context";
+  import { getUsersStore, getAdminServiceModel } from "$lib/admin/context";
   import AdminSectionTabs from "./AdminSectionTabs.svelte";
   import ConfigAlertsBanner from "./ConfigAlertsBanner.svelte";
   import {
@@ -217,14 +223,56 @@
   } = $props();
 
   const usersStore = getUsersStore();
+  const serviceModel = getAdminServiceModel();
   const navigationId = $props.id();
-  let collapsedGroups = $state<string[]>([]);
+  const customerArea = $derived(serviceModel.independent && ["users", "services"].includes(active));
+  const resourceArea = $derived(
+    serviceModel.independent &&
+      ["nodes", "node-resources", "dedicated-exits", "service-plans"].includes(active)
+  );
+  const groups = $derived.by(() => {
+    if (!serviceModel.independent) return NAV_GROUPS;
+    const operations = NAV_GROUPS.some((g) => g.id === "operations");
+    const marketing = NAV_GROUPS.find((g) => g.id === "marketing");
+    return NAV_GROUPS.filter((g) => !operations || g.id !== "marketing").map((group) => ({
+      ...group,
+      label:
+        group.id === "customers"
+          ? at("console_people_services")
+          : group.id === "nodes"
+            ? at("console_inventory")
+            : group.label,
+      items:
+        group.id === "operations" && marketing ? [...group.items, ...marketing.items] : group.items,
+    }));
+  });
+  const groupIcons: Record<string, typeof UsersRound> = {
+    customers: UsersRound,
+    nodes: Server,
+    operations: Megaphone,
+    support: LifeBuoy,
+    system: Settings,
+  };
+  let activating = $state(false);
+  let trigger: HTMLButtonElement | undefined = $state();
+  let collapsedGroups = $state<string[]>(
+    untrack(() =>
+      serviceModel.independent
+        ? NAV_GROUPS.map((group) => group.id).filter((id) => id !== "overview")
+        : []
+    )
+  );
+  function toggleGroup(id: string, expanded: boolean) {
+    collapsedGroups = expanded
+      ? [...collapsedGroups, id]
+      : collapsedGroups.filter((value) => value !== id);
+  }
   $effect(() => {
     const section = active;
     // Only navigation reopens a group, not a toggle or a translated label update.
     untrack(() => {
-      const group = NAV_GROUPS.find((group) => group.items.some((item) => item.id === section));
-      if (group) collapsedGroups = collapsedGroups.filter((id) => id !== group.id);
+      const group = groups.find((group) => group.items.some((item) => item.id === section));
+      if (group && !customerArea) collapsedGroups = collapsedGroups.filter((id) => id !== group.id);
     });
   });
   let UserDetailPageComponent = $state<DynamicComponent | null>(null);
@@ -410,6 +458,7 @@
 
 <div
   class="admin-screen-wrap"
+  class:service-theme={serviceModel.independent}
   class:is-sidebar-open={sidebarOpen}
   class:is-admin-language-open={adminLanguageGuardActive}
 >
@@ -444,10 +493,14 @@
     aria-label={at("sidebar_navigation", {}, "Admin navigation")}
   >
     <div class="admin-sidebar-brand">
-      <BrandMark class="admin-brand-mark" {brand} />
+      <BrandMark class="admin-brand-mark" {brand} independent={serviceModel.independent} />
       <div>
         <strong class="admin-brand-title">{brandTitle}</strong>
-        <small>{at("panel_title", {}, "Admin Panel")}</small>
+        <small
+          >{serviceModel.independent
+            ? at("console_control_center")
+            : at("panel_title", {}, "Admin Panel")}</small
+        >
       </div>
       <AdminButton
         variant="ghost"
@@ -459,29 +512,67 @@
       </AdminButton>
     </div>
 
-    {#each NAV_GROUPS as group (group.id)}
+    {#each groups as group (group.id)}
+      {@const direct =
+        serviceModel.independent && group.id === "overview" && group.items.length === 1}
+      {@const current = group.items.some((item) => item.id === active)}
+      {@const Icon = groupIcons[group.id]}
+      {@const customerGroup =
+        serviceModel.independent &&
+        group.id === "customers" &&
+        group.items.some((item) => item.id === "users")}
       {@const expanded = !collapsedGroups.includes(group.id)}
       {@const contentId = `${navigationId}-nav-${group.id}`}
-      <AdminButton
-        variant="ghost"
-        size="sm"
-        class="admin-sidebar-group-toggle"
-        data-admin-nav-group={group.id}
-        aria-expanded={expanded}
-        aria-controls={contentId}
-        aria-label={expanded
-          ? at("nav_group_collapse", { group: group.label }, "Collapse {group} group")
-          : at("nav_group_expand", { group: group.label }, "Expand {group} group")}
-        onclick={() =>
-          (collapsedGroups = expanded
-            ? [...collapsedGroups, group.id]
-            : collapsedGroups.filter((id) => id !== group.id))}
+      {#if !direct}
+        <div class="nav-heading" class:current class:split={customerGroup}>
+          {#if customerGroup}
+            <AdminButton
+              variant="ghost"
+              class="nav-customers"
+              data-admin-section="users"
+              aria-current={customerArea ? "page" : undefined}
+              onclick={() => onSetActive("users")}
+            >
+              <UsersRound size={18} /><span>{group.label}</span>
+            </AdminButton>
+          {/if}
+          <AdminButton
+            variant="ghost"
+            size="sm"
+            class="admin-sidebar-group-toggle"
+            data-admin-nav-group={group.id}
+            aria-expanded={expanded}
+            aria-controls={contentId}
+            aria-label={expanded
+              ? at("nav_group_collapse", { group: group.label }, "Collapse {group} group")
+              : at("nav_group_expand", { group: group.label }, "Expand {group} group")}
+            onclick={() => toggleGroup(group.id, expanded)}
+          >
+            {#if !customerGroup}
+              {#if serviceModel.independent && Icon}<Icon size={18} aria-hidden="true" />{/if}
+              <span>{group.label}</span>
+              {#if serviceModel.independent && !expanded && group.id === "support" && supportStore.stats?.total_unread_admin}
+                <AdminBadge variant="danger">{supportStore.stats.total_unread_admin}</AdminBadge>
+              {:else if serviceModel.independent && !expanded && group.items.some((item) => item.id === "partners") && partnerAttentionCount}
+                <AdminBadge variant="danger">{partnerAttentionCount}</AdminBadge>
+              {/if}
+            {/if}
+            <ChevronRight
+              size={14}
+              class={expanded ? "nav-group-expanded" : ""}
+              aria-hidden="true"
+            />
+          </AdminButton>
+        </div>
+      {/if}
+      <nav
+        id={contentId}
+        class="admin-nav"
+        class:direct
+        aria-label={group.label}
+        hidden={!direct && !expanded}
       >
-        <span>{group.label}</span>
-        <ChevronRight size={14} class={expanded ? "nav-group-expanded" : ""} aria-hidden="true" />
-      </AdminButton>
-      <nav id={contentId} class="admin-nav" aria-label={group.label} hidden={!expanded}>
-        {#each group.items as item}
+        {#each group.items.filter((item) => !customerGroup || item.id !== "users") as item}
           {@const NavIcon = dynamicComponent(item.icon)}
           <button
             type="button"
@@ -598,19 +689,53 @@
           </AdminButton>
         {:else}
           <div class="admin-header-title">
+            {#if resourceArea}<small class="resource-crumb"
+                >{active === "service-plans"
+                  ? at("console_people_services")
+                  : at("console_inventory")} / {meta.title}</small
+              >{/if}
             <div class="admin-header-title-line">
-              <h2>{meta.title}</h2>
+              <h2>{customerArea ? at("console_people_services") : meta.title}</h2>
               {#if active === "logs"}
                 <span class="admin-header-count" title={at("total", {}, "Total")}
                   >{Number(logsStore.logsTotal || 0)}</span
                 >
               {/if}
             </div>
-            {#if meta.subtitle}<small>{meta.subtitle}</small>{/if}
+            {#if meta.subtitle && !customerArea && !resourceArea}<small>{meta.subtitle}</small>{/if}
           </div>
         {/if}
       </div>
-      {#if !usersStore.openedUser}
+      {#if !usersStore.openedUser && customerArea}
+        <AdminButton
+          variant="primary"
+          class="customer-activation"
+          onclick={(event) => {
+            trigger = event.currentTarget as HTMLButtonElement;
+            activating = true;
+          }}
+        >
+          <Plus size={16} />{at("console_activation_short")}
+        </AdminButton>
+        {#if activating}
+          {#await import("./sections/overview/OverviewActivation.svelte") then { default: Activation }}
+            <Activation
+              {api}
+              {at}
+              activate
+              initialQuery=""
+              onclose={() => {
+                activating = false;
+                void tick().then(() => trigger?.focus());
+              }}
+              onopen={(id) => {
+                activating = false;
+                onOpenUserCard(id);
+              }}
+            />
+          {/await}
+        {/if}
+      {:else if !usersStore.openedUser}
         <AdminHeaderActions
           {active}
           {at}
@@ -755,36 +880,5 @@
 <style>
   .admin-nav[hidden] {
     display: none;
-  }
-
-  .admin-sidebar :global(.admin-sidebar-group-toggle) {
-    width: 100%;
-    min-height: 30px;
-    height: auto;
-    margin-top: 6px;
-    padding: 5px 10px;
-    justify-content: space-between;
-    text-align: left;
-    white-space: normal;
-    font-size: 11px;
-    font-weight: 700;
-  }
-
-  .admin-sidebar :global(.admin-sidebar-group-toggle:focus-visible) {
-    outline: 2px solid var(--accent);
-    outline-offset: -2px;
-  }
-
-  .admin-sidebar :global(.admin-sidebar-group-toggle > span) {
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .admin-sidebar :global(.admin-sidebar-group-toggle > svg) {
-    flex-shrink: 0;
-  }
-
-  .admin-sidebar :global(.nav-group-expanded) {
-    transform: rotate(90deg);
   }
 </style>

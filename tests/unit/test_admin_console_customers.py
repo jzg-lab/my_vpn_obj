@@ -76,6 +76,30 @@ class ConsoleCustomerTests(ServiceDatabaseTestCase):
         assert empty.latest_usage_sync_at is None
         assert empty.activity == "not_collected"
 
+    async def test_card_preview_is_bounded_and_keeps_each_service_separate(self) -> None:
+        now = datetime.now(UTC)
+        for index, usage in enumerate((30, 45, 90, 80, 99, 100)):
+            service, _, _ = await self.activate(f"card-{index}")
+            async with self.sessions.begin() as session:
+                row = await session.get(UserService, service.id)
+                connection = await session.get(ServiceConnection, service.id)
+                assert row and connection
+                row.starts_at = now - timedelta(days=1)
+                row.expires_at = now + timedelta(days=index + 1)
+                row.quota_bytes = 100
+                row.used_bytes = usage
+                row.last_usage_sync_at = now if usage != 100 else None
+                connection.state = "ready"
+                if usage == 99:
+                    connection.usage_error = "usage_unavailable"
+        summary = (await self.summaries(1))[1]
+        assert [row.used_bytes for row in summary.usage_preview] == [90, 80]
+        assert len({row.id for row in summary.usage_preview}) == 2
+        assert summary.total == 6
+        assert summary.nearest_expiry == now + timedelta(days=1)
+        assert summary.remaining_bytes == 10
+        assert summary.usage_unobserved == 1
+
     async def test_empty_page_does_not_query_and_failure_is_not_zero(self) -> None:
         session = AsyncMock(spec=AsyncSession)
         assert await summaries_for_customers(session, [], now=datetime.now(UTC)) == {}

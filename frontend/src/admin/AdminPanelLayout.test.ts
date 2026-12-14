@@ -6,6 +6,7 @@ import AdminPanelLayout from "./AdminPanelLayout.svelte";
 import { ADMIN_SECTIONS } from "./sections/registry";
 
 vi.mock("$lib/admin/context", () => ({
+  getAdminServiceModel: () => ({ independent: false }),
   getUsersStore: () => ({ openedUser: null }),
   getPaymentsStore: () => ({ openedPaymentId: null }),
   getTariffsStore: () => ({ tariffEditorOpen: false, tariffDeleteOpen: false }),

@@ -355,7 +355,7 @@ test("overview renders ready panels while one summary request is still pending",
           window as typeof window & { overviewHarness: { paths: string[] } }
         ).overviewHarness.paths.filter((path) => path === "/admin/console/summary").length
     );
-  expect(await summaryReads()).toBe(0);
+  await expect.poll(summaryReads).toBe(1);
   await overview.locator(".overview-details > summary").click();
   await expect.poll(summaryReads).toBe(1);
   await expect(page.locator("[data-node-card-id]").first()).toBeVisible();
@@ -384,8 +384,7 @@ test("a denied overview read clears earlier panels and ignores late responses", 
 }) => {
   await install(page, "zh-hans", "denied");
   await page.goto("/demo/runtime/admin/console-overview?mock=services&theme_preview=dark");
-  await expect(page.locator("[data-node-card-id]").first()).toBeVisible();
-  await page.locator(".overview-details > summary").click();
+  await expect(page.locator(".console-overview > [role=alert]")).toBeVisible();
   await expect(page.locator(".console-overview")).toHaveAttribute("aria-busy", "false");
   await expect(page.locator("[data-node-card-id]")).toHaveCount(0);
   await page.evaluate(() => window.dispatchEvent(new Event("fixture-release-summary")));
@@ -407,6 +406,7 @@ for (const width of [1440, 390]) {
     const base = "/demo/runtime/admin/";
     const query = "?mock=services&theme_preview=dark";
     await page.goto(base + "users" + query);
+    await page.locator(".admin-users-toolbar .admin-view-switch button").last().click();
     const usage = page.getByRole("meter", { name: "相对于本页最高用量" });
     await expect(usage).toHaveCount(2);
     await expect(usage.first()).toHaveAttribute("aria-valuenow", "100");

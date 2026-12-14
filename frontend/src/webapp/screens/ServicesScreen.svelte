@@ -1,9 +1,20 @@
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
+  import ServicesToolbar from "../ServicesToolbar.svelte";
+  import ServiceHelp from "../ServiceHelp.svelte";
+  import ServiceQuota from "../ServiceQuota.svelte";
   import ServiceSubscription from "../ServiceSubscription.svelte";
   import CopyLinkField from "$components/patterns/CopyLinkField.svelte";
   import BrandMark from "$lib/webapp/BrandMark.svelte";
-  import { RefreshCw, ArrowRight } from "$components/ui/icons.js";
+  import {
+    RefreshCw,
+    ArrowRight,
+    UserRound,
+    Info,
+    CheckCircle2,
+    QrCode,
+    ChevronRight,
+  } from "$components/ui/icons.js";
   import Button from "$components/ui/button.svelte";
   import Card from "$components/ui/card.svelte";
   import Badge from "$components/ui/badge.svelte";
@@ -14,8 +25,6 @@
   import { isTemporaryServiceReadFailure } from "$lib/webapp/serviceReadFailure";
   import {
     serviceDate,
-    serviceExpiringSoon,
-    serviceUsage,
     serviceResetState,
     serviceStatusKey,
     serviceDisplayStatus,
@@ -31,6 +40,10 @@
     brand,
     brandTitle,
     copyText,
+    customerName = "",
+    avatarUrl = "",
+    onAccount,
+    onSupport,
     install = false,
     goInstall,
     goServices,
@@ -41,6 +54,10 @@
     brand: BrandConfig;
     brandTitle: string;
     copyText: (value: string) => void | Promise<void>;
+    customerName?: string;
+    avatarUrl?: string;
+    onAccount: () => void;
+    onSupport?: () => void;
     install?: boolean;
     goInstall: () => void;
     goServices: () => void;
@@ -57,6 +74,7 @@
   let readAt = $state("");
   let scope = "";
   let scopeApi: ApiClient["api"] | undefined;
+  let intent = $state<"details" | "connect" | "guide">("details");
   let selectedId = $state("");
   let guideId = $state("");
   let detail = $state<UserService | null>(null);
@@ -143,7 +161,12 @@
     return () => controller.abort();
   });
 
-  async function openDetail(id: string, trigger?: EventTarget | null) {
+  async function openDetail(
+    id: string,
+    trigger?: EventTarget | null,
+    action: typeof intent = "details"
+  ) {
+    if (trigger) intent = action;
     if (trigger instanceof HTMLElement) detailTrigger = trigger;
     detailController?.abort();
     const controller = new AbortController();
@@ -165,6 +188,12 @@
         )
       );
       if (!controller.signal.aborted) {
+        if (result.service.id !== id) {
+          detail = null;
+          detailReadAt = "";
+          detailFailed = true;
+          return;
+        }
         detail = result.service;
         detailReadAt = new Date().toISOString();
       }
@@ -192,9 +221,10 @@
 </script>
 
 {#snippet terms(item: UserService | CatalogPlan)}
-  <p class="service-kind">
-    {t(`wa_services_resource_${item.resource_type}`)} · {t(`wa_services_rule_${item.traffic_rule}`)}
-  </p>
+  <div class="service-kind">
+    <span class="service-kind-resource">{t(`wa_services_resource_${item.resource_type}`)}</span>
+    <span class="service-kind-rule">{t(`wa_services_rule_${item.traffic_rule}`)}</span>
+  </div>
 {/snippet}
 
 {#snippet nextStep(service: UserService, inDetail = false)}
@@ -213,132 +243,65 @@
 {/snippet}
 
 {#snippet serviceFacts(service: UserService, compact = false)}
-  {@const usage = serviceUsage(service)}
-  {@const reset = serviceResetState(service)}
-  <dl class="service-facts">
-    {#if !compact}<div>
-        <dt>
-          {t(
-            service.usage_error && service.last_usage_sync_at
-              ? "wa_services_used_confirmed"
-              : "wa_services_used"
-          )}
-        </dt>
-        <dd data-service-usage>
-          {usage.remaining === null
-            ? t("wa_services_usage_unknown")
-            : serviceBytes(service.used_bytes)} /
-          {serviceBytes(service.quota_bytes)}
-        </dd>
-      </div>{/if}
-    <div>
-      <dt>
-        {t(
-          service.usage_error && service.last_usage_sync_at
-            ? "wa_services_remaining_confirmed"
-            : "wa_services_remaining"
-        )}
-      </dt>
-      <dd data-service-remaining>
-        {usage.remaining === null ? t("wa_services_usage_unknown") : serviceBytes(usage.remaining)}
-        {#if service.usage_error && service.last_usage_sync_at}<small
-            >{t("wa_services_confirmed_at", {
-              time: serviceDate(service.last_usage_sync_at),
-            })}</small
-          >{/if}
-      </dd>
-    </div>
-    <div>
-      <dt>{t("wa_services_expires")}</dt>
-      <dd>
-        {serviceDate(
-          service.expires_at
-        )}{#if serviceExpiringSoon(service, Date.parse(detail?.id === service.id ? detailReadAt : readAt))}<small
-            >{t("wa_services_expiry_reminder")}</small
-          >{/if}
-      </dd>
-    </div>
-    {#if !compact && service.traffic_rule === "monthly"}
-      <div>
-        <dt>{t("wa_services_next_reset")}</dt>
-        <dd data-service-reset>
-          {reset === "ended"
-            ? t("wa_services_no_further_reset")
-            : reset === "expires_first"
-              ? t("wa_services_expires_before_reset")
-              : reset === "scheduled"
-                ? serviceDate(service.cycle_ends_at)
-                : t("wa_services_usage_unknown")}
-        </dd>
-      </div>
-    {/if}
-  </dl>
-  {#if usage.percent !== null}<progress
-      value={compact ? 100 - usage.percent : usage.percent}
-      class:exhausted={usage.remaining === 0}
-      class:unconfirmed={Boolean(service.usage_error)}
-      max="100"
-      aria-label={t(compact ? "wa_services_remaining" : "wa_services_used")}
-    ></progress>{/if}
-  {#if usage.overage !== null && usage.overage > 0}<p class="service-warning">
-      {t("wa_services_overage", { amount: serviceBytes(usage.overage) })}
-    </p>{/if}
-  {#if !compact}<p class="service-sync">
-      {t("wa_services_last_sync")}: {service.last_usage_sync_at
-        ? serviceDate(service.last_usage_sync_at)
-        : t("wa_services_not_synced")}
-    </p>
-  {/if}
-  {#if usage.remaining === null}<p class="service-sync" role="status">
-      {t("wa_services_usage_missing")}
-    </p>{/if}
-  {#if service.cycle_pending}<p class="service-sync" role="status">
-      {t("wa_services_cycle_pending")}
-    </p>{/if}
-  {#if service.sync_pending}<p class="service-sync" role="status">
-      {t("wa_services_change_pending")}
-    </p>{/if}
-  {#if service.usage_error}<p class="service-sync" role="status">
-      {t(service.last_usage_sync_at ? "wa_services_usage_stale" : "wa_services_usage_unconfirmed")}
-    </p>{/if}
+  <ServiceQuota
+    {t}
+    {service}
+    {compact}
+    readAt={detail?.id === service.id ? detailReadAt : readAt}
+  />
 {/snippet}
 
 <main class="content with-nav services-screen">
   <header class="services-header">
-    {#if !install}<div class="brand-row">
-        <BrandMark {brand} /><strong>{brandTitle}</strong>
-      </div>{/if}
-    <h1>{t(install ? "wa_services_connect" : "wa_services_nav")}</h1>
+    {#if !install}
+      <div class="services-brand-row">
+        <div class="brand-row"><BrandMark {brand} independent /><strong>{brandTitle}</strong></div>
+        {#if tab === "services"}<Button
+            variant="ghost"
+            class="refresh-services"
+            disabled={loading}
+            aria-label={t(loading && readAt ? "wa_services_refreshing" : "wa_services_refresh")}
+            onclick={() => revision++}><RefreshCw size={16} /></Button
+          >{/if}
+        <Button
+          class="customer-avatar"
+          variant="ghost"
+          onclick={onAccount}
+          aria-label={t("wa_services_account")}
+        >
+          {#if avatarUrl}<img src={avatarUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />
+          {:else}<UserRound size={22} />{/if}
+        </Button>
+      </div>
+      <div class="service-customer-summary">
+        <div>
+          <span>{t("wa_services_welcome")}</span><strong
+            >{customerName.trim() || t("wa_services_account")}</strong
+          >
+        </div>
+        {#if readAt && tab === "services" && !failed}
+          <span class="service-count"
+            ><CheckCircle2 size={16} />{t("wa_services_total_count", { count: total })}</span
+          >
+        {/if}
+      </div>
+      <p class="service-notice"><Info size={17} />{t("wa_services_independent_hint")}</p>
+    {/if}
+    <h1 class:visually-hidden={!install}>
+      {t(install ? "wa_services_connect" : "wa_services_nav")}
+    </h1>
   </header>
-  <div class="services-toolbar">
-    <div class="services-tabs" role="group" aria-label={t("wa_services_title")}>
-      <Button variant={install ? "default" : "secondary"} aria-pressed={install} onclick={goInstall}
-        >{t("wa_services_connect")}</Button
-      >
-      <Button
-        variant={!install && tab === "services" ? "default" : "secondary"}
-        aria-pressed={!install && tab === "services"}
-        onclick={() => {
-          if (install) goServices();
-          tab = "services";
-          page = 0;
-        }}>{t("wa_services_title")}</Button
-      >
-      {#if !install}<Button
-          variant={tab === "catalog" ? "default" : "secondary"}
-          aria-pressed={tab === "catalog"}
-          onclick={() => {
-            tab = "catalog";
-            page = 0;
-          }}>{t("wa_services_catalog")}</Button
-        >{/if}
-    </div>
-    <Button variant="ghost" disabled={loading} onclick={() => revision++}
-      ><RefreshCw size={16} />{t(
-        loading && readAt ? "wa_services_refreshing" : "wa_services_refresh"
-      )}</Button
-    >
-  </div>
+  {#if install || tab === "catalog"}<ServicesToolbar
+      {t}
+      {install}
+      {loading}
+      {readAt}
+      {goInstall}
+      {goServices}
+      bind:tab
+      bind:page
+      onrefresh={() => revision++}
+    />{/if}
   <section
     aria-label={t(tab === "services" ? "wa_services_title" : "wa_services_catalog")}
     aria-busy={loading}
@@ -392,12 +355,25 @@
         >{/if}
       <div class="services-grid">
         {#each services as service (service.id)}
+          {@const canConnect = service.status === "active" && !service.sync_pending && !failed}
           <Card data-service-id={service.id}>
             <div class="service-heading">
-              <h2>{service.name}</h2>
+              <div class="service-title">
+                <h2>
+                  {#if canConnect}<button
+                      class="plan-title"
+                      type="button"
+                      aria-label={t("wa_services_details")}
+                      title={t("wa_services_details")}
+                      onclick={(event) => openDetail(service.id, event.currentTarget)}
+                      >{service.name}<ChevronRight size={16} /></button
+                    >{:else}{service.name}{/if}
+                </h2>
+                {@render terms(service)}
+              </div>
               <Badge
                 wrap
-                variant={service.status === "active"
+                variant={serviceDisplayStatus(service) === "active"
                   ? "success"
                   : service.status === "exhausted"
                     ? "destructive"
@@ -405,12 +381,27 @@
               >
             </div>
             {@render serviceFacts(service, true)}
-            {#if service.status !== "active"}{@render nextStep(service)}{/if}
-            <Button
-              variant="secondary"
-              onclick={(event: MouseEvent) => openDetail(service.id, event.currentTarget)}
-              >{t("wa_services_details")}<ArrowRight size={16} /></Button
-            >
+            {#if serviceDisplayStatus(service) !== "active"}{@render nextStep(service)}{/if}
+            <div class="service-card-actions">
+              {#if canConnect}
+                <Button
+                  onclick={(event: MouseEvent) =>
+                    openDetail(service.id, event.currentTarget, "connect")}
+                  ><QrCode size={17} />{t("wa_services_card_connect")}</Button
+                >
+                <Button
+                  variant="secondary"
+                  onclick={(event: MouseEvent) =>
+                    openDetail(service.id, event.currentTarget, "guide")}
+                  >{t("wa_services_usage_guide")}</Button
+                >
+              {:else}
+                <Button
+                  variant="secondary"
+                  onclick={(event: MouseEvent) => openDetail(service.id, event.currentTarget)}
+                  >{t("wa_services_details")}<ArrowRight size={16} /></Button
+                >{/if}
+            </div>
           </Card>
         {/each}
       </div>
@@ -460,10 +451,25 @@
       />
     {/if}
   </section>
+  {#if !install && tab === "services"}
+    <ServiceHelp {t} {onSupport} />
+  {/if}
+  {#if !install && tab === "services"}<ServicesToolbar
+      {t}
+      {install}
+      {loading}
+      {readAt}
+      {goInstall}
+      {goServices}
+      bind:tab
+      bind:page
+      onrefresh={() => revision++}
+    />{/if}
   <p class="service-sync">{t("wa_services_timezone")}</p>
 </main>
 
 <Dialog
+  class="service-page-dialog"
   open={Boolean(selectedId)}
   title={visibleDetail?.name || t("wa_services_details")}
   closeLabel={t("wa_close")}
@@ -478,13 +484,21 @@
     </p>
     <Button onclick={() => openDetail(selectedId)}>{t("wa_services_retry")}</Button>
   {:else if detailLoading}<p role="status">{t("wa_services_refreshing")}</p>{/if}
-  {#if visibleDetail}
+  {#if intent !== "details" && visibleDetail && !detailLoading && !detailFailed && visibleDetail.status === "active" && !visibleDetail.sync_pending}
+    {#key visibleDetail.id}<ServiceSubscription
+        {api}
+        {t}
+        serviceId={visibleDetail.id}
+        guideOnly={intent === "guide"}
+        guided
+      />{/key}
+  {:else if visibleDetail}
     {@const service = visibleDetail}
     {@const reset = serviceResetState(service)}
     <div class="service-detail">
       <Badge
         wrap
-        variant={service.status === "active"
+        variant={serviceDisplayStatus(service) === "active"
           ? "success"
           : service.status === "exhausted"
             ? "destructive"
@@ -544,117 +558,307 @@
 
 <style>
   .services-screen,
-  .service-detail {
+  .service-detail,
+  .service-title {
     min-width: 0;
-  }
-  .services-header {
-    margin: 8px 0 20px;
-  }
-  h1 {
-    margin: 20px 0 8px;
-    font-size: 26px;
-  }
-  h2 {
-    margin: 0;
-    font-size: 18px;
     overflow-wrap: anywhere;
   }
-  p {
-    line-height: 1.6;
+  .services-screen,
+  .service-detail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    align-content: start;
   }
+  .services-header {
+    display: grid;
+    gap: 12px;
+  }
+  .services-brand-row,
+  .service-customer-summary,
+  .service-heading,
+  .service-card-actions,
   .service-kind,
-  .service-sync,
-  dt {
+  .service-count,
+  .service-notice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .services-brand-row,
+  .service-customer-summary,
+  .service-heading {
+    justify-content: space-between;
+  }
+  .services-brand-row {
+    min-height: 56px;
+    padding-block: 4px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 6px;
+  }
+  .services-brand-row .brand-row {
+    margin: 0;
+    font-size: 16px;
+    min-width: 0;
+  }
+  .services-brand-row :global(.refresh-services) {
+    margin-left: auto;
+    min-width: 40px;
+    padding: 6px;
     color: var(--muted);
   }
-  .services-toolbar,
-  .services-tabs,
-  .service-heading {
-    display: flex;
-    gap: 10px;
-    align-items: center;
-    flex-wrap: wrap;
+  .services-brand-row :global(.customer-avatar) {
+    width: 44px;
+    height: 44px;
+    padding: 6px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    color: var(--muted);
   }
-  .services-toolbar {
-    justify-content: space-between;
-    margin-bottom: 18px;
+  .services-brand-row :global(.customer-avatar img) {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+  .service-customer-summary > div {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+  }
+  .service-customer-summary > div > span {
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .service-customer-summary strong {
+    font-size: 22px;
+    line-height: 1.35;
+    font-weight: 600;
+  }
+  .service-count {
+    max-width: 53%;
+    flex-shrink: 0;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background: var(--success-soft);
+    color: var(--accent-readable);
+    font-size: 13px;
+    font-weight: 600;
+    gap: 6px;
+  }
+  .service-count :global(svg),
+  .service-notice :global(svg) {
+    flex-shrink: 0;
+  }
+  .service-notice {
+    align-items: flex-start;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 20px;
+    padding: 11px 12px;
+    margin: 0;
+  }
+  .service-notice :global(svg) {
+    color: var(--accent);
+    margin-top: 2px;
+  }
+  .visually-hidden {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  h1,
+  h2,
+  p {
+    margin: 0;
+  }
+  h1 {
+    font-size: 22px;
+    line-height: 1.4;
+  }
+  h2 {
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 24px;
+  }
+  .service-kind,
+  .service-card-actions {
+    flex-wrap: wrap;
   }
   .services-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
     gap: 16px;
   }
+  .services-grid :global(.card:only-child) {
+    max-width: 560px;
+    width: 100%;
+  }
   .services-grid :global(.card) {
-    min-width: 0;
+    padding: 18px;
     margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    background: var(--panel);
+    box-shadow: var(--shadow-soft);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .plan-title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .plan-title :global(svg) {
+    color: var(--muted);
+    flex-shrink: 0;
   }
   .service-heading {
-    justify-content: space-between;
-    align-items: start;
+    align-items: flex-start;
   }
-  .service-heading h2 {
-    flex: 1 1 150px;
+  .service-heading :global(.badge) {
+    flex: 0 0 auto;
+    max-width: 48%;
+  }
+  .service-heading :global(.badge)::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: currentColor;
+    margin-right: 4px;
+  }
+  .service-title {
+    display: grid;
+    gap: 7px;
+  }
+  .service-kind {
+    gap: 6px;
+  }
+  .service-kind span {
+    padding: 3px 8px;
+    background: var(--panel-2);
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--muted);
+    border-radius: 4px;
+  }
+  .service-kind .service-kind-resource {
+    color: var(--info-text);
+    background: var(--info-soft);
   }
   .service-facts {
     display: grid;
-    gap: 12px;
-    margin: 18px 0;
+    gap: 8px;
+    font-size: 13px;
+    margin: 0;
   }
   .service-facts > div {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 12px;
     flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 6px;
   }
-  dt {
-    font-size: 13px;
+  dt,
+  .service-sync,
+  .service-description {
+    color: var(--muted);
   }
   dd {
     margin: 0;
-    font-variant-numeric: tabular-nums;
-    overflow-wrap: anywhere;
-  }
-  .service-sync {
-    font-size: 12px;
   }
   .service-description {
     white-space: pre-wrap;
-    overflow-wrap: anywhere;
+  }
+  .service-sync,
+  .service-next-step {
+    font-size: 12px;
+    line-height: 1.6;
   }
   .service-next-step {
-    display: grid;
-    justify-items: start;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 8px;
-    margin: 12px 0;
+    flex-wrap: wrap;
+    color: var(--muted);
   }
-  .service-next-step p {
-    margin: 0;
+  .service-next-step :global(.btn) {
+    padding: 6px 10px;
+    font-size: 12px;
+    min-height: 36px;
   }
-  .service-explanation {
-    margin: 12px 0;
+  .service-card-actions {
+    margin-top: auto;
+  }
+  .service-card-actions :global(.btn) {
+    flex: 1 1 100px;
+    min-width: 0;
+    padding: 9px 10px;
+    font-size: 14px;
+    min-height: 44px;
+    white-space: normal;
+    line-height: 1.4;
+  }
+  .service-card-actions :global(.btn-primary) {
+    flex-grow: 3;
   }
   .service-explanation summary {
     cursor: pointer;
-    margin-bottom: 8px;
   }
-  [data-service-remaining] small {
-    display: block;
-    color: var(--muted);
-    font-size: 12px;
+  .service-explanation {
+    font-size: 13px;
   }
-  .service-warning {
-    color: var(--danger, #e44b4b);
+  @media (min-width: 768px) {
+    .services-brand-row {
+      justify-self: end;
+      grid-area: 1/1;
+      min-height: 0;
+      border: none;
+      margin: 0;
+      padding: 0;
+    }
+    .services-brand-row .brand-row,
+    .services-brand-row :global(.customer-avatar) {
+      display: none;
+    }
+    .services-header {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .services-header h1.visually-hidden {
+      grid-area: 1/1;
+      padding-right: 50px;
+      align-self: center;
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+      order: -1;
+      white-space: normal;
+    }
   }
-  progress.exhausted {
-    accent-color: var(--danger, #e44b4b);
-  }
-  progress.unconfirmed {
-    accent-color: var(--muted);
-  }
-  progress {
-    width: 100%;
-    height: 8px;
-    accent-color: var(--accent);
+  @media (max-width: 767px) {
+    .services-grid :global(.card) {
+      padding: 16px;
+    }
   }
 </style>

@@ -5,7 +5,7 @@ for (const width of [1440, 390]) {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto("/demo/runtime/admin/service-plans?theme_preview=dark");
+    await page.goto("/demo/runtime/admin/service-plans?plans_view=table&theme_preview=dark");
     await page
       .locator("tbody tr")
       .filter({ hasText: "Demo total" })

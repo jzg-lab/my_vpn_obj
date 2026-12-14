@@ -5,11 +5,7 @@
 
 .admin-screen-wrap {
   --admin-sidebar-w: min(236px, var(--desktop-rail-width));
-  --admin-bg: color-mix(in srgb, var(--bg) 63%, var(--panel-2));
-  --admin-border: color-mix(in srgb, var(--border) 84%, transparent);
   --admin-header-h: 60px;
-  --admin-card-bg: var(--admin-surface);
-  --admin-card-shadow: 0 2px 4px rgb(0 0 0 / 4%);
 
   position: fixed;
   inset: 0;
@@ -29,14 +25,20 @@
   transform: translateZ(0);
 }
 
+.admin-screen-wrap:not(.service-theme) {
+  --admin-bg: color-mix(in srgb, var(--bg) 63%, var(--panel-2));
+  --admin-border: color-mix(in srgb, var(--border) 84%, transparent);
+  --admin-card-bg: var(--admin-surface);
+  --admin-card-shadow: 0 2px 4px rgb(0 0 0 / 4%);
+}
+
 /* Derive the console highlight from the selected theme, keeping status colours independent. */
-.admin-screen-wrap,
-.dialog:has(.admin-dialog) {
+.admin-screen-wrap:not(.service-theme),
+body:not(:has(.service-theme)) .dialog:has(.admin-dialog) {
   --admin-highlight: color-mix(in srgb, var(--accent) 50%, var(--info-text));
 }
-.admin-content,
-.admin-sidebar,
-.dialog .admin-dialog {
+.admin-screen-wrap:not(.service-theme) :is(.admin-content, .admin-sidebar),
+body:not(:has(.service-theme)) .dialog .admin-dialog {
   --accent: var(--admin-highlight);
 }
 
@@ -7990,4 +7992,35 @@
   .support-filter-sheet > .admin-btn {
     justify-self: stretch;
   }
+}
+
+.admin-sidebar .admin-sidebar-group-toggle {
+  width: 100%;
+  min-height: 30px;
+  height: auto;
+  margin-top: 6px;
+  padding: 5px 10px;
+  justify-content: space-between;
+  text-align: left;
+  white-space: normal;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-sidebar .admin-sidebar-group-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.admin-sidebar .admin-sidebar-group-toggle > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-sidebar .admin-sidebar-group-toggle > svg {
+  flex-shrink: 0;
+}
+
+.admin-sidebar .nav-group-expanded {
+  transform: rotate(90deg);
 }

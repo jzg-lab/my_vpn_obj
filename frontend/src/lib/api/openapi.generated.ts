@@ -9924,6 +9924,12 @@ export interface components {
       /** Latest Usage Sync At */
       latest_usage_sync_at: string | null;
       /**
+       * Nearest Expiry
+       * @description 有效及额度耗尽服务中最早的到期时间。
+       * @default null
+       */
+      nearest_expiry: string | null;
+      /**
        * Observed At
        * Format: date-time
        * @description 本次本地聚合读取的 UTC 时间，复用客户列表缓存时保留原值。成功时间戳表示已持久化的历史证据，不代表即时远端读取或客户活跃；空值表示本账号统计范围内无成功观测。
@@ -9976,6 +9982,11 @@ export interface components {
        * @description 当前归属此账号的独立服务总数，包含已取消服务，不包含已解除归属的归档服务。同一套餐多次开通的服务分别计数。
        */
       total: number;
+      /**
+       * Usage Preview
+       * @description 按剩余额度升序显示最多两份可比较的服务，每份独立计量，同名服务按 ID 区分。
+       */
+      usage_preview?: components["schemas"]["ConsoleUsagePreviewOut"][];
       /**
        * Usage Unobserved
        * @description 本地尚无成功用量采样记录的服务数。
@@ -12060,6 +12071,27 @@ export interface components {
        * @constant
        */
       unit: "bytes";
+    };
+    /** ConsoleUsagePreviewOut */
+    ConsoleUsagePreviewOut: {
+      /**
+       * Expires At
+       * Format: date-time
+       */
+      expires_at: string;
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Quota Bytes */
+      quota_bytes: number;
+      /**
+       * Traffic Rule
+       * @enum {string}
+       */
+      traffic_rule: "total" | "monthly";
+      /** Used Bytes */
+      used_bytes: number;
     };
     /** CreateTicketPayload */
     CreateTicketPayload: {

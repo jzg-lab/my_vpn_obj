@@ -52,7 +52,7 @@
 </script>
 
 <main class="home-layout services-home">
-  <HomeBrand {brand} {brandTitle} />
+  <HomeBrand independent {brand} {brandTitle} />
   <div class="home-bottom">
     <Card class="services-home-summary" aria-busy={total === null && !failed}>
       <div class="summary-heading">

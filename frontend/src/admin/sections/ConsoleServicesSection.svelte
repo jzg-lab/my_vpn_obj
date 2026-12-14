@@ -27,6 +27,9 @@
     type ServicesRoute,
   } from "$lib/admin/consoleServices";
   import ConsoleServiceDetail from "./services/ConsoleServiceDetail.svelte";
+  import CustomerNavigation from "./services/CustomerNavigation.svelte";
+  import ServiceCards from "./services/ServiceCards.svelte";
+  import { Search, RefreshCw } from "$components/ui/icons.js";
 
   let {
     api,
@@ -46,6 +49,19 @@
     readServicesRoute(typeof window === "undefined" ? "" : window.location.search).q
   );
   let rows = $state<ConsoleService[]>([]);
+  let view = $state<"cards" | "table">(
+    typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("services_view") === "table"
+      ? "table"
+      : "cards"
+  );
+  function changeView(next: "cards" | "table") {
+    view = next;
+    const url = new URL(window.location.href);
+    if (next === "table") url.searchParams.set("services_view", "table");
+    else url.searchParams.delete("services_view");
+    window.history.replaceState(window.history.state, "", url);
+  }
   let total = $state<number | undefined>();
   let observedAt = $state("");
   let loading = $state(true);
@@ -94,7 +110,7 @@
       root.contains(detailTrigger)
     )
       detailTrigger.focus();
-    else root.querySelector<HTMLElement>("input, button:not(:disabled)")?.focus();
+    else root.querySelector<HTMLInputElement>(".admin-list-toolbar-input input")?.focus();
   }
   async function load(current: ServicesRoute) {
     const id = ++request;
@@ -158,6 +174,10 @@
     const restore = () => {
       route = readServicesRoute(window.location.search);
       searchText = route.q;
+      view =
+        new URLSearchParams(window.location.search).get("services_view") === "table"
+          ? "table"
+          : "cards";
     };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
@@ -178,15 +198,24 @@
     {total}
     totalLabel={at("services_count")}
     columns={2}
+    class="customer-toolbar"
     onsubmit={() => navigate({ q: searchText.trim(), page: 0 })}
   >
+    {#snippet leading()}<CustomerNavigation
+        {at}
+        section="services"
+        {view}
+        onchange={changeView}
+      />{/snippet}
     {#snippet search()}<Input
         bind:value={searchText}
         maxlength={200}
         aria-label={at("console_search")}
         placeholder={at("console_search")}
       />{/snippet}
-    {#snippet searchActions()}<AdminButton type="submit">{at("search")}</AdminButton>{/snippet}
+    {#snippet searchActions()}<AdminButton type="submit" variant="ghost" aria-label={at("search")}
+        ><Search size={16} /></AdminButton
+      >{/snippet}
     {#snippet filters()}
       <AdminField label={at("status")}
         ><AdminSelect
@@ -205,11 +234,17 @@
         /></AdminField
       >
     {/snippet}
-    {#snippet actions()}<AdminButton disabled={loading} onclick={() => load(route)}
-        >{at("refresh")}</AdminButton
-      >{/snippet}
+    {#snippet actions()}
+      <AdminButton
+        size="icon"
+        disabled={loading}
+        aria-label={at("refresh")}
+        title={at("refresh")}
+        onclick={() => load(route)}><RefreshCw size={16} /></AdminButton
+      >
+    {/snippet}
   </AdminListToolbar>
-  <p class="admin-muted">{at("console_services_scope")}</p>
+
   {#if route.userId}<p>
       {at("console_customer_filter", { id: route.userId })}
       <AdminButton size="sm" onclick={() => navigate({ userId: "", page: 0 })}
@@ -228,71 +263,76 @@
       >{at("console_no_services")}</AdminEmptyState
     >
   {:else if rows.length}
-    <AdminTable
-      ><thead
-        ><tr
-          >{#each ["console_customer", "services_name", "status", "services_used", "services_expires", "services_exit_ip"] as key}<th
-              >{at(key)}</th
-            >{/each}</tr
-        ></thead
-      >
-      <tbody
-        >{#each rows as row (row.service.id)}
-          <tr data-service-id={row.service.id}>
-            <td data-label={at("console_customer")}
-              >{#if row.customer.user_id === null}
-                {at("services_history_title")}
-              {:else}<AdminEntityLink
-                  label={customerLabel(row.customer)}
-                  onclick={() => onOpenUserCard(row.customer.user_id)}
-                />{/if}</td
-            >
-            <td data-label={at("services_name")}
-              ><AdminEntityLink
-                kind="code"
-                label={row.service.name}
-                onclick={() => openDetail(row.service.id)}
-              /></td
-            >
-            <td data-label={at("status")}
-              ><AdminBadge
-                variant={serviceDisplayStatus(row.service) === "active" ? "success" : "muted"}
-                >{at(`services_status_${serviceDisplayStatus(row.service)}`)}</AdminBadge
+    {#if view === "cards"}
+      <ServiceCards {at} {rows} {onOpenUserCard} {openDetail} />
+    {:else}
+      <AdminTable
+        ><thead
+          ><tr
+            >{#each ["console_customer", "services_name", "status", "services_used", "services_expires", "services_exit_ip"] as key}<th
+                >{at(key)}</th
+              >{/each}</tr
+          ></thead
+        >
+        <tbody
+          >{#each rows as row (row.service.id)}
+            <tr data-service-id={row.service.id}>
+              <td data-label={at("console_customer")}
+                >{#if row.customer.user_id === null}
+                  {at("services_history_title")}
+                {:else}<AdminEntityLink
+                    label={customerLabel(row.customer)}
+                    onclick={() => onOpenUserCard(row.customer.user_id)}
+                  />{/if}</td
               >
-              {#if row.service.sync_error}<small>{at("console_filter_sync_error")}</small
-                >{:else if row.service.sync_pending}<small>{at("services_sync_pending")}</small
-                >{/if}
-              {#if row.service.usage_error}<small
-                  >{at(
-                    row.service.last_usage_sync_at
-                      ? "services_usage_stale"
-                      : "services_usage_unconfirmed"
-                  )}</small
-                >{/if}
-            </td>
-            <td data-label={at("services_used")}
-              >{row.service.last_usage_sync_at
-                ? serviceBytes(row.service.used_bytes)
-                : at("console_unknown")} / {serviceBytes(row.service.quota_bytes)}<small
-                >{at("services_last_sync")}: {row.service.last_usage_sync_at
-                  ? serviceDate(row.service.last_usage_sync_at)
-                  : at("services_never_synced")}</small
-              ></td
-            >
-            <td data-label={at("services_expires")}>{serviceDate(row.service.expires_at)}</td>
-            <td data-label={at("services_exit_ip")}
-              >{row.service.exit_ip || "—"}{#if row.service.exit_ip}<small
-                  >{at(
-                    row.service.exit_verified ? "services_verified" : "services_unverified"
-                  )}</small
-                >{/if}</td
-            >
-          </tr>
-        {/each}</tbody
-      >
-    </AdminTable>
+              <td data-label={at("services_name")}
+                ><AdminEntityLink
+                  kind="code"
+                  label={row.service.name}
+                  onclick={() => openDetail(row.service.id)}
+                /></td
+              >
+              <td data-label={at("status")}
+                ><AdminBadge
+                  variant={serviceDisplayStatus(row.service) === "active" ? "success" : "muted"}
+                  >{at(`services_status_${serviceDisplayStatus(row.service)}`)}</AdminBadge
+                >
+                {#if row.service.sync_error}<small>{at("console_filter_sync_error")}</small
+                  >{:else if row.service.sync_pending}<small>{at("services_sync_pending")}</small
+                  >{/if}
+                {#if row.service.usage_error}<small
+                    >{at(
+                      row.service.last_usage_sync_at
+                        ? "services_usage_stale"
+                        : "services_usage_unconfirmed"
+                    )}</small
+                  >{/if}
+              </td>
+              <td data-label={at("services_used")}
+                >{row.service.last_usage_sync_at
+                  ? serviceBytes(row.service.used_bytes)
+                  : at("console_unknown")} / {serviceBytes(row.service.quota_bytes)}<small
+                  >{at("services_last_sync")}: {row.service.last_usage_sync_at
+                    ? serviceDate(row.service.last_usage_sync_at)
+                    : at("services_never_synced")}</small
+                ></td
+              >
+              <td data-label={at("services_expires")}>{serviceDate(row.service.expires_at)}</td>
+              <td data-label={at("services_exit_ip")}
+                >{row.service.exit_ip || "—"}{#if row.service.exit_ip}<small
+                    >{at(
+                      row.service.exit_verified ? "services_verified" : "services_unverified"
+                    )}</small
+                  >{/if}</td
+              >
+            </tr>
+          {/each}</tbody
+        >
+      </AdminTable>
+    {/if}
   {/if}
   {#if observedAt}<small>{at("console_observed_at")}: {serviceDate(observedAt)}</small>{/if}
+  <p class="admin-muted">{at("console_services_scope")}</p>
   {#if total !== undefined}<AdminPagination
       page={route.page}
       pageCount={Math.ceil(total / 25)}
@@ -321,11 +361,13 @@
 <style>
   .console-services {
     display: grid;
-    gap: 16px;
+    gap: 20px;
     min-width: 0;
   }
   p {
     margin: 0;
+    font-size: 13px;
+    overflow-wrap: anywhere;
   }
   small {
     display: block;

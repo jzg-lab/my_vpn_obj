@@ -10,6 +10,7 @@
     secondary?: string;
     /** Monospace id line, e.g. `PT-104` or `#710024`. */
     idText?: string;
+    compact?: boolean;
     kind?: EntityKind;
     /** Avatar initials for people; ignored for record kinds. */
     initials?: string;
@@ -24,6 +25,7 @@
     label,
     secondary = "",
     idText = "",
+    compact = false,
     kind = "user",
     initials = "",
     avatarUrl = "",
@@ -42,23 +44,23 @@
      opened, so a partner, a client, a payment and a payout all look and behave
      the same wherever they are mentioned. -->
 {#snippet body()}
-  <span class="admin-entity-link-figure" aria-hidden="true">
-    {#if isPerson}
-      {#if avatarUrl}
-        <img src={avatarUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />
+  {#if !compact}<span class="admin-entity-link-figure" aria-hidden="true">
+      {#if isPerson}
+        {#if avatarUrl}
+          <img src={avatarUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />
+        {:else}
+          <span>{fallbackInitials}</span>
+        {/if}
+      {:else if kind === "node"}
+        <Server size={15} />
+      {:else if kind === "payment"}
+        <CreditCard size={15} />
+      {:else if kind === "withdrawal"}
+        <WalletCards size={15} />
       {:else}
-        <span>{fallbackInitials}</span>
+        <FileText size={15} />
       {/if}
-    {:else if kind === "node"}
-      <Server size={15} />
-    {:else if kind === "payment"}
-      <CreditCard size={15} />
-    {:else if kind === "withdrawal"}
-      <WalletCards size={15} />
-    {:else}
-      <FileText size={15} />
-    {/if}
-  </span>
+    </span>{/if}
   <span class="admin-entity-link-text">
     <span class="admin-entity-link-label">{label}</span>
     {#if secondary || idText}

@@ -20,6 +20,8 @@
     type ResourceCatalog,
     type ResourcesRoute,
   } from "$lib/admin/consoleResources";
+  import ConsoleResourceTopology from "./nodes/ConsoleResourceTopology.svelte";
+  import { TriangleAlert, Search, RefreshCw } from "$components/ui/icons.js";
   import ResourcePermissions from "./nodes/ResourcePermissions.svelte";
   import ConsoleResourceCatalogStatus from "./nodes/ConsoleResourceCatalogStatus.svelte";
   import ConsoleResourceCatalogTable from "./nodes/ConsoleResourceCatalogTable.svelte";
@@ -58,7 +60,24 @@
   );
   let loading = $state(true);
   let failed = $state(false);
-  let table = $state(false);
+  function readView() {
+    const current =
+      typeof window === "undefined"
+        ? null
+        : new URLSearchParams(window.location.search).get("resources_view");
+    return current === "cards" || current === "table" ? current : "graph";
+  }
+  let view = $state<"graph" | "cards" | "table">(readView());
+  function switchView(next: "graph" | "cards" | "table") {
+    view = next;
+    const url = new URL(window.location.href);
+    if (next === "graph") url.searchParams.delete("resources_view");
+    else url.searchParams.set("resources_view", next);
+    window.history.replaceState(window.history.state, "", url);
+    currentUrl = url.href;
+  }
+  const table = $derived(view === "table");
+  let statusFilter = $state("all");
   let createKind = $state<"group" | "host" | null>(null);
   let removingGroup = $state(false);
   function editGroup(id: string, remove = false) {
@@ -91,7 +110,25 @@
   let content: HTMLElement | undefined;
   let request = 0;
   let controller: AbortController | null = null;
-  const rows = $derived(catalog ? filterCatalogResources(catalog, route) : []);
+  const rows = $derived(
+    catalog
+      ? filterCatalogResources(catalog, route).filter((row) =>
+          statusFilter === "all"
+            ? true
+            : statusFilter === "unknown"
+              ? row.is_disabled === null
+              : statusFilter === "disabled"
+                ? row.is_disabled === true
+                : row.is_disabled === false
+        )
+      : []
+  );
+  const statusItems = $derived([
+    { value: "all", label: at("console_status_all") },
+    { value: "enabled", label: at("console_rel_enabled") },
+    { value: "disabled", label: at("console_rel_disabled") },
+    { value: "unknown", label: at("console_rel_state_unknown") },
+  ]);
   const resource = $derived(
     catalog
       ? catalogResources(catalog, route.kind).find((item) => item.id === route.resourceId)
@@ -109,7 +146,7 @@
     if (refresh) await load();
     await tick();
     const trigger = content?.querySelector<HTMLButtonElement>(
-      `[data-resource-id="${CSS.escape(id)}"] button`
+      `[data-resource-id="${CSS.escape(id)}"] button:not(.group-name)`
     );
     (trigger ?? content?.querySelector<HTMLInputElement>("input"))?.focus();
   }
@@ -145,6 +182,7 @@
     void load();
     const restore = () => {
       editingGroup = "";
+      view = readView();
       route = readResourcesRoute(window.location.search);
       query = route.query;
       currentUrl = window.location.href;
@@ -164,9 +202,46 @@
   aria-label={at("console_catalog_title")}
   aria-busy={loading}
 >
-  <p>{at("console_catalog_scope")}</p>
+  <div class="catalog-views">
+    <div class="console-segments" role="group" aria-label={at("console_catalog_kind")}>
+      <AdminButton
+        aria-pressed={route.kind === "group"}
+        onclick={() => navigate({ kind: "group", resourceId: "" })}
+        >{at("console_nodes_groups")}</AdminButton
+      >
+      <AdminButton
+        aria-pressed={route.kind === "host"}
+        onclick={() => navigate({ kind: "host", resourceId: "" })}
+        >{at("console_routes")}</AdminButton
+      >
+    </div>
+    {#if catalog}
+      <div
+        class="catalog-views console-segments"
+        role="group"
+        aria-label={at("console_catalog_view")}
+      >
+        {#if route.kind === "group"}<AdminButton
+            size="sm"
+            aria-pressed={view === "graph"}
+            onclick={() => switchView("graph")}>{at("console_topology_view")}</AdminButton
+          >{/if}
+        <AdminButton
+          size="sm"
+          aria-pressed={view === "cards" || (!table && route.kind === "host")}
+          onclick={() => switchView("cards")}>{at("console_catalog_view_cards")}</AdminButton
+        >
+        <AdminButton size="sm" aria-pressed={table} onclick={() => switchView("table")}
+          >{at("console_nodes_view_table")}</AdminButton
+        >
+      </div>
+    {/if}
+    <a href={resourceOperationsUrl(currentUrl, routePrefix).href} onclick={navigateConsoleLink}
+      >{at("resource_ops_title")}</a
+    >
+  </div>
   <AdminListToolbar
-    compact
+    class="resource-toolbar"
     columns={1}
     total={catalog && !failed ? rows.length : undefined}
     totalLabel={at("console_catalog_known_count")}
@@ -178,21 +253,25 @@
         aria-label={at("console_catalog_search")}
         placeholder={at("console_catalog_search")}
       />{/snippet}
-    {#snippet searchActions()}<AdminButton type="submit">{at("search")}</AdminButton>{/snippet}
-    {#snippet filters()}<AdminField label={at("console_catalog_kind")}
+    {#snippet searchActions()}<AdminButton variant="ghost" type="submit" aria-label={at("search")}
+        ><Search size={16} /></AdminButton
+      >{/snippet}
+    {#snippet filters()}<AdminField label={at("status")}
         ><AdminSelect
-          wrapLabels
-          value={route.kind}
-          ariaLabel={at("console_catalog_kind")}
-          items={[
-            { value: "group", label: at("console_nodes_groups") },
-            { value: "host", label: at("console_nodes_hosts") },
-          ]}
-          onValueChange={(kind) =>
-            navigate({ kind: kind === "host" ? "host" : "group", resourceId: "" })}
+          value={statusFilter}
+          ariaLabel={at("status")}
+          items={statusItems}
+          onValueChange={(value) => (statusFilter = value)}
         /></AdminField
       >{/snippet}
-    {#snippet actions()}<AdminButton disabled={loading} onclick={load}>{at("refresh")}</AdminButton>
+    {#snippet actions()}<AdminButton
+        variant="ghost"
+        size="icon"
+        disabled={loading}
+        onclick={load}
+        aria-label={at("refresh")}
+        title={at("refresh")}><RefreshCw size={16} /></AdminButton
+      >
       <AdminButton
         onclick={(event) => {
           createTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
@@ -201,6 +280,7 @@
         }}>{at("protocol_publish")}</AdminButton
       >
       <AdminButton
+        variant="primary"
         onclick={(event) => {
           createTrigger = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
           createKind = route.kind;
@@ -212,22 +292,22 @@
         )}</AdminButton
       >{/snippet}
   </AdminListToolbar>
-  <a href={resourceOperationsUrl(currentUrl, routePrefix).href} onclick={navigateConsoleLink}
-    >{at("resource_ops_title")}</a
-  >
+
   {#if loading && !catalog}<p role="status">{at("loading")}</p>
   {:else if failed}<p role="alert">{at("console_catalog_load_failed")}</p>
   {:else if catalog}
-    <ResourcePermissions {at} {catalog} />
-    <div class="catalog-views" role="group" aria-label={at("console_catalog_view")}>
-      <AdminButton size="sm" aria-pressed={!table} onclick={() => (table = false)}
-        >{at("console_catalog_view_cards")}</AdminButton
-      >
-      <AdminButton size="sm" aria-pressed={table} onclick={() => (table = true)}
-        >{at("console_nodes_view_table")}</AdminButton
-      >
-    </div>
-    {#if rows.length}{#if table}<ConsoleResourceCatalogTable
+    {#if rows.length}{#if view === "graph" && route.kind === "group"}
+        <ConsoleResourceTopology
+          {at}
+          {catalog}
+          {currentUrl}
+          {routePrefix}
+          {plans}
+          groups={rows}
+          onOpen={(resourceId) => navigate({ resourceId })}
+          onEditGroup={editGroup}
+        />
+      {:else if table}<ConsoleResourceCatalogTable
           {plans}
           {currentUrl}
           {routePrefix}
@@ -255,11 +335,14 @@
             : "console_catalog_no_known_matches"
         )}</AdminEmptyState
       >{/if}
+    <p class="catalog-caution"><TriangleAlert size={18} />{at("console_group_caution")}</p>
+    <ResourcePermissions {at} {catalog} />
     {#if route.resourceId && !resource}<p role="alert">{at("console_catalog_not_found")}</p>
       <div>
         <AdminButton onclick={() => closeDetail()}>{at("console_catalog_back")}</AdminButton>
       </div>{/if}
   {/if}
+  <p class="admin-muted">{at("console_catalog_scope")}</p>
   {#if catalog}<ConsoleResourceCatalogStatus {catalog} {at} compact />{/if}
 </section>
 {#if resource && catalog && !createKind}{#key `${route.kind}:${resource.id}`}<ConsoleResourceDetail
@@ -302,7 +385,32 @@
     gap: 16px;
     min-width: 0;
   }
+  .catalog-views a {
+    margin-left: auto;
+    font-size: 13px;
+    color: var(--accent-readable);
+  }
+  .catalog-views :global(.admin-btn[aria-pressed="true"]) {
+    background: var(--panel);
+    border-color: var(--accent);
+    color: var(--accent-readable);
+  }
+  .catalog-caution {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px;
+    border-radius: 8px;
+    background: var(--warning-soft);
+    color: var(--warning-text);
+    border: 1px solid var(--warning-border);
+    font-size: 13px;
+  }
+  .catalog-caution :global(svg) {
+    flex-shrink: 0;
+  }
   .catalog-views {
+    align-items: center;
     display: flex;
     flex-wrap: wrap;
     gap: 8px;

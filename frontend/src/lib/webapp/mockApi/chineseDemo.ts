@@ -54,6 +54,17 @@ const names: Record<string, string> = {
   Петрова: "彼得罗娃",
 };
 const content: Record<string, string> = {
+  "HK Lite Line": "香港轻量专线",
+  "Tokyo Standard": "日本标准线路",
+  "Demo exit": "专用出口示例",
+  "Demo customer 01": "演示客户 01",
+  "Demo customer 02": "演示客户 02",
+  "Demo customer 03": "演示客户 03",
+  "Demo customer 04": "演示客户 04",
+  "Hong Kong Lite": "香港轻量专线",
+  "Japan Standard": "日本标准线路",
+  "US Home": "US 家宽线路",
+  "Dedicated exit demo": "专用出口示例",
   "Профиль подключения не импортируется на телефоне": "手机无法导入连接配置",
   "Вопрос по продлению подписки": "关于订阅续费的问题",
   "Нужна помощь с переносом профиля на другое устройство": "需要帮助把配置迁移到另一台设备",

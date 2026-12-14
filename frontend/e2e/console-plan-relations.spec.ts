@@ -17,12 +17,12 @@ for (const width of [1440, 390, 320]) {
     await page.goto(
       "/demo/runtime/admin/service-plans?mock=services&theme_preview=dark&relations_demo=1"
     );
-    const row = page.getByRole("row").filter({ hasText: "总流量演示套餐" });
+    const row = page.locator("[data-plan-card]").filter({ hasText: "总流量演示套餐" });
     const shared = row.getByRole("link", { name: /Shared HK/ });
     const node = row.getByRole("link", { name: /HK inventory node/ });
     await expect(shared).toContainText("00000001");
     await expect(node).toBeVisible();
-    const dedicated = page.getByRole("row").filter({ hasText: "专用出口演示套餐" });
+    const dedicated = page.locator("[data-plan-card]").filter({ hasText: "专用出口演示套餐" });
     await expect(dedicated).toContainText("demo");
     await expect(dedicated.getByRole("link")).toHaveCount(0);
     await capture("service-plans");
@@ -33,6 +33,7 @@ for (const width of [1440, 390, 320]) {
     await capture("group-detail");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: "关系卡片" }).click();
     const groups = page.locator("[data-resource-card]");
     await expect(groups).toHaveCount(2);
     await expect(groups.last()).toContainText("未关联当前模板");

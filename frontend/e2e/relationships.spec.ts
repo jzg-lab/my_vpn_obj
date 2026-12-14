@@ -25,7 +25,10 @@ for (const width of [1440, 390]) {
     await dialog.locator(".row button").first().click();
     await expect(dialog).toContainText("查看模板");
     await dialog.getByRole("link", { name: /查看模板/ }).click();
-    await expect(page.locator(".service-plans tbody tr")).toHaveCount(1);
+    const templates = page.locator(".service-plans");
+    await expect(templates.locator(".plan-card")).toHaveCount(1);
+    await templates.getByRole("button", { name: "列表", exact: true }).click();
+    await expect(templates.locator("tbody tr")).toHaveCount(1);
     await page.locator('[data-links-for="plan"]').first().click();
     await dialog
       .getByRole("link", { name: /查看出口/ })

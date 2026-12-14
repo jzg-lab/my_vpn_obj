@@ -79,6 +79,7 @@
 
 <div
   class="phone-screen"
+  class:service-theme={servicesVisible}
   class:home-screen={screen === "home"}
   style="position:relative;isolation:isolate"
 >
@@ -86,7 +87,7 @@
   {#if screen === "install" || screen === "invite" || screen === "partner" || screen === "devices" || screen === "support" || screen === "settings" || screen === "notifications" || screen === "payment-history" || screen === "security" || screen === "status"}
     <header class="app-header accent-title">
       <div class="brand-row">
-        <BrandMark {brand} />
+        <BrandMark {brand} independent={servicesVisible} />
         <strong>{brandTitle}</strong>
       </div>
     </header>

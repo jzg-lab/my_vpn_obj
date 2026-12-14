@@ -16,7 +16,7 @@ const label = (key: string) => {
   return value;
 };
 const baseUrl =
-  "/demo/runtime/admin/dedicated-exits?section=dedicated-exits&mock=services&theme_preview=dark&nodes_q=HK&users_q=910002";
+  "/demo/runtime/admin/dedicated-exits?exits_view=table&section=dedicated-exits&mock=services&theme_preview=dark&nodes_q=HK&users_q=910002";
 const customerId = consoleNodeServiceFixture.customer?.minishop_id;
 if (!customerId) throw new Error("The shared customer fixture requires a minishop ID.");
 const currentService: components["schemas"]["ConsoleServiceDetailOut"] = {

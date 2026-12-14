@@ -18,6 +18,7 @@ import {
   consoleResourceDraftPreviewFixture,
   consoleResourcePreviewFixture,
 } from "./consoleResourcePreview";
+import { visualCatalog } from "./visualNodes";
 import { initialDraft } from "../../../admin/sections/nodes/resourceDraftPreview";
 
 const operations = new Map<string, ResourceOperation>();
@@ -260,7 +261,14 @@ export function consoleResourceOperationsDemoResponse(path: string, options: Req
   if (route === "/admin/console/resources/catalog" && method === "GET")
     return url.search
       ? error("invalid_resource_catalog_query", 400)
-      : { ok: true, ...consoleResourceCatalogFixture(), execution_available: true };
+      : {
+          ok: true,
+          ...(typeof window !== "undefined" &&
+          new URLSearchParams(window.location.search).get("visual_demo") === "1"
+            ? visualCatalog(consoleResourceCatalogFixture())
+            : consoleResourceCatalogFixture()),
+          execution_available: true,
+        };
   if (previewRequest && method === "POST") {
     const revalidate = route.endsWith("/revalidate");
     if (

@@ -16,10 +16,7 @@ for (const width of [1440, 390]) {
     }
     if (width < 800) await page.getByRole("button", { name: "Меню", exact: true }).click();
     await page.locator('[data-admin-section="users"]').click();
-    const account =
-      width < 800
-        ? page.locator(".admin-user-mobile-card").first()
-        : page.locator("tr[data-user-id]").first();
+    const account = page.locator(".customer-card footer button").first();
     await expect(account).toBeVisible();
     await account.click();
     const services = page.getByRole("region", { name: "Независимые услуги" });

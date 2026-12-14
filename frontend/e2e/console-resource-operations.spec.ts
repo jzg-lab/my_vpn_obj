@@ -131,6 +131,8 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         await expect(root).toHaveAttribute("aria-busy", "false");
         await expect(root.locator("[data-resource-id]")).toHaveCount(2);
         await expect(root).toContainText(fixture.longName);
+        await expect(root.locator(".resource-topology")).toBeVisible();
+        await button(root, "console_catalog_view_cards").click();
         await expect(root.locator("[data-resource-card]")).toHaveCount(2);
         await expect(root.locator(".catalog-status details")).not.toHaveAttribute("open", "");
         await button(root, "console_nodes_view_table").click();
@@ -167,14 +169,8 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         await expect(detail).toBeVisible();
         await button(detail, "close").click();
         await expect(trigger).toBeFocused();
-        await choose(
-          page,
-          root,
-          label("console_catalog_kind"),
-          label("console_nodes_hosts"),
-          info,
-          true
-        );
+        await button(root, "console_routes").click();
+        await expect(button(root, "console_routes")).toHaveAttribute("aria-pressed", "true");
         await root.locator("[data-resource-id] button").first().click();
         detail = dialog(page, "console_catalog_detail");
         await expect(detail).toContainText("hk.example.test");
@@ -311,6 +307,7 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         await expect(root).toHaveAttribute("aria-busy", "false");
         const groupId = fixture.catalog.groups[1].id;
         if (!groupId) throw new Error("The deletion fixture needs a node group UUID");
+        await button(root, "console_catalog_view_cards").click();
         await root.locator(`[data-delete-group="${groupId}"]`).click();
         const target = dialog(page, "resource_ops_action_group_delete");
         await expect(target.locator(".resource-draft")).toHaveAttribute("aria-busy", "false");

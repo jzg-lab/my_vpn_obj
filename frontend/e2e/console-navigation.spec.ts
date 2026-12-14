@@ -31,21 +31,25 @@ for (const width of [1440, 390]) {
       const sidebar = page.locator(".admin-sidebar");
       const groups = sidebar.locator("[data-admin-nav-group]");
       await expect(groups.first()).toBeVisible();
-      expect(await groups.count()).toBeGreaterThanOrEqual(7);
+      expect(await groups.count()).toBeGreaterThanOrEqual(5);
+      await expect(sidebar.locator('[data-admin-section="console-overview"]')).toBeVisible();
       for (const group of await groups.all()) {
-        await expect(group).toHaveAttribute("aria-expanded", "true");
+        await expect(group).toHaveAttribute("aria-expanded", "false");
         const id = await group.getAttribute("aria-controls");
-        await expect(sidebar.locator(`nav[id="${id}"]`)).toBeVisible();
+        await expect(sidebar.locator(`nav[id="${id}"]`)).toBeHidden();
       }
       const nodes = sidebar.locator('[data-admin-nav-group="nodes"]');
       const customers = sidebar.locator('[data-admin-nav-group="customers"]');
+      await customers.click();
+      await expect(customers).toHaveAttribute("aria-expanded", "true");
+      await nodes.click();
       const nodePage = sidebar.getByRole("button", {
         name: copy.admin_console_nodes,
         exact: true,
       });
       await expect(nodePage).toHaveCount(1);
       await expect(nodes).toHaveAccessibleName(
-        copy.admin_nav_group_collapse.replace("{group}", copy.admin_console_nodes)
+        copy.admin_nav_group_collapse.replace("{group}", copy.admin_console_inventory)
       );
       await nodePage.click();
       await expect(page).toHaveURL(/\/admin\/nodes\?/);
@@ -58,7 +62,7 @@ for (const width of [1440, 390]) {
       await expect(nodes).toBeFocused();
       await expect(nodePage).toBeHidden();
       await expect(nodes).toHaveAccessibleName(
-        copy.admin_nav_group_expand.replace("{group}", copy.admin_console_nodes)
+        copy.admin_nav_group_expand.replace("{group}", copy.admin_console_inventory)
       );
       await page.keyboard.press("Tab");
       await expect(sidebar.locator('[data-admin-nav-group="operations"]')).toBeFocused();
@@ -74,12 +78,13 @@ for (const width of [1440, 390]) {
       await page.goBack();
       await expect(page).toHaveURL(/\/admin\/users\?/);
       await openSidebar(page, width);
-      await expect(customers).toHaveAttribute("aria-expanded", "true");
+      await expect(customers).toHaveAttribute("aria-expanded", "false");
       await expect(sidebar.locator('[data-admin-section="users"]')).toHaveAttribute(
         "aria-current",
         "page"
       );
       await expect(nodes).toHaveAttribute("aria-expanded", "false");
+      await customers.click();
       await customers.focus();
       await customers.press("Space");
       await expect(customers).toHaveAttribute("aria-expanded", "false");
@@ -114,7 +119,10 @@ for (const width of [1440, 390]) {
       await openSidebar(page, width);
       await expect(nodePage).toHaveAttribute("aria-current", "page");
       for (const group of await groups.all())
-        await expect(group).toHaveAttribute("aria-expanded", "true");
+        await expect(group).toHaveAttribute(
+          "aria-expanded",
+          (await group.getAttribute("data-admin-nav-group")) === "nodes" ? "true" : "false"
+        );
       await expect(page.locator(".console-nodes")).toHaveAttribute("aria-busy", "false");
       await page.screenshot({
         path: testInfo.outputPath(`navigation-expanded-${width}-${language}.png`),
@@ -175,8 +183,8 @@ for (const width of [1440, 390]) {
     await openSidebar(page, width);
     const group = page.locator('[data-admin-nav-group="sample-tools"]');
     const item = page.locator('[data-admin-section="sample-report"]');
-    await expect(group).toHaveAttribute("aria-expanded", "true");
-    await group.click();
+    await expect(group).toHaveAttribute("aria-expanded", "false");
+    await group.focus();
     await expect(item).toBeHidden();
     await group.press("Space");
     await expect(item).toBeVisible();

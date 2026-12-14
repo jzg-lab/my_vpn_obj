@@ -9090,6 +9090,20 @@
             ],
             "title": "Latest Usage Sync At"
           },
+          "nearest_expiry": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "有效及额度耗尽服务中最早的到期时间。",
+            "title": "Nearest Expiry"
+          },
           "observed_at": {
             "description": "本次本地聚合读取的 UTC 时间，复用客户列表缓存时保留原值。成功时间戳表示已持久化的历史证据，不代表即时远端读取或客户活跃；空值表示本账号统计范围内无成功观测。",
             "format": "date-time",
@@ -9181,6 +9195,15 @@
             "minimum": 0,
             "title": "Total",
             "type": "integer"
+          },
+          "usage_preview": {
+            "description": "按剩余额度升序显示最多两份可比较的服务，每份独立计量，同名服务按 ID 区分。",
+            "items": {
+              "$ref": "#/components/schemas/ConsoleUsagePreviewOut"
+            },
+            "maxItems": 2,
+            "title": "Usage Preview",
+            "type": "array"
           },
           "usage_unobserved": {
             "description": "本地尚无成功用量采样记录的服务数。",
@@ -14561,6 +14584,51 @@
           "availability"
         ],
         "title": "ConsoleUsageMetric",
+        "type": "object"
+      },
+      "ConsoleUsagePreviewOut": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quota_bytes": {
+            "exclusiveMinimum": 0,
+            "title": "Quota Bytes",
+            "type": "integer"
+          },
+          "traffic_rule": {
+            "enum": [
+              "total",
+              "monthly"
+            ],
+            "title": "Traffic Rule",
+            "type": "string"
+          },
+          "used_bytes": {
+            "minimum": 0,
+            "title": "Used Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "traffic_rule",
+          "used_bytes",
+          "quota_bytes",
+          "expires_at"
+        ],
+        "title": "ConsoleUsagePreviewOut",
         "type": "object"
       },
       "CreateTicketPayload": {

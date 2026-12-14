@@ -286,6 +286,7 @@ for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await installConsoleApi(page, "normal", language);
       await page.goto(url("services"));
+      await page.locator(".console-services .admin-view-switch button").last().click();
       const section = page.locator(".console-services");
       await expect(section.locator("tbody tr")).toHaveCount(25);
       await expect(section.locator(".admin-list-toolbar-summary strong")).toHaveText("26");
@@ -381,6 +382,7 @@ for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await installConsoleApi(page, "normal", language);
       await page.goto(url("services"));
+      await page.locator(".console-services .admin-view-switch button").last().click();
       await page
         .locator(".console-services tbody tr")
         .first()

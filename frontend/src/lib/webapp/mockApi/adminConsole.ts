@@ -1,6 +1,8 @@
 import type { components } from "$lib/api/openapi.generated";
 import type { DedicatedExit, ServicePlan, UserService } from "$lib/admin/servicePlans";
 import { consoleNodeDetailFixture, consoleNodeFixture } from "$lib/admin/consoleNodesFixtures";
+import { visualNodeResponse } from "./visualNodes";
+import { demoAccounts } from "./visualServices";
 import { demoAdminUserById } from "./users";
 
 type Schema = components["schemas"];
@@ -56,6 +58,8 @@ export function withCustomerServiceSummaries(
       weekly_bytes: 0,
       remaining_bytes: null,
       remaining_plan: null,
+      nearest_expiry: null,
+      usage_preview: [],
       total: 0,
       by_status: {
         active: 0,
@@ -87,14 +91,31 @@ export function withCustomerServiceSummaries(
     if (!summary) continue;
     summary.total++;
     // The default demo has no Panel day samples.
-    summary.weekly_bytes = null;
+    summary.weekly_bytes = demoAccounts.get(service.user_id) ?? null;
     const status = banned.has(service.user_id) ? "account_banned" : service.status;
+    if (
+      (status === "active" || status === "exhausted") &&
+      (!summary.nearest_expiry ||
+        Date.parse(service.expires_at) < Date.parse(summary.nearest_expiry))
+    )
+      summary.nearest_expiry = service.expires_at;
     if (
       (status === "active" || status === "exhausted") &&
       service.last_usage_sync_at &&
       !service.usage_error &&
       !service.cycle_pending
     ) {
+      const { id, name, traffic_rule, used_bytes, quota_bytes, expires_at } = service;
+      summary.usage_preview = [
+        ...(summary.usage_preview ?? []),
+        { id, name, traffic_rule, used_bytes, quota_bytes, expires_at },
+      ]
+        .sort(
+          (a, b) =>
+            a.quota_bytes - a.used_bytes - (b.quota_bytes - b.used_bytes) ||
+            a.id.localeCompare(b.id)
+        )
+        .slice(0, 2);
       const remaining = Math.max(0, service.quota_bytes - service.used_bytes);
       if (summary.remaining_bytes === null || remaining < summary.remaining_bytes) {
         summary.remaining_bytes = remaining;
@@ -162,8 +183,8 @@ export function adminConsoleDemoResponse(url: URL, state: State): unknown {
       timezone: "Asia/Shanghai",
       refresh_mode: "read_only_local_records",
       customers: {
-        total: 1,
-        with_services: services.length ? 1 : 0,
+        total: demoAccounts.size || 1,
+        with_services: new Set(services.map((s) => s.user_id)).size,
         banned: 0,
         source: "business_accounts",
       },
@@ -184,6 +205,8 @@ export function adminConsoleDemoResponse(url: URL, state: State): unknown {
             s.connection_state === "ready" &&
             !s.sync_pending &&
             !s.sync_error &&
+            !s.usage_error &&
+            s.usage_total_bytes !== null &&
             !!s.last_usage_sync_at
         ),
       },
@@ -256,6 +279,10 @@ export function adminConsoleDemoResponse(url: URL, state: State): unknown {
     route.startsWith("/admin/console/nodes") &&
     new URLSearchParams(window.location.search).get("relations_demo") === "1"
   ) {
+    if (demoAccounts.size) {
+      const response = visualNodeResponse(route, url, page, pageSize);
+      if (response) return response;
+    }
     const node = consoleNodeFixture;
     if (route === `/admin/console/nodes/${node.id}`) {
       return { ok: true, ...consoleNodeDetailFixture, services: [] };

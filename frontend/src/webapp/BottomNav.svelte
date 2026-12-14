@@ -130,7 +130,7 @@
   aria-label={t("wa_navigation")}
 >
   <div class="rail-brand" aria-hidden="true">
-    <BrandMark {brand} />
+    <BrandMark {brand} independent={servicesVisible} />
     <strong>{brandTitle}</strong>
   </div>
   <button

@@ -32,11 +32,11 @@ for (const width of [1440, 390]) {
     await expect(cards.first()).toContainText("17 GiB");
     await expect(cards.first()).toContainText("Лимит исчерпан");
     await expect(cards.nth(1).locator("[data-service-remaining]")).toContainText("77 GiB");
-    await expect(cards.nth(1).locator("[data-service-remaining]")).toContainText(
+    await expect(cards.nth(1).locator("[data-service-confirmed]")).toContainText(
       "2026-10-22 12:00"
     );
     await expect(cards.nth(1)).toContainText(copy.wa_services_usage_stale);
-    await expect(cards.nth(1).locator("[data-service-usage]")).toHaveCount(0);
+    await expect(cards.nth(1).locator("[data-service-usage]")).toContainText("23 GiB");
     await expect(cards.nth(1)).toContainText("2026-10-22 12:00");
 
     await cards.nth(1).getByRole("button", { name: "Подробнее об услуге" }).click();
@@ -44,7 +44,7 @@ for (const width of [1440, 390]) {
     await expect(dialog).toContainText(copy.wa_services_usage_stale);
     await expect(dialog).toContainText("23 GiB / 100 GiB");
     await expect(dialog.locator("[data-service-remaining]")).toContainText("77 GiB");
-    await expect(dialog.locator("[data-service-remaining]")).toContainText("2026-10-22 12:00");
+    await expect(dialog.locator("[data-service-confirmed]")).toContainText("2026-10-22 12:00");
     await expect(dialog).toContainText("2026-10-22 12:00");
     await expect(dialog).toContainText("192.0.2.10");
     await expect(dialog).toContainText("Ожидает проверки");

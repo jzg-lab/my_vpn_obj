@@ -1,7 +1,7 @@
 <script lang="ts">
   import { getAdminServiceModel } from "$lib/admin/context";
   import { Input } from "$components/ui/index.js";
-  import { DollarSign, Sliders, X, UsersRound } from "$components/ui/icons.js";
+  import { DollarSign, Sliders, X, UsersRound, Search } from "$components/ui/icons.js";
   import Dialog from "$components/ui/dialog.svelte";
   import { Label } from "$components/ui/primitives.js";
   import {
@@ -19,11 +19,14 @@
   } from "$components/patterns/admin/index.js";
   import type { AdminUser } from "$lib/admin/stores/usersStore";
   import type { AdminBadgeVariant } from "$components/patterns/admin/types";
-  import UserMobileCard from "./UserMobileCard.svelte";
+  import CustomerNavigation from "../services/CustomerNavigation.svelte";
+  import CustomerCards from "./CustomerCards.svelte";
+  import UserCardsList from "./UserCardsList.svelte";
   import CustomerWeeklyUsage from "./CustomerWeeklyUsage.svelte";
   import CustomerServiceSummary from "./CustomerServiceSummary.svelte";
 
   const serviceModel = getAdminServiceModel();
+  let customerView = $state<"cards" | "table">("cards");
 
   type TranslateFn = (key: string, params?: Record<string, unknown>, fallback?: string) => string;
   type SelectOption = { value: string; label: string };
@@ -222,10 +225,26 @@
 
 <AdminListToolbar
   total={usersTotal}
-  totalLabel={at("total", {}, "Total")}
+  totalLabel={serviceModel.independent ? at("console_customer") : at("total", {}, "Total")}
   mobileFilterMode="dialog"
-  class="admin-users-toolbar"
+  class={serviceModel.independent ? "admin-users-toolbar customer-toolbar" : "admin-users-toolbar"}
 >
+  {#snippet leading()}{#if serviceModel.independent}<CustomerNavigation
+        {at}
+        section="users"
+        bind:view={customerView}
+      />{/if}{/snippet}
+  {#snippet metadata()}
+    {#if serviceModel.independent}
+      {#if weeklyColumn?.sort}<div class="weekly-mobile-sort" class:show={customerView === "cards"}>
+          <AdminSortHeader
+            label={at("console_weekly_usage")}
+            state={sortState(weeklyColumn.sort)}
+            title={sortTitle(weeklyColumn.sort)}
+            onclick={() => weeklyColumn && toggleUsersSortForColumn(weeklyColumn)}
+          />
+        </div>{/if}{/if}
+  {/snippet}
   {#snippet search()}
     <Input
       type="search"
@@ -238,12 +257,18 @@
   {/snippet}
   {#snippet searchActions()}
     <AdminButton
-      variant="primary"
+      variant={serviceModel.independent ? "ghost" : "primary"}
       class="admin-users-search-button"
+      aria-label={at("find", {}, "Find")}
       onclick={() => {
         usersStore.updateState({ usersPage: 0 });
         usersStore.loadUsers();
-      }}>{at("find", {}, "Find")}</AdminButton
+      }}
+      >{#if serviceModel.independent}<Search size={16} />{:else}{at(
+          "find",
+          {},
+          "Find"
+        )}{/if}</AdminButton
     >
   {/snippet}
   {#snippet mobileFilters()}
@@ -342,23 +367,6 @@
   </div>
 </Dialog>
 
-{#if serviceModel.independent}
-  <div class="customer-summary-scope">
-    {at("console_weekly_scope")}
-    <details>
-      <summary>{at("console_ops_chart_evidence")}</summary>{at("console_customers_scope")}
-    </details>
-  </div>
-  {#if weeklyColumn?.sort}<div class="weekly-mobile-sort">
-      <AdminSortHeader
-        label={at("console_weekly_usage")}
-        state={sortState(weeklyColumn.sort)}
-        title={sortTitle(weeklyColumn.sort)}
-        onclick={() => weeklyColumn && toggleUsersSortForColumn(weeklyColumn)}
-      />
-    </div>{/if}
-{/if}
-
 <div
   class="admin-users-table-wrap"
   class:independent-services={serviceModel.independent}
@@ -378,6 +386,16 @@
     <AdminEmptyState tone="card"
       ><span class="admin-muted">{at("users_empty", {}, "No users found")}</span></AdminEmptyState
     >
+  {:else if serviceModel.independent && customerView === "cards"}
+    <CustomerCards
+      {at}
+      users={usersTable.rows}
+      {onOpenUserCard}
+      {userDisplayName}
+      {userSecondaryName}
+      {maximum}
+      onrefresh={() => usersStore.loadUsers()}
+    />
   {:else}
     <AdminTable class="admin-users-table">
       {#if serviceModel.independent}
@@ -535,30 +553,37 @@
     </AdminTable>
 
     <ul class="admin-users-mobile-list">
-      {#each usersTable.rows as user (user.user_id)}
-        <UserMobileCard
-          {at}
-          {user}
-          onopen={() => onOpenUserCard(user)}
-          {resolvedAvatarUrl}
-          {panelStatusBadge}
-          {userInitials}
-          {userDisplayName}
-          {userSecondaryName}
-          {premiumTrafficBadgeVariant}
-          {premiumTrafficBadgeText}
-          {maximum}
-          {rowPaymentsTotal}
-          {rowBalance}
-          {userBalanceEnabled}
-          {partnerBalanceEnabled}
-          {fmtDateShort}
-        />
-      {/each}
+      <UserCardsList
+        {at}
+        users={usersTable.rows}
+        onopen={onOpenUserCard}
+        {resolvedAvatarUrl}
+        {panelStatusBadge}
+        {userInitials}
+        {userDisplayName}
+        {userSecondaryName}
+        {premiumTrafficBadgeVariant}
+        {premiumTrafficBadgeText}
+        {maximum}
+        {rowPaymentsTotal}
+        {rowBalance}
+        {userBalanceEnabled}
+        {partnerBalanceEnabled}
+        {fmtDateShort}
+      />
     </ul>
   {/if}
 </div>
 
+{#if serviceModel.independent}
+  <div class="customer-summary-scope">
+    {at(customerView === "cards" ? "console_review_preview" : "console_weekly_scope")}
+    <details>
+      <summary>{at("console_ops_chart_evidence")}</summary>{at("console_weekly_detail")}
+      {at("console_customers_scope")}
+    </details>
+  </div>
+{/if}
 <AdminPagination
   page={usersPage}
   pageCount={usersPageCount}
@@ -578,6 +603,10 @@
 />
 
 <style>
+  .weekly-mobile-sort.show {
+    display: block;
+    font-size: 13px;
+  }
   .weekly-mobile-sort {
     display: none;
   }

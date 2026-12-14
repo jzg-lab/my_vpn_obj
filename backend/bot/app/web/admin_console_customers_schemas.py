@@ -8,6 +8,15 @@ from pydantic import Field
 from bot.app.web.http_contracts import HttpResponseModel
 
 
+class ConsoleUsagePreviewOut(HttpResponseModel):
+    id: str
+    name: str
+    traffic_rule: Literal["total", "monthly"]
+    used_bytes: int = Field(ge=0)
+    quota_bytes: int = Field(gt=0)
+    expires_at: datetime
+
+
 class ConsoleCustomerServicesOut(HttpResponseModel):
     total: int = Field(
         ge=0,
@@ -18,6 +27,14 @@ class ConsoleCustomerServicesOut(HttpResponseModel):
         default=None,
         ge=0,
         description="含今天的七个 UTC 自然日的面板观测合计。缺失、过期或不完整时为空。",
+    )
+    usage_preview: list[ConsoleUsagePreviewOut] = Field(
+        default_factory=list,
+        max_length=2,
+        description="按剩余额度升序显示最多两份可比较的服务，每份独立计量，同名服务按 ID 区分。",
+    )
+    nearest_expiry: datetime | None = Field(
+        default=None, description="有效及额度耗尽服务中最早的到期时间。"
     )
     remaining_plan: str | None = None
     remaining_bytes: int | None = Field(

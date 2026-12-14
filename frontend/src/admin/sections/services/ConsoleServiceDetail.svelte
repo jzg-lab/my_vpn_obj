@@ -71,6 +71,12 @@
         )
       );
       if (request === token) {
+        if (result.service.id !== id) {
+          row = null;
+          readAt = "";
+          failed = true;
+          return;
+        }
         row = result;
         readAt = new Date().toISOString();
       }

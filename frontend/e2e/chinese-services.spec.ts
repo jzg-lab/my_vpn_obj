@@ -88,11 +88,7 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole("dialog")).toContainText("确认连接停用后再手动回收");
     await page.keyboard.press("Escape");
     await page.goto(url("admin/users"));
-    await (
-      width < 800
-        ? page.locator(".admin-user-mobile-card").first()
-        : page.locator("tr[data-user-id]").first()
-    ).click();
+    await page.locator(".customer-card footer button").first().click();
     await expect(page.getByRole("region", { name: "独立服务", exact: true })).toBeVisible();
     await page.locator('[data-admin-action="request-user-delete"]').click();
     await expect(page.getByRole("dialog")).toContainText("独立服务和开通历史将保留");

@@ -16,7 +16,7 @@ for (const width of [1440, 390]) {
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto(adminUrl("service-plans"));
+    await page.goto(adminUrl("service-plans") + "&plans_view=table");
     await expect(page.getByRole("cell", { name: "Demo total", exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Новый тариф", exact: true }).click();
     const dialog = page.getByRole("dialog");
@@ -52,7 +52,7 @@ for (const width of [1440, 390]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto(adminUrl("service-plans"));
+    await page.goto(adminUrl("service-plans") + "&plans_view=table");
     await page.getByRole("button", { name: "Новый тариф", exact: true }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Название тарифа", { exact: true }).fill("Two squad plan");
@@ -147,7 +147,7 @@ for (const width of [1440, 390]) {
     page,
   }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
-    await page.goto(adminUrl("dedicated-exits"));
+    await page.goto(adminUrl("dedicated-exits") + "&exits_view=table");
     await expect(page.getByRole("cell", { name: /192\.0\.2\.10/ })).toBeVisible();
     await expect(page.getByRole("cell", { name: /Не проверен/ })).toBeVisible();
     await page.getByRole("button", { name: "Добавить выход", exact: true }).click();

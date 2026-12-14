@@ -32,3 +32,4 @@ export { default as AdminMetricChart } from "./AdminMetricChart.svelte";
 export { default as SupportInboxRow } from "./SupportInboxRow.svelte";
 export { default as SupportTicketHeader } from "./SupportTicketHeader.svelte";
 export { default as SupportUserContextPanel } from "./SupportUserContextPanel.svelte";
+export { default as AdminViewSwitch } from "./AdminViewSwitch.svelte";

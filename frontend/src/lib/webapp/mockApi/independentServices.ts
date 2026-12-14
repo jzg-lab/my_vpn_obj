@@ -9,6 +9,7 @@ import { adminConsoleDemoResponse, withCustomerServiceSummaries } from "./adminC
 import { createConsoleServiceOperationsDemo } from "./consoleServiceOperations";
 import { createExitReplacementDemo } from "./exitReplacement";
 import { consoleGlobalOperationsDemoResponse } from "./consoleGlobalOperations";
+import { demoAccounts, visualServiceData, resetVisualServices } from "./visualServices";
 import { demoAdminUserById } from "./users";
 
 const stamp = "2026-10-22T04:00:00Z";
@@ -137,6 +138,7 @@ export function seedIndependentServicesDemo(owner: number, empty = false) {
   consoleOperations = createConsoleServiceOperationsDemo();
   exitReplacement = createExitReplacementDemo();
   services.length = 0;
+  resetVisualServices();
   if (empty) return;
   const trustDemo = new URLSearchParams(window.location.search).has("trust_demo");
   for (let index = 0; index < 12; index++) {
@@ -186,9 +188,20 @@ export function seedIndependentServicesDemo(owner: number, empty = false) {
       replacement_order_id: null,
     });
   }
+  if (new URLSearchParams(window.location.search).get("visual_demo") === "1") {
+    services.splice(0, services.length, ...visualServiceData(owner, services[0]));
+  }
 }
 
-export function sortDemoWeeklyCustomers(users: DemoAdminUser[]): void {
+export function sortDemoWeeklyCustomers(users: DemoAdminUser[], ascending = false): void {
+  if (demoAccounts.size) {
+    users.sort(
+      (a, b) =>
+        ((demoAccounts.get(Number(a.user_id)) ?? 0) - (demoAccounts.get(Number(b.user_id)) ?? 0)) *
+        (ascending ? 1 : -1)
+    );
+    return;
+  }
   // The demo Panel has no daily observations. Only customers without services have a known zero.
   const owners = new Set(services.map((service) => service.user_id));
   users.sort(

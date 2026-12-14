@@ -772,7 +772,7 @@ for (const width of [1440, 390]) {
       const opener = page
         .locator(
           source === "users"
-            ? "tr[data-user-id]:visible, .admin-user-mobile-card:visible"
+            ? "tr[data-user-id]:visible, .admin-user-mobile-card:visible, .customer-card footer button:visible"
             : source === "logs"
               ? ".admin-logs-user-btn:visible"
               : ".admin-payments-user-btn:visible"

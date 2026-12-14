@@ -6,7 +6,9 @@ for (const width of [390, 1440]) {
   test(`plan lifecycle and quota review at ${width}px`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "zh-hans"));
-    await page.goto("/demo/runtime/admin/service-plans?mock=services&theme_preview=dark");
+    await page.goto(
+      "/demo/runtime/admin/service-plans?plans_view=table&mock=services&theme_preview=dark"
+    );
     const row = page.getByRole("row").filter({ hasText: "总流量演示套餐" });
     const dialog = page.getByRole("dialog");
     await row.getByRole("button", { name: "删除模板" }).click();
@@ -68,6 +70,7 @@ for (const width of [390, 1440]) {
       await page.goto(
         `/demo/runtime/admin/node-resources?mock=services&theme_preview=dark&resources_kind=${kind}`
       );
+      if (kind === "group") await page.getByRole("button", { name: "关系卡片" }).click();
       await page.locator("[data-resource-id] button").first().click();
       await page.getByRole("dialog").getByRole("button", { name: label, exact: true }).click();
       const dialog = page.getByRole("dialog", { name: label, exact: true });
@@ -94,6 +97,7 @@ for (const width of [390, 1440]) {
     const harness = await installResources(page, "zh-hans");
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`/demo/runtime/admin/node-resources?mock=services&resources_kind=group`);
+    await page.getByRole("button", { name: "关系卡片" }).click();
     await page.locator(`[data-delete-group="${harness.catalog.groups[1].id}"]`).click();
     const dialog = page.getByRole("dialog", { name: "删除节点组", exact: true });
     await expect(dialog.locator(".resource-preview-result")).toHaveCount(0);

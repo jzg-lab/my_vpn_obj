@@ -94,7 +94,9 @@ for (const width of [320, 390, 1440]) {
       await expect(unknown.locator("progress")).toHaveCount(0);
       await expect(unknown).toContainText(copy.wa_services_usage_missing);
       const old = cards.nth(1);
-      await expect(old.locator("[data-service-usage]")).toHaveCount(0);
+      await expect(old.locator("[data-service-usage]")).toHaveText("23 GiB");
+      await expect(old).toContainText(copy.wa_services_usage_amount_confirmed);
+      await expect(old.locator("[data-service-confirmed]")).toContainText("2026-10-22 12:00");
       await expect(old.locator("[data-service-remaining]")).toContainText("77 GiB");
       await expect(old).toContainText(copy.wa_services_usage_stale);
       await expect(old).toContainText("2026-10-22 12:00");

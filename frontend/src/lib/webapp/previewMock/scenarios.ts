@@ -5,7 +5,7 @@ import { readStoredDemoLanguage } from "../demoMockRuntime.js";
 import { currentDemoBalance } from "../mockApi/balance.js";
 import { checkoutAddons, DEV_MOCK, previewPeriodPlan } from "./devMock";
 import { INSTALL_GUIDES_CONFIG } from "./installGuidesConfig";
-import type { PreviewThemesCatalog } from "./types";
+import { applyPreviewThemeToCatalog } from "./previewTheme";
 import { applyPaymentProvidersDemo } from "./paymentProviders";
 import { applyTariffLimitsDemo } from "./tariffLimits.js";
 
@@ -238,26 +238,6 @@ function applyEmailOnlyAccountPatch({
   };
 }
 
-function applyPreviewThemeToCatalog(
-  catalog: PreviewThemesCatalog | null | undefined,
-  themeKey: string,
-  variant: string | null
-): void {
-  if (!catalog) return;
-  catalog.default_theme = themeKey;
-  for (const theme of catalog.themes || []) {
-    const isDefaultTheme = theme.key === themeKey;
-    theme.default = isDefaultTheme;
-    if (isDefaultTheme && variant && theme.variants?.[variant]) {
-      theme.active_variant = variant;
-      theme.tokens = {
-        ...(theme.tokens || {}),
-        ...(theme.variants[variant] || {}),
-      };
-    }
-  }
-}
-
 export function applyPreviewMock(kind: unknown): void {
   const mode = String(kind || "")
     .trim()
@@ -265,6 +245,13 @@ export function applyPreviewMock(kind: unknown): void {
 
   if (mode === "services" || mode === "services-empty") {
     DEV_MOCK.config.serviceModel = "independent";
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("visual_demo") === "1") {
+      const zh = (readStoredDemoLanguage() || params.get("default_language")) === "zh-hans";
+      DEV_MOCK.config.title = zh ? "我的 VPN" : "My VPN";
+      DEV_MOCK.config.logoUrl = "";
+      DEV_MOCK.data.user.first_name = zh ? "演示客户 01" : "Demo customer 01";
+    }
     seedIndependentServicesDemo(Number(DEV_MOCK.data.user.id), mode === "services-empty");
     return;
   }

@@ -8,11 +8,16 @@ import CustomerServiceSummary from "./CustomerServiceSummary.svelte";
 import UsersView from "./UsersView.svelte";
 
 const model = vi.hoisted(() => ({ independent: true }));
-vi.mock("$lib/admin/context", () => ({ getAdminServiceModel: () => model }));
+vi.mock("$lib/admin/context", () => ({
+  getAdminServiceModel: () => model,
+  getAdminApi: () => vi.fn(),
+  getUsersStore: () => ({ openedUser: null }),
+}));
 const at = (key: string, params?: Record<string, unknown>) =>
   key + (params ? JSON.stringify(params) : "");
 const summary: components["schemas"]["ConsoleCustomerServicesOut"] = {
   weekly_bytes: 1024,
+  nearest_expiry: null,
   remaining_plan: "HK",
   remaining_bytes: 100,
   total: 7,
@@ -140,12 +145,12 @@ describe("customer service summary", () => {
     expect(zero).not.toContain("data-service-alert");
     expect(zero).not.toContain("<details");
   });
-  it("renders the shared summary in actual desktop rows and mobile cards", () => {
+  it("renders the shared summary in selectable customer cards and mounts a preview", () => {
     const html = render(UsersView, { props: viewProps() }).body;
     expect(html.match(/data-customer-service-total="7"/g)).toHaveLength(2);
     expect(html).toContain('data-user-id="42"');
-    expect(html).toContain('data-mobile-user-id="42"');
-    expect(html).toContain("account banned");
+    expect(html).toContain('data-preview-user="42"');
+    expect(html).toContain("status_banned");
     expect(html).toContain("console_customers_scope");
     expect(html).not.toContain("users_col_payments_count");
   });

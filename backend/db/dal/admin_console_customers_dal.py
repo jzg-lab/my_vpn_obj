@@ -69,6 +69,8 @@ async def summaries_for_customers(
         service_query()
         .with_only_columns(
             UserService.user_id,
+            UserService.id.label("service_id"),
+            UserService.terms["traffic_rule"].as_string().label("traffic_rule"),
             UserService.terms["name"].as_string().label("name"),
             remaining.label("remaining"),
             func.row_number()
@@ -84,13 +86,29 @@ async def summaries_for_customers(
         )
         .subquery()
     )
+    # Join at most one ranking row per service so usage and status totals stay unchanged.
+    preview_fields = {
+        "id": ranked.c.service_id,
+        "name": ranked.c.name,
+        "traffic_rule": ranked.c.traffic_rule,
+        "used_bytes": UserService.used_bytes,
+        "quota_bytes": UserService.quota_bytes,
+        "expires_at": UserService.expires_at,
+    }
     statement = (
         service_query()
         .with_only_columns(
             UserService.user_id,
             func.count(UserService.id).label("total"),
-            func.max(ranked.c.name).label("remaining_plan"),
-            func.max(ranked.c.remaining).label("remaining_bytes"),
+            func.max(case((ranked.c.position == 1, ranked.c.remaining))).label("remaining_bytes"),
+            func.min(case((state.in_(("active", "exhausted")), UserService.expires_at))).label(
+                "nearest_expiry"
+            ),
+            *(
+                func.max(case((ranked.c.position == index, field))).label(f"preview_{index}_{key}")
+                for index in (1, 2)
+                for key, field in preview_fields.items()
+            ),
             weekly_bytes(now).label("weekly_bytes"),
             *(
                 func.count(UserService.id).filter(state == value).label(f"status_{value}")
@@ -112,7 +130,7 @@ async def summaries_for_customers(
             func.min(UserService.last_usage_sync_at).label("oldest_usage_sync_at"),
             func.max(UserService.last_usage_sync_at).label("latest_usage_sync_at"),
         )
-        .outerjoin(ranked, and_(ranked.c.user_id == UserService.user_id, ranked.c.position == 1))
+        .outerjoin(ranked, ranked.c.service_id == UserService.id)
         .where(UserService.user_id.in_(user_ids))
         .group_by(UserService.user_id)
     )
@@ -129,7 +147,18 @@ async def summaries_for_customers(
     }
     for row in rows:
         summaries[int(row["user_id"])] = {
-            "remaining_plan": row["remaining_plan"],
+            "usage_preview": [
+                {
+                    key: as_utc(row[f"preview_{index}_{key}"])
+                    if key == "expires_at"
+                    else row[f"preview_{index}_{key}"]
+                    for key in preview_fields
+                }
+                for index in (1, 2)
+                if row[f"preview_{index}_id"] is not None
+            ],
+            "nearest_expiry": as_utc(row["nearest_expiry"]) if row["nearest_expiry"] else None,
+            "remaining_plan": row["preview_1_name"],
             "remaining_bytes": max(0, row["remaining_bytes"])
             if row["remaining_bytes"] is not None
             else None,

@@ -22,7 +22,8 @@ for (const width of [1440, 390]) {
         const pending = cards.nth(1);
         await expect(pending).toContainText(copy.wa_services_next_pending);
         await expect(pending).toContainText(copy.wa_services_remaining_confirmed);
-        await expect(pending.locator("[data-service-remaining]")).toContainText("2026-10-22 12:00");
+        await expect(pending.locator("[data-service-remaining]")).toHaveText("77 GiB");
+        await expect(pending.locator("[data-service-confirmed]")).toContainText("2026-10-22 12:00");
         await expect(pending.locator("progress")).toHaveClass(/unconfirmed/);
         await expect(pending).not.toContainText(copy.wa_services_subscription_update);
         await pending.getByRole("button", { name: copy.wa_services_details, exact: true }).click();

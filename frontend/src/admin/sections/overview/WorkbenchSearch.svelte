@@ -48,6 +48,7 @@
 </script>
 
 <header class="overview-intro">
+  <h2>{at("console_overview")}</h2>
   <div class="lookup">
     <div class="scopes" role="group" aria-label={at("console_lookup_scope")}>
       {#each scopes as [key, label]}
@@ -114,8 +115,40 @@
     min-width: 0;
     gap: 10px;
   }
+  .overview-intro h2 {
+    display: none;
+    margin: 0;
+    font-size: 23px;
+    line-height: 1.28;
+    font-weight: 650;
+  }
+  @media (min-width: 1250px) {
+    .overview-intro h2 {
+      display: block;
+    }
+    .overview-intro {
+      background: var(--panel);
+      margin: 0 calc(-1 * var(--console-gutter)) 6px;
+      padding: 16px var(--console-gutter);
+      border-bottom: 1px solid var(--admin-border);
+    }
+    .lookup :global(.admin-list-toolbar) {
+      max-width: 440px;
+      margin-left: auto;
+    }
+    .lookup .scopes {
+      background: var(--panel-2);
+    }
+    .lookup .scopes :global(.admin-btn[aria-pressed="true"]) {
+      background: var(--admin-surface);
+      color: var(--accent-readable);
+    }
+    .overview-intro .lookup {
+      max-width: none;
+    }
+  }
   .overview-intro {
-    gap: 24px;
+    gap: 18px;
     justify-content: space-between;
   }
   .lookup {

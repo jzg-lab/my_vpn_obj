@@ -87,9 +87,13 @@ for (const width of [1440, 390, 320, 1024]) {
     await expect(page.getByRole("dialog")).toContainText("总流量演示套餐");
     await back();
     await item.getByRole("link", { name: "总流量演示套餐" }).click();
-    await expect(page.getByRole("row").filter({ hasText: "总流量演示套餐" })).toBeFocused();
+    await expect(
+      page.locator("[data-plan-card]").filter({ hasText: "总流量演示套餐" })
+    ).toBeFocused();
     await back();
     await home.getByRole("button", { name: /节点组.*成员/ }).click();
-    await expect(page.locator("[data-resource-card]").first()).toContainText("Shared HK");
+    await expect(page.locator(".resource-topology [data-resource-id]").first()).toContainText(
+      "Shared HK"
+    );
   });
 }

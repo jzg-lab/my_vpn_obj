@@ -1,6 +1,7 @@
 <script lang="ts">
   import { cn } from "../utils.js";
-  import { normalizeBrand } from "./browser.js";
+  import { ShieldCheck } from "$components/ui/icons.js";
+  import { DEFAULT_LOGO_URL, normalizeBrand } from "./browser.js";
 
   const LOGO_LOAD_TIMEOUT_MS = 10000;
 
@@ -12,6 +13,7 @@
     logoUrl?: string;
     size?: BrandMarkSize;
     animate?: boolean;
+    independent?: boolean;
     class?: string;
   };
 
@@ -20,6 +22,7 @@
     logoUrl = "",
     size = "sm",
     animate = false,
+    independent = false,
     class: className = "",
   }: Props = $props();
 
@@ -42,7 +45,14 @@
       logoUrl: logoUrl || brand?.logoUrl,
     })
   );
-  const normalizedLogoUrl = $derived(normalizedBrand.logoUrl);
+  const defaultMark = $derived(
+    independent &&
+      [DEFAULT_LOGO_URL, "/default-brand/default-logo.webp"].some((suffix) => {
+        const url = normalizedBrand.logoUrl.split(/[?#]/, 1)[0];
+        return url === suffix || url === "/demo/runtime" + suffix;
+      })
+  );
+  const normalizedLogoUrl = $derived(defaultMark ? "" : normalizedBrand.logoUrl);
   const sizeClass = $derived(SIZE_CLASSES[size] || "");
 
   $effect(() => {
@@ -81,6 +91,7 @@
   class={cn(
     "brand-mark",
     sizeClass,
+    independent && (defaultMark || failed) && "console-mark",
     animate && "brand-mark-animate",
     normalizedLogoUrl && !failed && !loaded && "brand-mark-loading",
     normalizedLogoUrl && !failed && loaded && "brand-mark-loaded",
@@ -88,7 +99,9 @@
   )}
   aria-busy={normalizedLogoUrl && !failed && !loaded ? "true" : undefined}
 >
-  {#if normalizedLogoUrl && !failed}
+  {#if independent && (defaultMark || failed)}
+    <ShieldCheck size="64%" aria-hidden="true" />
+  {:else if normalizedLogoUrl && !failed}
     {#if !loaded}
       <span class="brand-mark-spinner" aria-hidden="true"></span>
     {/if}

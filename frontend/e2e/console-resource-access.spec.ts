@@ -223,7 +223,7 @@ for (const width of [1440, 390]) {
       );
       await capture(page, root.locator(".access"), info, "access");
       await summary.click();
-      await root.locator(`[data-resource-id="${group.id}"] button`).first().click();
+      await root.locator(`[data-resource-id="${group.id}"] button.open`).first().click();
       const detail = page.getByRole("dialog", {
         name: label("console_catalog_detail"),
         exact: true,

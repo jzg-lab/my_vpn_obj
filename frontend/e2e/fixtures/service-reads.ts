@@ -328,7 +328,7 @@ export async function installServiceReads(page: Page, surface: Surface, language
       } else {
         const section = surface === "customer" ? "users/42" : "services";
         await page.goto(
-          `/demo/runtime/admin/${section}?mock=services&theme_preview=dark${surface === "detail" ? `&service_id=${service.id}` : ""}`
+          `/demo/runtime/admin/${section}?mock=services&theme_preview=dark${surface === "global" ? "&services_view=table" : ""}${surface === "detail" ? `&service_id=${service.id}` : ""}`
         );
       }
     },

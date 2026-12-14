@@ -469,6 +469,16 @@
     {:else if (screen === "services" || screen === "install") && independentServices}
       {#key screen}<ServicesScreen
           install={screen === "install"}
+          customerName={user.first_name?.trim() ||
+            (user.username ? "@" + user.username : "") ||
+            profileEmail}
+          avatarUrl={profileAvatarUrl}
+          onAccount={goSettings}
+          onSupport={supportEnabled || extensionSections.includes("support")
+            ? goSupport
+            : supportUrl
+              ? () => openExternalLink(supportUrl)
+              : undefined}
           {goInstall}
           {goServices}
           {api}

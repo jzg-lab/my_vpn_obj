@@ -7,11 +7,12 @@
     Server,
     RefreshCw,
   } from "$components/ui/icons.js";
+  import WorkbenchSummary from "./overview/WorkbenchSummary.svelte";
   import WorkbenchSearch from "./overview/WorkbenchSearch.svelte";
   import WorkbenchResources from "./overview/WorkbenchResources.svelte";
   import { readGroupPlans, type GroupPlans } from "$lib/admin/groupPlans";
   import { resourcesRouteUrl, readResourcesRoute } from "$lib/admin/consoleResources";
-  import { onDestroy, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import {
     AdminBadge,
     AdminButton,
@@ -65,7 +66,7 @@
     feedbackPanel?.focus({ preventScroll: true });
     feedbackPanel?.scrollIntoView({ block: "start" });
   }
-  let summaryOpen = $state(false);
+
   let summaryLoading = $state(false);
   let feedbackLoading = $state(true);
   let ticketsLoading = $state(true);
@@ -107,6 +108,16 @@
   ] as const;
 
   let pickingCustomer = $state<{ initialQuery: string; activate: boolean } | null>(null);
+  let customerPickerTrigger: HTMLElement | null = null;
+  function closeCustomerPicker() {
+    const trigger = customerPickerTrigger;
+    pickingCustomer = null;
+    void tick().then(() => {
+      if (!trigger?.isConnected || !trigger.getClientRects().length || trigger.closest("[inert]"))
+        return;
+      trigger.focus({ preventScroll: true });
+    });
+  }
   let plans = $state<GroupPlans>("loading");
   let todosLoading = $state(true);
   const currentUrl = typeof window === "undefined" ? "" : window.location.href;
@@ -270,11 +281,7 @@
     ticketsLoading = true;
     nodesLoading = true;
     summaryLoading = false;
-    if (summaryOpen) void loadSummary();
-    else {
-      summary = null;
-      localFailed = false;
-    }
+    void loadSummary();
     await Promise.all([
       read(
         token,
@@ -377,7 +384,11 @@
     onrefresh={() => load()}
     onfeedback={showFeedback}
     waiting={supportStats?.awaiting_admin ?? null}
-    oncustomer={(initialQuery, activate) => (pickingCustomer = { initialQuery, activate })}
+    oncustomer={(initialQuery, activate) => {
+      customerPickerTrigger =
+        document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      pickingCustomer = { initialQuery, activate };
+    }}
     onservice={(q) => openServices("all", q)}
     onnode={(q) => openNodes("all", q)}
   />
@@ -387,8 +398,9 @@
         {api}
         {at}
         {...pickingCustomer}
-        onclose={() => (pickingCustomer = null)}
+        onclose={closeCustomerPicker}
         onopen={(userId) => {
+          customerPickerTrigger = null;
           pickingCustomer = null;
           window.history.pushState(
             null,
@@ -400,7 +412,7 @@
       />
     {:catch}<p role="alert">
         {at("services_request_failed")}
-        <AdminButton onclick={() => (pickingCustomer = null)}>{at("close")}</AdminButton>
+        <AdminButton onclick={closeCustomerPicker}>{at("close")}</AdminButton>
       </p>{/await}
   {/if}
   <div class="workbench">
@@ -550,19 +562,12 @@
       </div>
     </div>
   </div>
-  <details
-    class="overview-details"
-    ontoggle={(event) => {
-      summaryOpen = event.currentTarget.open;
-      if (summaryOpen && (!summary || localFailed)) void loadSummary();
-    }}
-  >
+  <WorkbenchSummary {at} {summary} {summaryLoading} {localFailed} {openSection} />
+  <details class="overview-details">
     <summary>{at("console_visual_details")}</summary>
     <p class="admin-muted">{at("console_local_scope")}</p>
     {#if summaryLoading}<p role="status">{at("loading")}</p>{/if}
-    {#if localFailed}<p role="alert">
-        {at(summary ? "console_refresh_failed" : "console_local_failed")}
-      </p>{/if}
+
     {#if summary}
       <p data-summary-observed-at>
         {at("console_observed_at")}: {serviceDate(summary.observed_at)}
@@ -694,10 +699,14 @@
     display: grid;
     min-width: 0;
     grid-template-columns: minmax(0, 1fr);
-    gap: 16px;
+    gap: 18px;
     align-content: start;
     align-items: start;
     overflow-wrap: anywhere;
+  }
+  .console-overview {
+    --overview-surface: var(--admin-surface);
+    --overview-border: color-mix(in srgb, var(--admin-border-strong) 72%, transparent);
   }
   .feedback {
     scroll-margin-top: 16px;
@@ -784,6 +793,12 @@
     padding: 12px 0;
     color: var(--admin-muted);
   }
+  .overview-details {
+    padding: 0 16px;
+    border: 1px solid var(--overview-border);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--overview-surface) 62%, transparent);
+  }
   .overview-details[open] {
     display: grid;
     min-width: 0;
@@ -798,6 +813,9 @@
     .service-actions :global(.admin-btn:last-child) {
       margin-left: 0;
     }
+    .overview-details {
+      padding-inline: 12px;
+    }
   }
   p {
     margin: 8px 0;
@@ -806,13 +824,29 @@
   .metric-section {
     min-width: 0;
     padding: clamp(14px, 1.45vw, 22px);
-    border: 1px solid var(--admin-border);
-    border-radius: 14px;
-    background: var(--admin-surface);
+    border: 1px solid var(--overview-border);
+    border-radius: 10px;
+    background: var(--overview-surface);
+    box-shadow: none;
+  }
+  .metric-section[data-overview-todos] {
+    border-top-color: color-mix(in srgb, var(--warning) 46%, var(--overview-border));
+  }
+  .console-overview :global(.node-traffic-panel),
+  .console-overview :global(.topics) {
+    border-color: var(--overview-border);
+    border-radius: 10px;
+    background: var(--overview-surface);
+    box-shadow: none;
   }
   h3 {
     margin: 0;
     font-size: 16px;
+    line-height: 1.4;
+  }
+  h3 :global(svg) {
+    color: var(--accent);
+    flex: 0 0 auto;
   }
   dl {
     margin: 12px 0;
@@ -821,13 +855,20 @@
     display: flex;
     justify-content: space-between;
     gap: 12px;
-    margin: 6px 0;
+    margin: 0;
+    padding: 8px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--overview-border) 66%, transparent);
+  }
+  dl > div:last-child {
+    border-bottom: 0;
   }
   dt {
     color: var(--admin-muted);
   }
   dd {
     margin: 0;
+    font-variant-numeric: tabular-nums;
+    text-align: end;
   }
   .metric-links {
     display: flex;

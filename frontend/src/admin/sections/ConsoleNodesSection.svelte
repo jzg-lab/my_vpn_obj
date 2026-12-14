@@ -2,12 +2,12 @@
   import { readGroupPlans, type GroupPlans } from "$lib/admin/groupPlans";
   import { consumeConsoleAction, navigateConsoleLink } from "$lib/admin/consoleNavigation";
   import { onDestroy, onMount, tick, untrack } from "svelte";
+  import { Search, RefreshCw, Plus } from "$components/ui/icons.js";
   import Input from "$components/ui/input.svelte";
   import {
     AdminButton,
     AdminBadge,
     AdminEmptyState,
-    AdminField,
     AdminListToolbar,
     AdminPagination,
     AdminSelect,
@@ -100,7 +100,7 @@
   const items = $derived(
     statuses.map((value) => ({
       value,
-      label: at(value === "all" ? "console_all" : `console_nodes_status_${value}`),
+      label: at(value === "all" ? "console_nodes_control_all" : `console_nodes_status_${value}`),
     }))
   );
 
@@ -253,19 +253,58 @@
           >
         </Tabs.List>
       </Tabs.Root>
-      {#if assetRoute.view === "managed"}<div class="node-actions" bind:this={nodeActions}>
+      {#if assetRoute.view === "managed"}
+        <AdminListToolbar
+          class="node-toolbar"
+          compact
+          total={data?.total ?? undefined}
+          totalLabel={at("console_nodes_count")}
+          columns={1}
+          onsubmit={() => navigate({ query: inputQuery.trim(), page: 0 })}
+        >
+          {#snippet search()}<Input
+              bind:value={inputQuery}
+              maxlength={200}
+              aria-label={at("console_nodes_search")}
+              placeholder={at("console_nodes_search")}
+            />{/snippet}
+          {#snippet searchActions()}<AdminButton
+              size="icon"
+              variant="ghost"
+              type="submit"
+              aria-label={at("search")}
+              title={at("search")}><Search size={16} aria-hidden="true" /></AdminButton
+            >{/snippet}
+          {#snippet filters()}<AdminSelect
+              value={route.status}
+              {items}
+              ariaLabel={at("console_node_metrics_control_status")}
+              onValueChange={changeStatus}
+            />{/snippet}
+          {#snippet actions()}<AdminButton
+              size="icon"
+              disabled={loading}
+              onclick={() => load(route)}
+              aria-label={at("refresh")}
+              title={at("refresh")}><RefreshCw size={16} aria-hidden="true" /></AdminButton
+            >{/snippet}
+        </AdminListToolbar>
+        <div class="node-actions" bind:this={nodeActions}>
+          <a
+            href={resourceOperationsUrl(currentUrl, routePrefix).href}
+            onclick={navigateConsoleLink}>{at("resource_ops_title")}</a
+          >
+
           <AdminButton
-            size="sm"
             variant="primary"
             onclick={(event) => {
               onboardingTrigger =
                 event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
               onboarding = true;
-            }}>{at("resource_ops_action_node_create")}</AdminButton
-          >
-          <a
-            href={resourceOperationsUrl(currentUrl, routePrefix).href}
-            onclick={navigateConsoleLink}>{at("resource_ops_title")}</a
+            }}
+            ><Plus size={16} aria-hidden="true" />{at(
+              "resource_ops_action_node_create"
+            )}</AdminButton
           >
         </div>{/if}
     </div>{/if}
@@ -285,35 +324,6 @@
         >
         · {at("console_nodes_inventory_scope")}
       </p>{/if}
-    {#if !route.nodeId}
-      <p class="admin-muted purpose">{at("console_nodes_purpose")}</p>
-      <AdminListToolbar
-        compact
-        total={data?.total ?? undefined}
-        totalLabel={at("console_nodes_count")}
-        columns={1}
-        onsubmit={() => navigate({ query: inputQuery.trim(), page: 0 })}
-      >
-        {#snippet search()}<Input
-            bind:value={inputQuery}
-            maxlength={200}
-            aria-label={at("console_nodes_search")}
-            placeholder={at("console_nodes_search")}
-          />{/snippet}
-        {#snippet searchActions()}<AdminButton type="submit">{at("search")}</AdminButton>{/snippet}
-        {#snippet filters()}<AdminField label={at("console_node_metrics_control_status")}
-            ><AdminSelect
-              value={route.status}
-              {items}
-              ariaLabel={at("console_node_metrics_control_status")}
-              onValueChange={changeStatus}
-            /></AdminField
-          >{/snippet}
-        {#snippet actions()}<AdminButton disabled={loading} onclick={() => load(route)}
-            >{at("refresh")}</AdminButton
-          >{/snippet}
-      </AdminListToolbar>
-    {/if}
     <div class="node-controls">
       <NodeTrafficWindow
         value={route.trafficWindow}
@@ -327,6 +337,7 @@
           >{at("refresh")}</AdminButton
         >{/if}
     </div>
+    {#if !route.nodeId}<p class="admin-muted purpose">{at("console_nodes_purpose")}</p>{/if}
     {#if loading && !data && !detail}<p role="status">{at("loading")}</p>{/if}
     {#if failed}<p role="alert">
         {at(data || detail ? "console_refresh_failed" : "console_nodes_load_failed")}
@@ -449,6 +460,37 @@
   .nodes-navigation {
     justify-content: space-between;
   }
+  .nodes-navigation :global(.node-toolbar) {
+    display: flex;
+    flex: 1 1 470px;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+    background: none;
+  }
+  .nodes-navigation :global(.admin-list-toolbar-search) {
+    position: relative;
+    flex: 1 1 205px;
+  }
+  .nodes-navigation :global(.admin-list-toolbar-search .input) {
+    padding-left: 36px;
+  }
+  .nodes-navigation :global(.admin-list-toolbar-search .admin-btn) {
+    position: absolute;
+    left: 1px;
+    padding: 0;
+  }
+  .nodes-navigation :global(.admin-list-toolbar-controls) {
+    flex: 1 1 240px;
+    align-items: center;
+    gap: 8px;
+  }
+  .nodes-navigation :global(.admin-list-toolbar-filters) {
+    flex: 1 1 112px;
+  }
   .node-controls {
     display: flex;
     align-items: end;
@@ -459,11 +501,24 @@
     flex: 1 1 400px;
   }
   .purpose {
-    font-size: 13px;
+    margin-block: -4px 0;
+    font-size: 12px;
     line-height: 1.5;
   }
   .node-actions {
-    font-size: 12px;
+    font-size: 13px;
+    margin-left: auto;
+  }
+  @media (max-width: 720px) {
+    .node-actions {
+      width: 100%;
+      justify-content: space-between;
+    }
+    .nodes-navigation :global(.admin-list-toolbar-input .input),
+    .nodes-navigation :global(.node-toolbar .admin-btn),
+    .nodes-navigation :global(.node-toolbar .admin-select-trigger) {
+      min-height: 44px;
+    }
   }
   .inventory-evidence summary {
     cursor: pointer;
