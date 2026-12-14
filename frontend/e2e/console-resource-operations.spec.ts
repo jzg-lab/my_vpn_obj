@@ -158,6 +158,12 @@ for (const language of ["en", "ru", "zh-hans"] as const)
         ).toBeVisible();
         const hostLink = detail.locator(`a[href*="resource_id=${fixture.catalog.hosts[0].id}"]`);
         await expect(hostLink).toBeVisible();
+        if (language === "ru" && width === 390) {
+          const heading = detail.locator(".group-services-heading");
+          const description = await heading.locator("p").boundingBox();
+          const load = await heading.getByRole("button").boundingBox();
+          expect(load!.y).toBeGreaterThanOrEqual(description!.y + description!.height);
+        }
         await capture(page, detail, info, "group-detail");
         await hostLink.click();
         await expect(page).toHaveURL(/resources_kind=host/);

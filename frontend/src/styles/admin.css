@@ -4930,6 +4930,13 @@ body:not(:has(.service-theme)) .dialog .admin-dialog {
 
   .admin-dialog-actions .admin-btn {
     width: 100%;
+    min-width: 0;
+    height: auto;
+    min-height: 40px;
+    padding-block: 8px;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .admin-table thead {

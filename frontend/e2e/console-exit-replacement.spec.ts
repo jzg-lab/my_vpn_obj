@@ -495,6 +495,14 @@ for (const language of ["en", "zh-hans"] as const) {
           });
           expect(f.writes().at(-1)?.body).not.toHaveProperty("provenance");
           await action(page, dialog, "confirm");
+          if (language === "en" && width === 390) {
+            const largeText = await page.addStyleTag({
+              content:
+                ".replacement-evidence .admin-dialog-actions .admin-btn { font-size: 17px; }",
+            });
+            await checkReplacementBounds(dialog);
+            await largeText.evaluate((style) => style.remove());
+          }
           await checkReplacementImpacts(page, dialog, info, "confirm", f.row().impacts!, label);
           expect(f.writes()).toHaveLength(3);
           await dialog

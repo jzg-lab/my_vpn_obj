@@ -155,6 +155,7 @@
 <style>
   .group-services {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     margin-block: 18px;
   }
@@ -162,8 +163,30 @@
   .group-services-summary {
     display: flex;
     justify-content: space-between;
+    flex-wrap: wrap;
     gap: 12px;
     align-items: center;
+  }
+  .group-services-heading > div {
+    flex: 1 1 220px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 560px) {
+    .group-services-heading {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .group-services-heading > div {
+      flex: none;
+    }
+    .group-services-heading :global(.admin-btn) {
+      min-height: 40px;
+      height: auto;
+      padding-block: 8px;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
   }
   .partial {
     margin: 0;
