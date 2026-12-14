@@ -89,7 +89,7 @@ npm run project:down
 
 ## 仓库与集成边界
 
-- `origin`：`https://github.com/jzg-lab/my_vps_obj.git`。
+- `origin`：`https://github.com/jzg-lab/my_vpn_obj.git`。旧地址 `https://github.com/jzg-lab/my_vps_obj.git` 仍可重定向。
 - `upstream`：`https://gitlab.com/3252a8/remnawave-minishop.git`；不自动合并更新。[上游兼容参考](../upstream/index.md)保留旧功能和协议资料，不是本项目部署入口。
 - `frontend/`、`backend/`、`tests/`、`deploy/` 复用上游目录和接口契约；数据库迁移只追加，不改旧迁移。
 - `package.json` 的 `project:*` 固定组合 `docker-compose-dev.yml`、`docker-compose.remnawave-dev.yml`、`docker-compose.project-dev.yml`，并指定项目名及配置文件。项目 overlay 隔离镜像、容器、网络和卷名。
@@ -124,18 +124,22 @@ npm run project:down
 | 本机专用私钥 | `~/.ssh/my_vps_obj_prod_ed25519`，权限 `0600`；公钥已加入服务器 `authorized_keys` |
 | 网站 Compose 目录 | `/opt/remnawave-minishop`；使用 `docker-compose.yml` 与 `docker-compose.override.yml` |
 | 线上配置与应用文件 | `/opt/remnawave-minishop/.env`、`/opt/remnawave-minishop/data` |
-| 本次源码与构建材料 | 当前 `/opt/my-vps-obj/releases/f48efaef-workbench-20261213`；旧发布目录保留 |
+| 本次源码与构建材料 | 当前 `/opt/my-vps-obj/releases/3d5672fc-serviceui-20261214`；旧发布目录保留 |
 | 当前部署摘要 | `/opt/my-vps-obj/last-deployment.json` |
-| 切换前备份 | 当前 `/opt/my-vps-obj/backups/pre-f48efaef-workbench-20261213`；旧备份保留 |
+| 切换前备份 | 当前 `/opt/my-vps-obj/backups/pre-3d5672fc-serviceui-20261214`；旧备份保留 |
 | 面板 / HTTPS / Node 目录 | `/opt/remnawave`、`/opt/remnawave-edge`、`/opt/remnawave-node` |
 
 SSH 公钥认证原本关闭，本轮已启用并通过不复用旧连接的密钥登录验证；保留原密码登录方式。密码不存入本文、Git 或服务器资料。换电脑时需另行配置密钥，不能假设本机别名自动同步。
 
-### 当前发布（2026-12-13，北京时间）
+### 当前发布（2026-12-14，北京时间）
+
+前端、后端和 worker 运行 `3d5672fc`，镜像标签 `3d5672fc-serviceui-20261214`，迁移版本仍为 `0128_line_exit_notes`。详见[服务与资源可视化发布记录](../implementation-plan.md#service-ui-20261214)。
+
+### 上一发布（2026-12-13，北京时间）
 
 前端、后端和 worker 运行 `f48efaef`，镜像标签 `f48efaef-workbench-20261213`，迁移版本仍为 `0128_line_exit_notes`。详见[工作台与节点套餐关联发布记录](../implementation-plan.md#workbench-20261213)。
 
-### 上一发布（2026-12-13，北京时间）
+### 历史发布（2026-12-13，北京时间）
 
 前端、后端和 worker 运行 `26fbea55`，镜像标签 `26fbea55-links-20261213`，迁移版本为 `0128_line_exit_notes`。详见[管理台关联查询发布记录](../implementation-plan.md#admin-links-20261213)。此前 IP 归属查询只用于后台显示，未确认实际机房位置。
 
