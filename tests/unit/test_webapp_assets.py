@@ -988,7 +988,9 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(response.status, 200)
         self.assertEqual(response.content_type, "image/png")
-        self.assertGreater(len(response.body), 0)
+        with Image.open(io.BytesIO(response.body)) as icon:
+            self.assertEqual(icon.size, (192, 192))
+            self.assertEqual(icon.convert("RGB").getpixel((96, 60)), (11, 116, 111))
         self.assertEqual(response.headers["Cache-Control"], "no-cache")
 
     async def test_current_favicon_alias_redirect_is_not_cached(self):
@@ -1017,7 +1019,7 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.content_type, "image/webp")
         self.assertGreater(len(response.body), 0)
 
-    def test_default_favicon_set_uses_middle_animation_frame(self):
+    def test_legacy_favicon_set_uses_middle_animation_frame(self):
         def visible_bytes(image: Image.Image) -> bytes:
             rgba = bytearray(image.convert("RGBA").tobytes())
             for offset in range(0, len(rgba), 4):
@@ -1047,7 +1049,10 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
             source.seek(middle_index)
             middle_frame = ImageOps.exif_transpose(source).convert("RGBA")
 
-        with Image.open(subscription_webapp.WEBAPP_DEFAULT_FAVICON_DIR / "icon-512.png") as icon:
+        response = assets_branding._webapp_favicon_file_response(
+            assets_branding.WEBAPP_LEGACY_FAVICON_DIGEST, "icon-512.png"
+        )
+        with Image.open(io.BytesIO(response.body)) as icon:
             rendered_icon = icon.convert("RGBA")
 
         self.assertEqual(rendered_icon.size, (512, 512))
@@ -1062,12 +1067,16 @@ class WebAppAssetTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('rel="apple-touch-icon"', template)
         self.assertIn('href="/apple-touch-icon.png"', template)
 
-    def test_static_webapp_boot_spinner_uses_theme_accent(self):
+    def test_static_webapp_boot_uses_service_palette(self):
         template = Path("backend/bot/app/web/templates/subscription_webapp.html").read_text(
             encoding="utf-8"
         )
 
-        self.assertIn("border-top-color: var(--accent, #00fe7a)", template)
+        self.assertIn('name="theme-color" content="#f4f7f8"', template)
+        self.assertIn("background: #f4f7f8", template)
+        self.assertIn("border-top-color: #0b746f", template)
+        self.assertIn("prefers-reduced-motion: reduce", template)
+        self.assertNotIn("#00fe7a", template)
         self.assertIn('href="/favicon.ico"', template)
 
     def test_frontend_runtime_fallback_title_is_not_minishop_path(self):

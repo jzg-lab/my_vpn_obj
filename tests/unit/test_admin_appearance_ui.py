@@ -41,23 +41,29 @@ def test_mock_favicon_upload_persists_custom_favicon_state():
     assert "persisted: true" in route_block
 
 
-def test_appearance_exposes_user_theme_mode_toggle():
+def test_appearance_exposes_theme_settings_only_in_storefront_mode():
     source = APPEARANCE_SECTION.read_text(encoding="utf-8")
     behavior = APPEARANCE_BEHAVIOR_SETTINGS.read_text(encoding="utf-8")
+    settings = (REPO_ROOT / "frontend/src/lib/admin/appearanceBehavior.ts").read_text(
+        encoding="utf-8"
+    )
 
-    assert '"WEBAPP_USER_THEME_MODE_ENABLED"' in source
-    assert 'labelKey: "appearance_user_theme_mode_title"' in source
-    assert "onChange: setUserThemeModeEnabled" in source
-    assert '"WEBAPP_COMPACT_HOME_ENABLED"' in source
-    assert '"settings_field_webapp_compact_home_enabled_label"' in source
-    assert "onChange: setCompactHomeEnabled" in source
-    assert '"WEBAPP_COMPACT_LOGIN_ENABLED"' in source
-    assert '"settings_field_webapp_compact_login_enabled_label"' in source
-    assert "onChange: setCompactLoginEnabled" in source
-    assert '"WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED"' in source
-    assert "onChange: setCheckoutAddonValueAnimationEnabled" in source
-    assert '"WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT"' in source
-    assert "onChange: setCheckoutAddonEditorExpandedByDefault" in source
+    assert "appearanceBehaviorSettings(" in source
+    assert "settingsStore.markDirty(key, enabled)" in source
+    assert "if (!serviceModel.independent) themesStore.loadThemes()" in source
+    assert "<ServiceAppearance" in source
+    assert "<AppearanceLibrary" in source
+    for field in (
+        "WEBAPP_USER_THEME_MODE_ENABLED",
+        "WEBAPP_COMPACT_HOME_ENABLED",
+        "WEBAPP_COMPACT_LOGIN_ENABLED",
+        "WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED",
+        "WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT",
+    ):
+        assert f'field: "{field}"' in settings
+    assert 'labelKey: "appearance_user_theme_mode_title"' in settings
+    assert '"settings_field_webapp_compact_home_enabled_label"' in settings
+    assert '"settings_field_webapp_compact_login_enabled_label"' in settings
     assert "<AppearanceBehaviorSettings" in source
     assert "onCheckedChange={setting.onChange}" in behavior
 

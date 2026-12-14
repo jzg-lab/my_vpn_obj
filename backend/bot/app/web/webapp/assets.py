@@ -666,9 +666,6 @@ async def index_route(request: web.Request) -> web.Response:
 
     html = _read_template_text_cached(TEMPLATE_PATH)
     cached = _get_cached_webapp_settings(request)
-    themes_catalog = settings.webapp_themes_catalog
-    primary_color = settings.WEBAPP_PRIMARY_COLOR or "#00fe7a"
-    initial_theme = _initial_theme_for_request(request, themes_catalog)
     bootstrap = _build_webapp_bootstrap_payload(request)
     config = bootstrap["config"]
     html = _strip_marked_block(html, DEV_MOCK_START_MARKER, DEV_MOCK_END_MARKER)
@@ -688,9 +685,12 @@ async def index_route(request: web.Request) -> web.Response:
     )
     if preload_markup:
         html = html.replace("</head>", f"{preload_markup}\n</head>", 1)
-    initial_theme_markup = _initial_theme_head_markup(request, initial_theme, primary_color)
-    if initial_theme_markup:
-        html = html.replace("</head>", f"{initial_theme_markup}\n</head>", 1)
+    if config.get("serviceModel") != "independent":
+        initial_theme = _initial_theme_for_request(request, settings.webapp_themes_catalog)
+        primary_color = settings.WEBAPP_PRIMARY_COLOR or "#00fe7a"
+        initial_theme_markup = _initial_theme_head_markup(request, initial_theme, primary_color)
+        if initial_theme_markup:
+            html = html.replace("</head>", f"{initial_theme_markup}\n</head>", 1)
     html = _apply_webapp_head_metadata(html, _webapp_page_title(settings), cached["favicon_url"])
     i18n_payload = bootstrap["i18n"]
     nonce = request.get("csp_nonce", "")

@@ -3,6 +3,24 @@ import { saveAppearanceChanges } from "./saveAppearance";
 import { createThemesStore } from "./stores/themesStore.svelte";
 
 describe("saving appearance", () => {
+  it("saves the service brand without a theme catalog", async () => {
+    const onSettingsSaved = vi.fn();
+    const updates = { WEBAPP_FAVICON_USE_CUSTOM: true };
+    await expect(
+      saveAppearanceChanges({
+        settingsStore: {
+          saveSettings: async (onSaved) => {
+            await onSaved?.({ updates, deletes: [] });
+            return true;
+          },
+        },
+        dirtyKeys: Object.keys(updates),
+        onSettingsSaved,
+      })
+    ).resolves.toBe(true);
+    expect(onSettingsSaved).toHaveBeenCalledWith({ updates, deletes: [], reloadFrontend: true });
+  });
+
   it("persists the theme draft before a settings refresh reloads the catalog", async () => {
     let catalog = {
       default_theme: "dark",

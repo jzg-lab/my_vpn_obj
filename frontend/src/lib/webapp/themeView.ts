@@ -45,6 +45,7 @@ export interface ThemeView {
 }
 
 export interface ThemeViewInput {
+  independentServices?: boolean;
   themePreviewDraft: ThemeData | null;
   themePreviewKey: string | null;
   data: ThemeData | null;
@@ -58,6 +59,7 @@ export interface ThemeViewInput {
 }
 
 export function computeThemeView({
+  independentServices = false,
   themePreviewDraft,
   themePreviewKey,
   data,
@@ -69,6 +71,26 @@ export function computeThemeView({
   systemColorScheme = "",
   userThemeModeEnabled = true,
 }: ThemeViewInput): ThemeView {
+  // Service pages, including the initial shell and portals, share the palette in
+  // service-theme.css. A legacy preference, preview or remote theme must not replace it.
+  if (independentServices) {
+    const tokens = { color_scheme: "light" };
+    const entry = { key: "service", active_variant: "light", tokens };
+    return {
+      themesCatalog: { default_theme: entry.key, themes: [entry] },
+      userThemeModeEnabled: false,
+      resolvedThemeKey: entry.key,
+      previewThemeKey: "",
+      effectiveThemeEntry: entry,
+      shellStyle: "",
+      shellToneClass: "theme-light",
+      shellThemeClass: "service-palette",
+      shellThemeCssHref: null,
+      toastTheme: "light",
+      referralBonusListMode: themeReferralBonusListMode(tokens),
+      homeElementVisibility: themeHomeElementVisibility(tokens),
+    };
+  }
   const previewThemeAllowed = Boolean(data?.user && user?.is_admin && themePreviewKey);
   const rawThemesCatalog = (previewThemeAllowed ? themePreviewDraft?.catalog : null) ||
     data?.themes_catalog ||

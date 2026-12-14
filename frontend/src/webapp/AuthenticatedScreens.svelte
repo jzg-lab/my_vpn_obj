@@ -323,6 +323,11 @@
     userLanguage = "",
   }: Props = $props();
 
+  let servicesTab = $state<"services" | "catalog">("services");
+  $effect(() => {
+    if (screen !== "services") servicesTab = "services";
+  });
+
   // Everything past home and settings is fetched when the customer first opens
   // it. Support pulls in the rich text editor, which is by far the heaviest
   // thing the app can load, and most sessions never open any of these tabs.
@@ -469,6 +474,7 @@
     {:else if (screen === "services" || screen === "install") && independentServices}
       {#key screen}<ServicesScreen
           install={screen === "install"}
+          bind:tab={servicesTab}
           customerName={user.first_name?.trim() ||
             (user.username ? "@" + user.username : "") ||
             profileEmail}

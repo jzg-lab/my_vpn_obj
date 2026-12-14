@@ -1,4 +1,6 @@
-/* Scope the console and independent-service palette to their shells and detached overlays. */
+/* Start at the document shell, before the signed-in user or admin view is mounted. */
+:root.service-palette,
+.app-shell.service-palette,
 .service-theme,
 body:has(.service-theme)
   :is(
@@ -78,6 +80,8 @@ body:has(.service-theme)
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
+:root.service-palette,
+:root.service-palette body,
 body:has(.service-theme),
 .app-shell:has(.service-theme),
 .phone-screen.service-theme {
@@ -89,20 +93,24 @@ body:has(.service-theme),
 .phone-screen.service-theme > .theme-effect-surface {
   display: none;
 }
+.app-shell.service-palette .btn-secondary,
 .service-theme .btn-secondary {
   color: var(--info-text);
   border-color: var(--border-strong);
   background: var(--panel);
 }
-body:has(.service-theme) :is(.btn-primary, .admin-btn.admin-btn-primary) {
+:is(body:has(.service-theme), .app-shell.service-palette)
+  :is(.btn-primary, .admin-btn.admin-btn-primary) {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-contrast);
 }
-body:has(.service-theme) :is(.btn-primary, .admin-btn.admin-btn-primary):not(:focus-visible) {
+:is(body:has(.service-theme), .app-shell.service-palette)
+  :is(.btn-primary, .admin-btn.admin-btn-primary):not(:focus-visible) {
   box-shadow: none;
 }
-body:has(.service-theme) :is(.btn-primary, .admin-btn.admin-btn-primary):hover:not(:disabled) {
+:is(body:has(.service-theme), .app-shell.service-palette)
+  :is(.btn-primary, .admin-btn.admin-btn-primary):hover:not(:disabled) {
   border-color: var(--accent-readable);
   background: var(--accent-readable);
 }
@@ -228,6 +236,7 @@ body:has(.service-theme) :is(.btn-primary, .admin-btn.admin-btn-primary):hover:n
   font-size: 17px;
   font-weight: 650;
 }
+.service-palette .brand-mark.console-mark,
 .service-theme .brand-mark.console-mark {
   color: var(--accent);
 }

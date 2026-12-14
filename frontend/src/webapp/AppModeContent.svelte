@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AppLoader from "./AppLoader.svelte";
   import BrandMark from "$lib/webapp/BrandMark.svelte";
   import { Button } from "$components/ui/index.js";
   import type { AppActionRuntime } from "../lib/webapp/appActionRuntime.js";
@@ -394,22 +395,24 @@
     />
   {/if}
   {#if mode === "bootError"}
-    <div class="loader" role="alert">
-      <BrandMark {brand} size="md" />
-      <div>{t("wa_boot_failed")}</div>
+    <AppLoader {brand} independent={independentServices} label={t("wa_boot_failed")} failed>
       <Button onclick={() => window.location.reload()}>{t("wa_retry")}</Button>
-    </div>
+    </AppLoader>
   {:else if mode === "loading"}
-    <div class="loader">
-      <BrandMark {brand} size="md" />
-      <div>{t("wa_loading")}</div>
-    </div>
+    <AppLoader {brand} independent={independentServices} label={t("wa_loading")} />
   {:else if mode === "appLaunch"}
-    <AppLaunchScreen {brand} {appLaunchTarget} {refreshAppLaunchTarget} {openAppLaunchTarget} {t} />
+    <AppLaunchScreen
+      {brand}
+      independent={independentServices}
+      {appLaunchTarget}
+      {refreshAppLaunchTarget}
+      {openAppLaunchTarget}
+      {t}
+    />
   {:else if mode === "publicInstall"}
     <div class="public-install-shell">
       <a class="public-install-brand" href="/" aria-label={brandTitle}>
-        <BrandMark {brand} />
+        <BrandMark {brand} independent={independentServices} />
         <strong>{brandTitle}</strong>
       </a>
       {#if installGuideScreen.component}
@@ -582,10 +585,12 @@
     {#if adminBundleApi}
       <div class="admin-mount" bind:this={adminMountTarget}></div>
     {:else}
-      <div class="loader">
-        <BrandMark {brand} size="md" />
-        <div>{adminBundleError ? t("wa_unavailable") : t("wa_loading")}</div>
-      </div>
+      <AppLoader
+        {brand}
+        independent={independentServices}
+        failed={Boolean(adminBundleError)}
+        label={adminBundleError ? t("wa_unavailable") : t("wa_loading")}
+      />
     {/if}
   {:else}
     <AuthenticatedScreens

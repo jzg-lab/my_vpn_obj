@@ -702,7 +702,10 @@
                 >
               {/if}
             </div>
-            {#if meta.subtitle && !customerArea && !resourceArea}<small>{meta.subtitle}</small>{/if}
+            {#if serviceModel.independent && active === "appearance"}
+              <small>{at("appearance_service_subtitle")}</small>
+            {:else if meta.subtitle && !customerArea && !resourceArea}<small>{meta.subtitle}</small
+              >{/if}
           </div>
         {/if}
       </div>

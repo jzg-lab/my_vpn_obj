@@ -84,7 +84,7 @@
   style="position:relative;isolation:isolate"
 >
   <ThemeEffectSurface name="shell.background" />
-  {#if screen === "install" || screen === "invite" || screen === "partner" || screen === "devices" || screen === "support" || screen === "settings" || screen === "notifications" || screen === "payment-history" || screen === "security" || screen === "status"}
+  {#if (screen === "install" && !servicesVisible) || screen === "invite" || screen === "partner" || screen === "devices" || screen === "support" || screen === "settings" || screen === "notifications" || screen === "payment-history" || screen === "security" || screen === "status"}
     <header class="app-header accent-title">
       <div class="brand-row">
         <BrandMark {brand} independent={servicesVisible} />

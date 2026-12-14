@@ -1,4 +1,5 @@
 <script lang="ts">
+  import BrandMark from "$lib/webapp/BrandMark.svelte";
   import { getSettingsStore, getThemesStore } from "$lib/admin/context";
   import { FileText, Save } from "$components/ui/icons.js";
   import { AdminBadge, AdminButton } from "$components/patterns/admin/index.js";
@@ -20,6 +21,7 @@
     brand = {},
     appFaviconUrl = "",
     appFaviconUseCustom = false,
+    independent = false,
     appearanceDirtyCount = 0,
     settingsSaving = false,
     themesSaving = false,
@@ -29,6 +31,7 @@
     brand?: BrandInfo;
     appFaviconUrl?: string;
     appFaviconUseCustom?: boolean;
+    independent?: boolean;
     appearanceDirtyCount?: number;
     settingsSaving?: boolean;
     themesSaving?: boolean;
@@ -269,7 +272,7 @@
   });
 </script>
 
-<div class="appearance-brand-settings">
+<div class="appearance-brand-settings" class:independent>
   <header class="appearance-brand-accordion-header">
     <div class="appearance-brand-accordion-trigger">
       <span class="appearance-brand-accordion-copy">
@@ -286,7 +289,7 @@
           size="sm"
           variant="primary"
           onclick={onSave}
-          disabled={settingsSaving || themesSaving}
+          disabled={settingsSaving || themesSaving || (independent && !appearanceDirtyCount)}
         >
           <Save size={13} />
           {settingsSaving || themesSaving
@@ -299,7 +302,9 @@
   <div class="appearance-brand-accordion-content">
     <div class="appearance-logo-grid">
       <div class="appearance-logo-preview">
-        {#if previewLogoUrl && !logoPreviewFailed}
+        {#if independent && !pendingLogoPreviewUrl}
+          <BrandMark independent logoUrl={previewLogoUrl} />
+        {:else if previewLogoUrl && !logoPreviewFailed}
           <img
             class="appearance-logo-image"
             src={previewLogoUrl}
@@ -336,6 +341,7 @@
             <Input
               class="input appearance-control"
               type="url"
+              aria-label={at("appearance_logo_address")}
               placeholder="https://example.com/logo.png"
               bind:value={logoSourceUrl}
             />
@@ -354,7 +360,9 @@
 
     <div class="appearance-logo-grid appearance-favicon-grid">
       <div class="appearance-logo-preview appearance-favicon-preview">
-        {#if previewFaviconUrl && !faviconPreviewFailed}
+        {#if independent && (!faviconUseCustomDraft || !previewFaviconUrl || faviconPreviewFailed)}
+          <BrandMark independent logoUrl={previewLogoUrl} />
+        {:else if previewFaviconUrl && !faviconPreviewFailed}
           <img
             class="appearance-logo-image"
             src={previewFaviconUrl}
@@ -402,6 +410,7 @@
             <Input
               class="input appearance-control"
               type="url"
+              aria-label={at("appearance_favicon_address")}
               placeholder="https://example.com/icon.png"
               bind:value={faviconSourceUrl}
             />
@@ -419,3 +428,57 @@
     </div>
   </div>
 </div>
+
+<style>
+  .independent .appearance-brand-accordion-trigger {
+    padding-top: 0;
+    flex-wrap: wrap;
+  }
+  .independent .appearance-brand-accordion-copy {
+    flex: 1 1 155px;
+  }
+  .independent .appearance-brand-accordion-copy strong {
+    font-size: 17px;
+    font-weight: 600;
+  }
+  .independent .appearance-brand-accordion-actions {
+    width: auto;
+    flex-wrap: wrap;
+  }
+  .independent .appearance-logo-grid {
+    grid-template-columns: 84px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+  }
+  .independent .appearance-logo-preview {
+    width: 84px;
+    height: 84px;
+    background: var(--bg);
+  }
+  .independent .appearance-favicon-grid {
+    padding-top: 18px;
+  }
+  .independent .appearance-controls {
+    min-width: 0;
+  }
+  .independent .appearance-url-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  @media (max-width: 540px) {
+    .independent .appearance-logo-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 10px;
+    }
+    .independent .appearance-logo-preview {
+      width: 58px;
+      height: 58px;
+      justify-self: center;
+    }
+    .independent .appearance-url-row {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .independent :global(.appearance-control) {
+      min-height: 44px;
+    }
+  }
+</style>

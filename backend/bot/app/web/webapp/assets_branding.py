@@ -29,6 +29,7 @@ from .asset_paths import (
     WEBAPP_DEFAULT_LOGO_PATH,
     WEBAPP_FAVICON_DIR,
     WEBAPP_FAVICON_PATH,
+    WEBAPP_LEGACY_FAVICON_DIGEST,
     WEBAPP_LOGO_CACHE_DIR,
     WEBAPP_LOGO_PROXY_PATH,
     WEBAPP_UPLOADED_LOGO_DIR,
@@ -74,11 +75,13 @@ def _resolve_webapp_favicon_url(settings: Settings, logo_url: str = "") -> str:
     raw_logo_favicon_url = (settings.WEBAPP_LOGO_FAVICON_URL or "").strip()
     if settings.WEBAPP_FAVICON_USE_CUSTOM and raw_custom_url:
         return _resolve_webapp_asset_url(raw_custom_url)
+    if logo_url == WEBAPP_DEFAULT_LOGO_PATH:
+        return WEBAPP_DEFAULT_FAVICON_URL
     if logo_url and raw_logo_favicon_url:
         resolved = _resolve_webapp_asset_url(raw_logo_favicon_url)
         if resolved:
             return resolved
-    if logo_url and logo_url != WEBAPP_DEFAULT_LOGO_PATH:
+    if logo_url:
         return logo_url
     return WEBAPP_DEFAULT_FAVICON_URL
 
@@ -298,8 +301,8 @@ def _webapp_favicon_file_response(digest: str, filename: str) -> web.Response:
     ):
         raise web.HTTPNotFound(text="webapp_favicon_not_found")
 
-    if digest == WEBAPP_DEFAULT_FAVICON_DIGEST:
-        return _webapp_default_favicon_file_response(filename)
+    if digest in {WEBAPP_DEFAULT_FAVICON_DIGEST, WEBAPP_LEGACY_FAVICON_DIGEST}:
+        return _webapp_default_favicon_file_response(filename, digest)
 
     root = WEBAPP_FAVICON_DIR.expanduser().resolve()
     path = (root / digest / filename).resolve()
@@ -327,8 +330,13 @@ def _webapp_favicon_file_response(digest: str, filename: str) -> web.Response:
     return response
 
 
-def _webapp_default_favicon_file_response(filename: str) -> web.Response:
-    path = WEBAPP_DEFAULT_FAVICON_DIR / filename
+def _webapp_default_favicon_file_response(
+    filename: str, digest: str = WEBAPP_DEFAULT_FAVICON_DIGEST
+) -> web.Response:
+    directory = WEBAPP_DEFAULT_FAVICON_DIR
+    if digest == WEBAPP_LEGACY_FAVICON_DIGEST:
+        directory = directory.parent / WEBAPP_LEGACY_FAVICON_DIGEST
+    path = directory / filename
     content_type = WEBAPP_THEME_ASSET_CONTENT_TYPES.get(path.suffix.lower())
     if not content_type:
         raise web.HTTPNotFound(text="webapp_favicon_not_found")

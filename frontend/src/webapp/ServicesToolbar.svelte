@@ -1,74 +1,64 @@
 <script lang="ts">
   import Button from "$components/ui/button.svelte";
-  import { RefreshCw } from "$components/ui/icons.js";
   import type { Translate } from "$lib/webapp/types";
   let {
     t,
     install,
-    loading,
-    readAt,
     goInstall,
     goServices,
     tab = $bindable(),
     page = $bindable(),
-    onrefresh,
   }: {
     t: Translate;
     install: boolean;
-    loading: boolean;
-    readAt: string;
     goInstall: () => void;
     goServices: () => void;
     tab: "services" | "catalog";
     page: number;
-    onrefresh: () => void;
   } = $props();
 </script>
 
 <div class="services-toolbar">
-  <div class="services-tabs" role="group" aria-label={t("wa_services_title")}>
-    <Button variant={install ? "default" : "secondary"} aria-pressed={install} onclick={goInstall}
-      >{t("wa_services_connect")}</Button
-    >
+  <div class="services-tabs" role="group" aria-label={t("wa_services_nav")}>
     <Button
-      variant={!install && tab === "services" ? "default" : "secondary"}
+      variant="ghost"
       aria-pressed={!install && tab === "services"}
       onclick={() => {
-        if (install) goServices();
         tab = "services";
         page = 0;
-      }}>{t("wa_services_title")}</Button
+        if (install) goServices();
+      }}>{t("wa_services_nav")}</Button
     >
-    {#if !install}<Button
-        variant={tab === "catalog" ? "default" : "secondary"}
-        aria-pressed={tab === "catalog"}
-        onclick={() => {
-          tab = "catalog";
-          page = 0;
-        }}>{t("wa_services_catalog")}</Button
-      >{/if}
+    <Button
+      variant="ghost"
+      aria-pressed={install}
+      onclick={() => {
+        if (!install) goInstall();
+      }}>{t("wa_services_connect")}</Button
+    >
+    <Button
+      variant="ghost"
+      aria-pressed={!install && tab === "catalog"}
+      onclick={() => {
+        tab = "catalog";
+        page = 0;
+        if (install) goServices();
+      }}>{t("wa_services_catalog")}</Button
+    >
   </div>
-  {#if install || tab === "catalog"}
-    <Button variant="ghost" disabled={loading} onclick={onrefresh}
-      ><RefreshCw size={16} />{t(
-        loading && readAt ? "wa_services_refreshing" : "wa_services_refresh"
-      )}</Button
-    >
-  {/if}
 </div>
 
 <style>
-  .services-toolbar,
-  .services-tabs {
+  .services-toolbar {
     display: flex;
     align-items: center;
     gap: 10px;
-    flex-wrap: wrap;
-  }
-  .services-toolbar {
+    min-width: 0;
     justify-content: space-between;
   }
   .services-toolbar > .services-tabs {
+    display: flex;
+    min-width: 0;
     background: var(--panel-3);
     border-radius: 9px;
     padding: 3px;
@@ -79,7 +69,9 @@
     min-height: 36px;
     padding: 7px 12px;
     font-size: 13px;
+    min-width: 0;
     white-space: normal;
+    overflow-wrap: anywhere;
     line-height: 1.4;
   }
   .services-toolbar :global(.btn:not(:focus-visible)) {
@@ -90,6 +82,10 @@
     background: transparent;
     border-color: transparent;
   }
+  .services-tabs :global(.btn[aria-pressed="false"]:hover) {
+    color: var(--accent-readable);
+    background: var(--surface-hover);
+  }
   .services-tabs :global(.btn[aria-pressed="true"]) {
     color: var(--accent-readable);
     background: var(--panel);
@@ -98,9 +94,19 @@
     box-shadow: var(--shadow-soft);
   }
   @media (max-width: 767px) {
+    .services-toolbar {
+      gap: 6px;
+    }
+    .services-toolbar > .services-tabs {
+      flex: 1;
+    }
+    .services-tabs :global(.btn) {
+      flex: 1 1 auto;
+    }
     .services-toolbar :global(.btn) {
       min-height: 44px;
-      padding: 6px 10px;
+      padding: 6px 4px;
+      font-size: clamp(12px, 3.45vw, 14px);
     }
   }
 </style>

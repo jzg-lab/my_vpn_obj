@@ -14,6 +14,7 @@
   type Props = {
     appLaunchTarget?: string;
     brand?: Record<string, unknown>;
+    independent?: boolean;
     openAppLaunchTarget?: (target: string) => boolean | void;
     refreshAppLaunchTarget?: () => string;
     t?: Translate;
@@ -21,6 +22,7 @@
 
   let {
     brand = {},
+    independent = false,
     appLaunchTarget = "",
     refreshAppLaunchTarget = () => appLaunchTarget,
     openAppLaunchTarget = () => false,
@@ -157,7 +159,7 @@
 <div class="app-launch-shell">
   <main class="app-launch-panel">
     <div class="app-launch-brand" aria-hidden="true">
-      <BrandMark {brand} size="md" />
+      <BrandMark {brand} {independent} size="md" />
     </div>
     <h1>{title}</h1>
     <p>{hint}</p>

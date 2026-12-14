@@ -3,7 +3,7 @@ import type { ThemesStore } from "./stores/themesStore.svelte";
 
 type SaveAppearanceOptions = {
   settingsStore: Pick<SettingsStore, "saveSettings">;
-  themesStore: Pick<ThemesStore, "saveThemes">;
+  themesStore?: Pick<ThemesStore, "saveThemes">;
   dirtyKeys: string[];
   onSettingsSaved: (payload: SettingsSavedPayload) => void | Promise<void>;
 };
@@ -37,8 +37,7 @@ export async function saveAppearanceChanges({
   }
   // Refreshing the application can remount the editor and reload its catalog.
   // Persist both drafts before invoking either application refresh callback.
-  const themesSaved = await themesStore.saveThemes();
-  if (!themesSaved) return false;
+  if (themesStore && !(await themesStore.saveThemes())) return false;
   if (dirtyKeys.length) {
     await onSettingsSaved({ ...savedSettings, reloadFrontend: shouldReloadFrontend });
   }

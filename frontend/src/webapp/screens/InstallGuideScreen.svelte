@@ -75,6 +75,7 @@
     t = (key, _params = {}, fallback = "") => fallback || key,
     publicMode = false,
     serviceMode = false,
+    showSubscriptionQr = true,
   }: {
     currentLang?: string;
     telegramPlatform?: string;
@@ -89,6 +90,7 @@
     t?: Translate;
     publicMode?: boolean;
     serviceMode?: boolean;
+    showSubscriptionQr?: boolean;
   } = $props();
 
   const installGuidesStore = getInstallGuidesStore();
@@ -171,7 +173,9 @@
       )
     )
   );
-  const selectedConnectionLink = $derived(resolveInstallQrLink(guideSubscription));
+  const selectedConnectionLink = $derived(
+    showSubscriptionQr ? resolveInstallQrLink(guideSubscription) : ""
+  );
   const shareUrl = $derived(
     serviceMode
       ? ""

@@ -92,6 +92,7 @@ export function computeAppShellView({
     topupUnlockPercent,
   });
   const themeView = computeThemeView({
+    independentServices: cfg.serviceModel === "independent",
     themePreviewDraft,
     themePreviewKey,
     data,

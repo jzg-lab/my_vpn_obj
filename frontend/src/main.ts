@@ -124,6 +124,7 @@ if (target) {
         getLang: () => String(config.language || navigator.language || "ru"),
       });
       const theme = computeThemeView({
+        independentServices: config.serviceModel === "independent",
         themePreviewDraft: null,
         themePreviewKey: null,
         data: null,

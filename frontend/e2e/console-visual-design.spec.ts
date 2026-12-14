@@ -160,6 +160,9 @@ for (const width of [390, 1440]) {
       await page.keyboard.press("Escape");
       await expect(dialog).toHaveCount(0);
       await card.getByRole("button", { name: /连接.*导入/ }).click();
+      await expect(dialog.getByRole("img", { name: "订阅二维码" })).toBeVisible();
+      await expect(dialog.locator(".install-layout, .install-platform-trigger")).toHaveCount(0);
+      await expect(dialog.getByRole("button", { name: "下载 PNG" })).toBeEnabled();
       await expect(dialog.getByRole("textbox", { name: "导入订阅" })).toHaveValue(
         new RegExp(id + "$")
       );

@@ -139,6 +139,20 @@ for (const width of [1440, 390]) {
     await page.keyboard.press("Escape");
 
     await page.goto(url("admin/appearance"));
+    const serviceAppearance = page.locator(".service-appearance");
+    await expect(serviceAppearance).toContainText("青绿浅色");
+    await expect(serviceAppearance.locator(".console-mark")).toHaveCount(3);
+    await expect(serviceAppearance.locator(".sample-plan")).toHaveCount(2);
+    await expect(page.locator(".appearance-library, [data-theme-key]")).toHaveCount(0);
+    await expect(serviceAppearance.getByRole("textbox", { name: "网站图标地址" })).toBeVisible();
+    await expect(serviceAppearance.getByRole("textbox", { name: "标志图片地址" })).toBeVisible();
+    await page.screenshot({
+      path: info.outputPath(`chinese-appearance-${width}.png`),
+      fullPage: true,
+    });
+
+    // The upstream storefront still supports the theme library and its editor.
+    await page.goto("/demo/runtime/admin/appearance?mock=checkout-addons&theme_preview=dark");
     await page.locator('[data-theme-key="dark"] .theme-card-actions button').last().click();
     dialog = page.locator(".appearance-settings-dialog");
     await expect(dialog.locator(".appearance-preset-row")).toContainText("翡翠绿");

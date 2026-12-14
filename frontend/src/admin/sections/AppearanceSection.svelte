@@ -1,6 +1,6 @@
 <script lang="ts">
   import { saveAppearanceChanges } from "$lib/admin/saveAppearance";
-  import { getSettingsStore, getThemesStore } from "$lib/admin/context";
+  import { getAdminServiceModel, getSettingsStore, getThemesStore } from "$lib/admin/context";
   import { AdminEmptyState } from "$components/patterns/admin/index.js";
   import { onMount } from "svelte";
   import { captureThemePreview } from "$lib/admin/captureThemePreview";
@@ -32,6 +32,8 @@
     TokenMap,
   } from "$lib/admin/appearanceOptions";
   import "./AppearanceSection.css";
+  import { appearanceBehaviorSettings } from "$lib/admin/appearanceBehavior";
+  import ServiceAppearance from "./appearance/ServiceAppearance.svelte";
   import AppearanceLibrary from "./appearance/AppearanceLibrary.svelte";
   import AppearanceBrandCard from "./appearance/AppearanceBrandCard.svelte";
   import AppearanceDefaultThemeEditor from "./appearance/AppearanceDefaultThemeEditor.svelte";
@@ -64,6 +66,7 @@
     appFaviconUseCustom?: boolean;
   } = $props();
 
+  const serviceModel = getAdminServiceModel();
   const settingsStore = getSettingsStore();
   const themesStore = getThemesStore();
   const APPEARANCE_SETTING_KEYS = new Set([
@@ -98,12 +101,11 @@
     settingsSections.find((section: SettingsSection) => section.id === "appearance")?.fields || []
   );
   const activeKey = $derived(themesCatalog.default_theme);
-  const dirtyCount = $derived(
-    Object.keys(settingsDirty || {}).filter((key) => isAppearanceSettingKey(key)).length
-  );
-  const appearanceDirtyCount = $derived(dirtyCount + (themesDirty ? 1 : 0));
   const appearanceDirtyKeys = $derived(
     Object.keys(settingsDirty || {}).filter((key) => isAppearanceSettingKey(key))
+  );
+  const appearanceDirtyCount = $derived(
+    appearanceDirtyKeys.length + (!serviceModel.independent && themesDirty ? 1 : 0)
   );
   const defaultTheme: ThemeEntry | undefined = $derived(
     (themesCatalog.themes || []).find((theme) => theme.key === DEFAULT_THEME_KEY)
@@ -124,84 +126,13 @@
     visibleThemes.filter((theme) => theme.key !== DEFAULT_THEME_KEY)
   );
   const defaultThemeIsCurrent = $derived(activeKey === DEFAULT_THEME_KEY);
-  const userThemeModeEnabled = $derived(
-    boolAppearanceSettingValue("WEBAPP_USER_THEME_MODE_ENABLED", true)
+  const behaviorSettings = $derived(
+    appearanceBehaviorSettings(
+      serviceModel.independent,
+      boolAppearanceSettingValue,
+      (key, enabled) => settingsStore.markDirty(key, enabled)
+    )
   );
-  const compactHomeEnabled = $derived(
-    boolAppearanceSettingValue("WEBAPP_COMPACT_HOME_ENABLED", false)
-  );
-  const compactLoginEnabled = $derived(
-    boolAppearanceSettingValue("WEBAPP_COMPACT_LOGIN_ENABLED", true)
-  );
-  const adminThemeEffectsEnabled = $derived(
-    boolAppearanceSettingValue("WEBAPP_ADMIN_THEME_EFFECTS_ENABLED", false)
-  );
-  const checkoutAddonValueAnimationEnabled = $derived(
-    boolAppearanceSettingValue("WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED", true)
-  );
-  const checkoutAddonEditorExpandedByDefault = $derived(
-    boolAppearanceSettingValue("WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT", false)
-  );
-
-  const behaviorSettings = $derived([
-    {
-      key: "admin-theme-effects",
-      labelKey: "settings_field_webapp_admin_theme_effects_enabled_label",
-      labelFallback: "Theme JavaScript for administrators",
-      descriptionKey: "settings_field_webapp_admin_theme_effects_enabled_description",
-      descriptionFallback:
-        "Run consented theme effects for administrators in the Mini App, outside the admin panel.",
-      enabled: adminThemeEffectsEnabled,
-      onChange: setAdminThemeEffectsEnabled,
-    },
-    {
-      key: "theme-mode",
-      labelKey: "appearance_user_theme_mode_title",
-      labelFallback: "User theme mode selection",
-      descriptionKey: "appearance_user_theme_mode_sub",
-      descriptionFallback: "Allow users to choose Auto, Light, or Dark within the current theme.",
-      enabled: userThemeModeEnabled,
-      onChange: setUserThemeModeEnabled,
-    },
-    {
-      key: "compact-home",
-      labelKey: "settings_field_webapp_compact_home_enabled_label",
-      labelFallback: "Compact Home screen",
-      descriptionKey: "settings_field_webapp_compact_home_enabled_description",
-      descriptionFallback:
-        "Combine subscription status, traffic usage, and balance into one compact summary card.",
-      enabled: compactHomeEnabled,
-      onChange: setCompactHomeEnabled,
-    },
-    {
-      key: "compact-login",
-      labelKey: "settings_field_webapp_compact_login_enabled_label",
-      labelFallback: "Compact login methods",
-      descriptionKey: "settings_field_webapp_compact_login_enabled_description",
-      descriptionFallback:
-        "Show login methods as icons when more than one is available; individual methods can keep wide buttons.",
-      enabled: compactLoginEnabled,
-      onChange: setCompactLoginEnabled,
-    },
-    {
-      key: "addon-animation",
-      labelKey: "settings_field_webapp_checkout_addon_value_animation_enabled_label",
-      labelFallback: "Animate tariff parameter values",
-      descriptionKey: "settings_field_webapp_checkout_addon_value_animation_enabled_description",
-      descriptionFallback: "Animate numeric values while tariff parameters change in checkout.",
-      enabled: checkoutAddonValueAnimationEnabled,
-      onChange: setCheckoutAddonValueAnimationEnabled,
-    },
-    {
-      key: "addon-expanded",
-      labelKey: "settings_field_webapp_checkout_addon_editor_expanded_by_default_label",
-      labelFallback: "Expand tariff parameters by default",
-      descriptionKey: "settings_field_webapp_checkout_addon_editor_expanded_by_default_description",
-      descriptionFallback: "Open the tariff parameter editor when checkout is shown.",
-      enabled: checkoutAddonEditorExpandedByDefault,
-      onChange: setCheckoutAddonEditorExpandedByDefault,
-    },
-  ]);
 
   function isAppearanceSettingKey(key: string): boolean {
     return APPEARANCE_SETTING_KEYS.has(key) || appearanceFields.some((field) => field.key === key);
@@ -222,30 +153,6 @@
       return ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
     }
     return Boolean(value);
-  }
-
-  function setUserThemeModeEnabled(enabled: boolean): void {
-    settingsStore.markDirty("WEBAPP_USER_THEME_MODE_ENABLED", Boolean(enabled));
-  }
-
-  function setCompactHomeEnabled(enabled: boolean): void {
-    settingsStore.markDirty("WEBAPP_COMPACT_HOME_ENABLED", Boolean(enabled));
-  }
-
-  function setAdminThemeEffectsEnabled(enabled: boolean): void {
-    settingsStore.markDirty("WEBAPP_ADMIN_THEME_EFFECTS_ENABLED", Boolean(enabled));
-  }
-
-  function setCompactLoginEnabled(enabled: boolean): void {
-    settingsStore.markDirty("WEBAPP_COMPACT_LOGIN_ENABLED", Boolean(enabled));
-  }
-
-  function setCheckoutAddonValueAnimationEnabled(enabled: boolean): void {
-    settingsStore.markDirty("WEBAPP_CHECKOUT_ADDON_VALUE_ANIMATION_ENABLED", Boolean(enabled));
-  }
-
-  function setCheckoutAddonEditorExpandedByDefault(enabled: boolean): void {
-    settingsStore.markDirty("WEBAPP_CHECKOUT_ADDON_EDITOR_EXPANDED_BY_DEFAULT", Boolean(enabled));
   }
 
   function themeTitle(theme: ThemeEntry): string {
@@ -631,7 +538,7 @@
   async function saveAppearance(): Promise<void> {
     await saveAppearanceChanges({
       settingsStore,
-      themesStore,
+      themesStore: serviceModel.independent ? undefined : themesStore,
       dirtyKeys: appearanceDirtyKeys,
       onSettingsSaved,
     });
@@ -780,7 +687,7 @@
   }
 
   onMount(() => {
-    themesStore.loadThemes();
+    if (!serviceModel.independent) themesStore.loadThemes();
     settingsStore.loadSettings();
   });
 </script>
@@ -791,6 +698,7 @@
     {brand}
     {appFaviconUrl}
     {appFaviconUseCustom}
+    independent={serviceModel.independent}
     {appearanceDirtyCount}
     {settingsSaving}
     {themesSaving}
@@ -890,8 +798,10 @@
   />
 {/snippet}
 
-{#if themesLoading || settingsLoading}
+{#if settingsLoading || (!serviceModel.independent && themesLoading)}
   <AdminEmptyState>{at("loading", {}, "Loading…")}</AdminEmptyState>
+{:else if serviceModel.independent}
+  <ServiceAppearance {at} {brand} {brandEditor} {behaviorEditor} />
 {:else}
   <AppearanceLibrary
     {currentLang}

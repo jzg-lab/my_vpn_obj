@@ -108,6 +108,7 @@
   const EMPTY_MOCK: WebappMockSource = {
     config: {
       ...FALLBACK_WEBAPP_CONFIG,
+      serviceModel: "independent",
       title: FALLBACK_BRAND_TITLE,
     },
     data: {
@@ -158,6 +159,7 @@
     ...(MOCK ? MOCK.config : {}),
     ...(injectedConfig || {}),
   } as WebappConfig;
+  const independentServices = CFG.serviceModel === "independent";
   const docsDemoRouter = createDocsDemoRouter({
     currentSearchParams,
     getParentRouteConsumed: () => docsDemoParentRouteConsumed,
@@ -193,7 +195,9 @@
   );
   const user: UserProfile = $derived(asWebappRecord(data?.user) as UserProfile);
   const isAdmin = $derived(Boolean(user?.is_admin) && !shellState.adminAccessRevoked);
-  const themePreviewKey = $derived(mode === "app" && isAdmin ? requestedThemePreviewKey : "");
+  const themePreviewKey = $derived(
+    !independentServices && mode === "app" && isAdmin ? requestedThemePreviewKey : ""
+  );
   const themePreviewDraft = $derived(
     themePreviewKey ? readThemePreviewDraft(themePreviewKey) : null
   );
@@ -608,7 +612,7 @@
   });
 
   const appLoadExecutor = createAppLoadExecutor({
-    independentServices: CFG.serviceModel === "independent",
+    independentServices,
     adminRuntime,
     applyPostLoadBillingDeeplinks,
     currentSearchParams,
@@ -825,13 +829,14 @@
 
 <ThemeEffectsHost
   client={dataClient.apiClient}
-  enabled={themeEffectsEnabled({
-    mode,
-    screen,
-    user,
-    previewKey: previewThemeKey,
-    adminEffectsEnabled: Boolean(CFG.adminThemeEffectsEnabled),
-  })}
+  enabled={!independentServices &&
+    themeEffectsEnabled({
+      mode,
+      screen,
+      user,
+      previewKey: previewThemeKey,
+      adminEffectsEnabled: Boolean(CFG.adminThemeEffectsEnabled),
+    })}
   identity={themeEffectsIdentity(user)}
   themeKey={resolvedThemeKey}
   previewKey={previewThemeKey}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
+  import ServiceConnectionPicker from "../ServiceConnectionPicker.svelte";
   import ServicesToolbar from "../ServicesToolbar.svelte";
   import ServiceHelp from "../ServiceHelp.svelte";
   import ServiceQuota from "../ServiceQuota.svelte";
@@ -45,6 +46,7 @@
     onAccount,
     onSupport,
     install = false,
+    tab = $bindable("services"),
     goInstall,
     goServices,
     onHelp,
@@ -59,11 +61,12 @@
     onAccount: () => void;
     onSupport?: () => void;
     install?: boolean;
+    tab?: "services" | "catalog";
     goInstall: () => void;
     goServices: () => void;
     onHelp?: (serviceId: string) => void;
   } = $props();
-  let tab = $state<"services" | "catalog">("services");
+  let failedAvatar = $state("");
   let page = $state(0);
   let revision = $state(0);
   let services = $state<UserService[]>([]);
@@ -76,7 +79,8 @@
   let scopeApi: ApiClient["api"] | undefined;
   let intent = $state<"details" | "connect" | "guide">("details");
   let selectedId = $state("");
-  let guideId = $state("");
+  let connectionId = $state("");
+  const selectedPlan = $derived(services.find((item) => item.id === connectionId));
   let detail = $state<UserService | null>(null);
   let detailLoading = $state(false);
   let detailFailed = $state(false);
@@ -89,7 +93,7 @@
   const pageSize = 10;
 
   $effect(() => {
-    const currentTab = tab;
+    const currentTab = install ? "services" : tab;
     const currentPage = page;
     void revision;
     const controller = new AbortController();
@@ -99,7 +103,7 @@
     if (scope !== nextScope || scopeApi !== api) {
       scope = nextScope;
       scopeApi = api;
-      guideId = "";
+      connectionId = "";
       services = [];
       plans = [];
       total = 0;
@@ -127,7 +131,12 @@
           if (controller.signal.aborted) return;
           services = result.services;
           total = result.total;
-          if (install) guideId = result.total === 1 ? result.services[0]?.id || "" : "";
+          if (install) {
+            // A refresh must never switch an existing selection to a different service.
+            if (connectionId) {
+              if (!result.services.some((item) => item.id === connectionId)) connectionId = "";
+            } else if (result.total === 1) connectionId = result.services[0]?.id || "";
+          }
         } else {
           const result = unwrap(
             await api(builtApiPath<"/api/service-catalog">(`/service-catalog${query}`), {
@@ -253,26 +262,44 @@
 
 <main class="content with-nav services-screen">
   <header class="services-header">
-    {#if !install}
-      <div class="services-brand-row">
-        <div class="brand-row"><BrandMark {brand} independent /><strong>{brandTitle}</strong></div>
-        {#if tab === "services"}<Button
-            variant="ghost"
-            class="refresh-services"
-            disabled={loading}
-            aria-label={t(loading && readAt ? "wa_services_refreshing" : "wa_services_refresh")}
-            onclick={() => revision++}><RefreshCw size={16} /></Button
-          >{/if}
-        <Button
-          class="customer-avatar"
-          variant="ghost"
-          onclick={onAccount}
-          aria-label={t("wa_services_account")}
-        >
-          {#if avatarUrl}<img src={avatarUrl} alt="" loading="lazy" referrerpolicy="no-referrer" />
-          {:else}<UserRound size={22} />{/if}
-        </Button>
-      </div>
+    <div class="services-brand-row">
+      <div class="brand-row"><BrandMark {brand} independent /><strong>{brandTitle}</strong></div>
+      <Button
+        variant="ghost"
+        class="refresh-services"
+        disabled={loading}
+        aria-label={t(loading && readAt ? "wa_services_refreshing" : "wa_services_refresh")}
+        onclick={() => revision++}><RefreshCw size={16} /></Button
+      >
+      <Button
+        class="customer-avatar"
+        variant="ghost"
+        onclick={onAccount}
+        aria-label={t("wa_services_account")}
+      >
+        {#if avatarUrl && avatarUrl !== failedAvatar}<img
+            src={avatarUrl}
+            alt=""
+            loading="lazy"
+            referrerpolicy="no-referrer"
+            onerror={() => (failedAvatar = avatarUrl)}
+          />
+        {:else}<UserRound size={22} />{/if}
+      </Button>
+    </div>
+    <h1 class="visually-hidden">
+      {t(
+        install
+          ? "wa_services_connect"
+          : tab === "catalog"
+            ? "wa_services_catalog"
+            : "wa_services_nav"
+      )}
+    </h1>
+  </header>
+  <ServicesToolbar {t} {install} {goInstall} {goServices} bind:tab bind:page />
+  {#if !install && tab === "services"}
+    <div class="service-intro">
       <div class="service-customer-summary">
         <div>
           <span>{t("wa_services_welcome")}</span><strong
@@ -286,24 +313,16 @@
         {/if}
       </div>
       <p class="service-notice"><Info size={17} />{t("wa_services_independent_hint")}</p>
-    {/if}
-    <h1 class:visually-hidden={!install}>
-      {t(install ? "wa_services_connect" : "wa_services_nav")}
-    </h1>
-  </header>
-  {#if install || tab === "catalog"}<ServicesToolbar
-      {t}
-      {install}
-      {loading}
-      {readAt}
-      {goInstall}
-      {goServices}
-      bind:tab
-      bind:page
-      onrefresh={() => revision++}
-    />{/if}
+    </div>
+  {/if}
   <section
-    aria-label={t(tab === "services" ? "wa_services_title" : "wa_services_catalog")}
+    aria-label={t(
+      install
+        ? "wa_services_connect"
+        : tab === "services"
+          ? "wa_services_title"
+          : "wa_services_catalog"
+    )}
     aria-busy={loading}
   >
     {#if failed}<Card
@@ -328,25 +347,19 @@
           ></Card
         >
       {:else}
-        {#if total > 1}
-          <p>{t("wa_services_select_connection")}</p>
-          <div class="services-tabs">
-            {#each services as service (service.id)}
-              <Button
-                variant={guideId === service.id ? "default" : "secondary"}
-                aria-pressed={guideId === service.id}
-                onclick={() => (guideId = service.id)}
-                >{service.name} · #{service.id.slice(-8)}</Button
-              >
-            {/each}
-          </div>
+        <ServiceConnectionPicker
+          {t}
+          {services}
+          {total}
+          {loading}
+          selected={selectedPlan}
+          onselect={(id) => (connectionId = id)}
+        />
+        {#if selectedPlan && !loading}
+          {#key selectedPlan.id}
+            <ServiceSubscription {api} {t} serviceId={selectedPlan.id} mode="install" />
+          {/key}
         {/if}
-        {#if guideId}{#key guideId}<ServiceSubscription
-              {api}
-              {t}
-              serviceId={guideId}
-              guided
-            />{/key}{/if}
       {/if}
     {:else if !install && readAt && tab === "services"}
       {#if !services.length}<Card
@@ -432,7 +445,7 @@
         {/each}
       </div>
     {/if}
-    {#if readAt && total > pageSize}
+    {#if readAt && total > pageSize && !(install && selectedPlan)}
       <AdminPagination
         appearance="webapp"
         disabled={loading || failed}
@@ -454,17 +467,6 @@
   {#if !install && tab === "services"}
     <ServiceHelp {t} {onSupport} />
   {/if}
-  {#if !install && tab === "services"}<ServicesToolbar
-      {t}
-      {install}
-      {loading}
-      {readAt}
-      {goInstall}
-      {goServices}
-      bind:tab
-      bind:page
-      onrefresh={() => revision++}
-    />{/if}
   <p class="service-sync">{t("wa_services_timezone")}</p>
 </main>
 
@@ -489,10 +491,9 @@
         {api}
         {t}
         serviceId={visibleDetail.id}
-        guideOnly={intent === "guide"}
-        guided
+        mode={intent}
       />{/key}
-  {:else if visibleDetail}
+  {:else if visibleDetail && (intent === "details" || !detailLoading)}
     {@const service = visibleDetail}
     {@const reset = serviceResetState(service)}
     <div class="service-detail">
@@ -570,6 +571,7 @@
     gap: 16px;
     align-content: start;
   }
+  .service-intro,
   .services-header {
     display: grid;
     gap: 12px;
@@ -597,6 +599,7 @@
     margin-bottom: 6px;
   }
   .services-brand-row .brand-row {
+    overflow-wrap: anywhere;
     margin: 0;
     font-size: 16px;
     min-width: 0;
@@ -608,6 +611,7 @@
     color: var(--muted);
   }
   .services-brand-row :global(.customer-avatar) {
+    background: var(--panel-3);
     width: 44px;
     height: 44px;
     padding: 6px;

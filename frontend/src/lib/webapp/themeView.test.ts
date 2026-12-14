@@ -29,6 +29,30 @@ const BASE = {
 };
 
 describe("computeThemeView", () => {
+  it.each(["home", "admin", "install"])(
+    "keeps the service palette on %s through legacy previews",
+    (screen) => {
+      const view = computeThemeView({
+        ...BASE,
+        screen,
+        independentServices: true,
+        themePreference: "dark",
+        systemColorScheme: "dark",
+        themePreviewKey: "dark",
+        themePreviewDraft: { catalog: CATALOG },
+        data: { themes_catalog: CATALOG, user: { is_admin: true } },
+        user: { is_admin: true },
+      });
+      expect(view.shellToneClass).toBe("theme-light");
+      expect(view.shellThemeClass).toBe("service-palette");
+      expect(view.toastTheme).toBe("light");
+      expect(view.userThemeModeEnabled).toBe(false);
+      expect(view.shellThemeCssHref).toBeNull();
+      expect(view.previewThemeKey).toBe("");
+      expect(view.shellStyle).toBe("");
+    }
+  );
+
   it("uses the catalog default theme on app screens", () => {
     const view = computeThemeView(BASE);
     expect(view.resolvedThemeKey).toBe("ocean");

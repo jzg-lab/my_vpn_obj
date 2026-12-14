@@ -219,7 +219,7 @@
   <div class="phone-screen auth-screen">
     <div class="auth-card-wrap">
       <div class="login-brand login-brand-auth">
-        <BrandMark {brand} size="xl" />
+        <BrandMark {brand} independent={CFG.serviceModel === "independent"} size="xl" />
         <h1>{brandTitle}</h1>
       </div>
       <section class="card auth-card" style:height={authCardHeight}>

@@ -65,7 +65,7 @@ for (const width of [1440, 390]) {
     await expect(screen).toContainText("365 дней");
     await expect(screen).toContainText("Услуги подключает администратор");
     await expect(screen.locator("[data-service-id]")).toHaveCount(0);
-    await screen.getByRole("button", { name: "Мои услуги", exact: true }).click();
+    await screen.getByRole("button", { name: "Мои тарифы", exact: true }).click();
     await expect(cards).toHaveCount(10);
     await page.screenshot({
       path: testInfo.outputPath(`service-home-${width}.png`),

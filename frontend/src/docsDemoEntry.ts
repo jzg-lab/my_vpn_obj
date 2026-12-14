@@ -21,6 +21,7 @@ import "./styles.css";
 
 const RUNTIME_BASE = "/demo/runtime";
 const DEFAULT_FAVICON_DIGEST = "19b2a242e5b7bc2d";
+const SERVICE_FAVICON_DIGEST = "44837060cadf8f1c";
 const DEMO_HOME_LOGO_SCALE = 70;
 
 type DemoTheme = {
@@ -87,7 +88,11 @@ async function loadInstallGuidesConfig(mockMode: string): Promise<void> {
 function prepareMockConfig(mockMode: string): void {
   restoreDemoSettings();
   const logoUrl = runtimePath("default-brand/default-logo.webp");
-  const faviconUrl = runtimePath(`default-brand/favicons/${DEFAULT_FAVICON_DIGEST}/icon-180.png`);
+  const digest =
+    DEV_MOCK.config.serviceModel === "independent"
+      ? SERVICE_FAVICON_DIGEST
+      : DEFAULT_FAVICON_DIGEST;
+  const faviconUrl = runtimePath(`default-brand/favicons/${digest}/icon-180.png`);
   DEV_MOCK.config.logoUrl = logoUrl;
   DEV_MOCK.config.faviconUrl = faviconUrl;
   DEV_MOCK.config.languages = (DEV_MOCK.config.languages || []).filter(
@@ -149,6 +154,7 @@ async function bootstrap(): Promise<void> {
           String(DEV_MOCK.data.user?.language_code || DEV_MOCK.config.language || "ru"),
       });
       const theme = computeThemeView({
+        independentServices: DEV_MOCK.config.serviceModel === "independent",
         themePreviewDraft: null,
         themePreviewKey: params.get("theme_preview"),
         data: DEV_MOCK.data,

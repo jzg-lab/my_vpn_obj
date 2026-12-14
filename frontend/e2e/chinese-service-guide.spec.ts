@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 for (const width of [1440, 390]) {
-  test(`one usable plan opens the install guide directly at ${width}px`, async ({ page }, info) => {
+  test(`one usable plan opens import directly and offers the guide at ${width}px`, async ({
+    page,
+  }, info) => {
     await page.setViewportSize({ width, height: 900 });
     await page.addInitScript(() => localStorage.setItem("rw_minishop_demo_language", "zh-hans"));
     await page.goto("/demo/runtime/services?mock=services&delivery=single&theme_preview=dark");
@@ -11,7 +13,11 @@ for (const width of [1440, 390]) {
       .click();
     await expect(page).toHaveURL(/\/install\?/);
     await page.reload();
+    await expect(page.getByRole("img", { name: "订阅二维码" })).toBeVisible();
+    await expect(page.locator(".install-platform-trigger")).toHaveCount(0);
+    await page.locator(".service-guide summary").click();
     await expect(page.locator(".install-platform-trigger")).toBeVisible();
+    await expect(page.getByRole("img", { name: "订阅二维码" })).toHaveCount(1);
     await expect(page.getByRole("textbox", { name: "导入订阅" })).toHaveValue(
       /00000000000000000000000000000012/
     );
