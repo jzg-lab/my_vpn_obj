@@ -173,6 +173,30 @@ test("same-name plans, unconfirmed usage and a removed selection do not expose a
   expect(fixture.state.writes).toEqual([]);
 });
 
+test("the refresh button keeps its place in keyboard order while plans load", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const fixture = await installServiceReads(page, "user", "zh-hans");
+  fixture.holdNext();
+  const tab = page.locator('.services-tabs > button[aria-pressed="true"]');
+  const refresh = page.locator(".refresh-services");
+  try {
+    await fixture.goto();
+    await expect.poll(() => fixture.state.reads).toBe(1);
+    await expect(refresh).toBeDisabled();
+    await tab.focus();
+    await page.keyboard.press("Shift+Tab");
+    await expect(refresh).toBeFocused();
+    await page.keyboard.press("Enter");
+  } finally {
+    fixture.release();
+  }
+  await expect(refresh).toBeEnabled();
+  await page.keyboard.press("Tab");
+  await expect(tab).toBeFocused();
+  expect(fixture.state.reads).toBe(1);
+  expect(fixture.state.writes).toEqual([]);
+});
+
 test("loading under a saved dark preview uses the shield and honours reduced motion", async ({
   page,
 }, info) => {

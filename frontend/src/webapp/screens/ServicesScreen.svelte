@@ -267,9 +267,11 @@
       <Button
         variant="ghost"
         class="refresh-services"
-        disabled={loading}
+        aria-disabled={loading}
         aria-label={t(loading && readAt ? "wa_services_refreshing" : "wa_services_refresh")}
-        onclick={() => revision++}><RefreshCw size={16} /></Button
+        onclick={() => {
+          if (!loading) revision++;
+        }}><RefreshCw size={16} /></Button
       >
       <Button
         class="customer-avatar"
@@ -609,6 +611,10 @@
     min-width: 40px;
     padding: 6px;
     color: var(--muted);
+  }
+  .services-brand-row :global(.refresh-services[aria-disabled="true"]) {
+    cursor: progress;
+    background: var(--panel-3);
   }
   .services-brand-row :global(.customer-avatar) {
     background: var(--panel-3);

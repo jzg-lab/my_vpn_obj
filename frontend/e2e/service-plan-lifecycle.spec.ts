@@ -132,6 +132,9 @@ for (const width of [390, 1440]) {
     const choice = page.getByRole("button", { name: /00000012/ });
     await choice.click();
     await expect(page.getByRole("textbox", { name: "导入订阅" })).toHaveValue(/12$/);
+    await page.getByRole("button", { name: "切换套餐" }).click();
+    await expect(page.getByRole("textbox", { name: "导入订阅" })).toHaveCount(0);
+    await expect(choice).toBeFocused();
     await page.getByRole("button", { name: /00000013/ }).click();
     await expect(page.getByRole("textbox", { name: "导入订阅" })).toHaveValue(/13$/);
     await page.screenshot({
