@@ -245,7 +245,7 @@
   // section selected by the current service model.
   const normalizeSection = (value: unknown): AdminSectionId => {
     const section = resolveAdminSectionId(value) || "stats";
-    if (independentServices && section === "stats") return "users";
+    if (independentServices && section === "stats") return "console-overview";
     return independentServices && RETIRED_ADMIN_SECTIONS.has(section) ? "service-plans" : section;
   };
   const settingsPathKey = (path: unknown): string => (Array.isArray(path) ? path : []).join("/");

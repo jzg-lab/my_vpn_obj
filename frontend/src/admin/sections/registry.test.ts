@@ -52,11 +52,11 @@ describe("admin extension feature metadata", () => {
 });
 
 describe("admin navigation groups", () => {
-  it("places customer and node workflows before secondary operations", () => {
+  it("places the overview first, then customer and node workflows", () => {
     const coreGroupIds = ADMIN_SECTION_GROUPS.map((group) => group.id);
     expect(coreGroupIds.slice(0, 7)).toEqual([
-      "customers",
       "overview",
+      "customers",
       "nodes",
       "operations",
       "marketing",

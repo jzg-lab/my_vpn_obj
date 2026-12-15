@@ -71,10 +71,11 @@ for (const surface of ["customer", "global"] as const) {
       const group = sidebar.locator('[data-admin-nav-group="customers"]');
       async function tabToGroup() {
         await page.keyboard.press("Tab");
+        await expect(sidebar.locator('[data-admin-section="console-overview"]')).toBeFocused();
+        await page.keyboard.press("Tab");
         await expect(customers).toBeFocused();
         await page.keyboard.press("Tab");
         await expect(group).toBeFocused();
-        if ((await group.getAttribute("aria-expanded")) !== "true") await group.press("Enter");
         await expect(group).toHaveAttribute("aria-expanded", "true");
         await page.keyboard.press("Tab");
         await expect(sidebar.locator('[data-admin-section="service-plans"]')).toBeFocused();
@@ -210,6 +211,9 @@ for (const surface of ["customer", "global"] as const) {
         await expect(exit).toBeFocused();
         const customers = sidebar.locator('[data-admin-nav-group="customers"]');
         await tabTo(page, customers, "customer-group", evidence);
+        await expect(customers).toHaveAttribute("aria-expanded", "true");
+        await page.keyboard.press("Enter");
+        await expect(customers).toHaveAttribute("aria-expanded", "false");
         await page.keyboard.press("Enter");
         await expect(customers).toHaveAttribute("aria-expanded", "true");
         await tabTo(page, navigation, "navigation", evidence);

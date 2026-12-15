@@ -418,7 +418,7 @@ for (const width of [1440, 390]) {
         await page.getByRole("button", { name: locale.wa_nav_settings, exact: true }).click();
         await page.locator('[data-webapp-action="open-admin-panel"]').click();
       } else await page.locator(".rail-admin-entry").click();
-      await expect(page.locator('[data-admin-active-section="users"]')).toBeVisible();
+      await expect(page.locator('[data-admin-active-section="console-overview"]')).toBeVisible();
       if (width < 800) await page.getByRole("button", { name: label("menu"), exact: true }).click();
       await page.getByRole("button", { name: label("exit"), exact: true }).click();
       await expect(page.locator(".admin-screen-wrap")).toHaveCount(0);
@@ -435,7 +435,7 @@ for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       await installConsoleApi(page, "normal", language);
       await page.goto(url("stats"));
-      await expect(page.locator('[data-admin-active-section="users"]')).toBeVisible();
+      await expect(page.locator('[data-admin-active-section="console-overview"]')).toBeVisible();
       if (width < 1024) await page.locator(".admin-mobile-toggle").click();
       const overviewLink = page.locator('[data-admin-section="console-overview"]');
       await expect(overviewLink).toBeVisible();

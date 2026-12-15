@@ -76,8 +76,8 @@ export function defaultQueryForAdminSection(
 }
 
 const CORE_ADMIN_SECTION_GROUPS: AdminSectionGroupDescriptor[] = [
+  { id: "overview", order: 5, i18nKey: "nav_overview", fallbackLabel: "Overview" },
   { id: "customers", order: 10, i18nKey: "console_customers", fallbackLabel: "Customers" },
-  { id: "overview", order: 15, i18nKey: "nav_overview", fallbackLabel: "Overview" },
   { id: "nodes", order: 18, i18nKey: "console_nodes", fallbackLabel: "Nodes" },
   { id: "operations", order: 20, i18nKey: "nav_operations", fallbackLabel: "Operations" },
   { id: "marketing", order: 30, i18nKey: "nav_marketing", fallbackLabel: "Marketing" },

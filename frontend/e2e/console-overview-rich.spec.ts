@@ -89,6 +89,23 @@ async function install(page: Page, language: string, scenario = "normal") {
                       groups: [{ name: "新加坡备用组", id: "sg" }],
                     },
                   ];
+                  const status = url.searchParams.get("status");
+                  if (
+                    url.searchParams.has("inventory_only") &&
+                    (status === "offline" || status === "unknown")
+                  ) {
+                    return {
+                      ok: true,
+                      nodes: rows.filter((row) => row.status === status),
+                      total: status === "offline" ? 4 : 2,
+                      page: 0,
+                      page_size: 1,
+                      coverage: "partial",
+                      sources: detail.sources,
+                      traffic: null,
+                      cache_ttl_seconds: 15,
+                    };
+                  }
                   return {
                     ok: true,
                     nodes: rows.map((row, i) => ({
@@ -279,6 +296,9 @@ for (const width of [1440, 390])
       const chart = page.locator('[data-overview-chart="traffic"]');
       const todos = page.locator("[data-overview-todos]");
       await expect(todos).toContainText("Review this service");
+      await expect(todos.locator("[data-signal=tasks] strong")).toHaveText("1");
+      await expect(todos.locator("[data-signal=offline] strong")).toHaveText(at("console_unknown"));
+      await expect(todos.locator("[data-signal=unknown] strong")).toHaveText(at("console_unknown"));
       await expect(todos).toContainText(at("console_ops_unclassified_error"));
       await expect(todos).not.toContainText("private-token-must-not-display");
       expect(
@@ -320,6 +340,11 @@ for (const width of [1440, 390])
         .click();
       await expect(chart).toContainText(at("console_stale"));
       await expect(page.locator("[data-feedback-waiting]")).toHaveText(at("console_unknown"));
+      for (const key of ["offline", "unknown", "feedback"]) {
+        await expect(todos.locator(`[data-signal=${key}] strong`)).toHaveText(
+          at("console_unknown")
+        );
+      }
       await expect(chart.locator("[data-overview-window]")).toContainText("2026-10-18");
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true
@@ -454,11 +479,27 @@ for (const width of [1440, 390]) {
     }, info) => {
       await page.setViewportSize({ width, height: 990 });
       await install(page, "zh-hans", "workbench");
-      await page.goto(`/demo/runtime/admin/console-overview?mock=services&theme_preview=${theme}`);
+      await page.addInitScript(
+        (mode) => localStorage.setItem("rw_webapp_theme_mode_v1", mode),
+        theme
+      );
+      await page.goto("/demo/runtime/admin/console-overview?mock=services");
+      await expect(page.locator(".admin-screen-wrap")).toHaveCSS("color-scheme", theme);
       const home = page.locator(".console-overview");
       await expect(home).toHaveAttribute("aria-busy", "false");
       await expect(home).toContainText("库存 12 个，显示 3 个");
       await expect(home.locator(".overview-signals")).toContainText("1 / 3");
+      await expect(home.locator("[data-signal=offline] strong")).toHaveText("4");
+      await expect(home.locator("[data-signal=unknown] strong")).toHaveText("2");
+      const reads = await page.evaluate(() =>
+        (
+          window as typeof window & { overviewHarness: { paths: string[] } }
+        ).overviewHarness.paths.filter(
+          (path) => path.includes("inventory_only=true") && path.includes("status=")
+        )
+      );
+      expect(reads).toHaveLength(2);
+      expect(reads.every((path) => path.includes("page_size=1"))).toBe(true);
       const rows = home.locator("[data-node-card-id]");
       await expect(rows).toHaveCount(3);
       await expect(rows.first().getByRole("link")).toHaveCount(3);

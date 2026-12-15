@@ -255,13 +255,7 @@
   };
   let activating = $state(false);
   let trigger: HTMLButtonElement | undefined = $state();
-  let collapsedGroups = $state<string[]>(
-    untrack(() =>
-      serviceModel.independent
-        ? NAV_GROUPS.map((group) => group.id).filter((id) => id !== "overview")
-        : []
-    )
-  );
+  let collapsedGroups = $state<string[]>([]);
   function toggleGroup(id: string, expanded: boolean) {
     collapsedGroups = expanded
       ? [...collapsedGroups, id]
@@ -794,7 +788,9 @@
         hidden={Boolean(usersStore.openedUser)}
         style:display={usersStore.openedUser ? "none" : undefined}
       >
-        <ConfigAlertsBanner {at} section={active} onNavigate={onSetActive} />
+        {#if active !== "console-overview"}
+          <ConfigAlertsBanner {at} section={active} onNavigate={onSetActive} />
+        {/if}
         {#key `${active}:${runtimeSectionEntry}`}
           <div
             class="admin-section-stage"

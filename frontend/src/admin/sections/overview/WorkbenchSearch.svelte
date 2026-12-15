@@ -3,7 +3,7 @@
   import type { ApiClient } from "$lib/webapp/publicApi";
   import { AdminButton, AdminListToolbar } from "$components/patterns/admin/index.js";
   import Input from "$components/ui/input.svelte";
-  import { Search, RefreshCw, UserPlus, MessageSquare } from "$components/ui/icons.js";
+  import { Search, RefreshCw, UserPlus } from "$components/ui/icons.js";
   import type { ServiceTranslate } from "$lib/admin/servicePlans";
 
   const scopes = [
@@ -18,8 +18,6 @@
     routePrefix,
     loading,
     onrefresh,
-    onfeedback,
-    waiting,
     oncustomer,
     onservice,
     onnode,
@@ -29,8 +27,6 @@
     routePrefix: string;
     loading: boolean;
     onrefresh: () => void;
-    onfeedback: () => void;
-    waiting: number | null;
     oncustomer: (query: string, activate: boolean) => void;
     onservice: (query: string) => void;
     onnode: (query: string) => void;
@@ -86,14 +82,6 @@
       <UserPlus size={16} aria-hidden="true" />{at("console_activate_customer")}
     </AdminButton>
     <AdminButton
-      class="feedback-jump"
-      onclick={onfeedback}
-      aria-label={at("console_feedback_jump", { count: waiting ?? at("console_unknown") })}
-      title={at("console_feedback_waiting")}
-    >
-      <MessageSquare size={16} aria-hidden="true" />{waiting ?? at("console_unknown")}
-    </AdminButton>
-    <AdminButton
       disabled={loading}
       onclick={onrefresh}
       aria-label={at("refresh")}
@@ -133,8 +121,7 @@
       border-bottom: 1px solid var(--admin-border);
     }
     .lookup :global(.admin-list-toolbar) {
-      max-width: 440px;
-      margin-left: auto;
+      max-width: 500px;
     }
     .lookup .scopes {
       background: var(--panel-2);
@@ -144,7 +131,7 @@
       color: var(--accent-readable);
     }
     .overview-intro .lookup {
-      max-width: none;
+      max-width: 790px;
     }
   }
   .overview-intro {
@@ -192,15 +179,6 @@
     }
     .scopes :global(.admin-btn) {
       padding-inline: 8px;
-    }
-  }
-  .actions :global(.feedback-jump) {
-    display: none;
-  }
-  @media (max-width: 1149px) {
-    .actions :global(.feedback-jump) {
-      display: inline-flex;
-      padding-inline: 10px;
     }
   }
   @media (max-width: 890px), (min-width: 1024px) and (max-width: 1149px) {

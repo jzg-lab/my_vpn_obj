@@ -615,6 +615,7 @@ export function createAppFactories({
 }
 
 export type ShellAppActionsDeps = {
+  independentServices?: boolean;
   accountStore: AppActionRuntimeDeps["accountStore"];
   actionsStore: AppActionRuntimeDeps["actionsStore"];
   adminRuntime: AppActionRuntimeDeps["adminRuntime"];
@@ -641,6 +642,7 @@ export type ShellAppActionsDeps = {
 };
 
 export function createShellAppActions({
+  independentServices,
   accountStore,
   actionsStore,
   adminRuntime,
@@ -666,6 +668,7 @@ export function createShellAppActions({
   t,
 }: ShellAppActionsDeps): AppActionRuntime {
   return createAppActionRuntime({
+    independentServices,
     accountStore,
     actionsStore,
     adminRuntime,

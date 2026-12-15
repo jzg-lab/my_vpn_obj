@@ -145,7 +145,7 @@ for (const width of [1440, 390]) {
 
     await page.goto(url("admin/appearance"));
     const serviceAppearance = page.locator(".service-appearance");
-    await expect(serviceAppearance).toContainText("青绿浅色");
+    await expect(serviceAppearance).toContainText("网站主题");
     await expect(serviceAppearance.locator(".console-mark")).toHaveCount(3);
     await expect(serviceAppearance.locator(".sample-plan")).toHaveCount(2);
     await expect(page.locator(".appearance-library, [data-theme-key]")).toHaveCount(0);

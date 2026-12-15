@@ -1,12 +1,5 @@
 <script lang="ts">
-  import {
-    Activity,
-    ArrowRight,
-    CalendarDays,
-    CheckCircle2,
-    Server,
-    RefreshCw,
-  } from "$components/ui/icons.js";
+  import { Activity, ArrowRight, Server } from "$components/ui/icons.js";
   import WorkbenchSummary from "./overview/WorkbenchSummary.svelte";
   import WorkbenchSearch from "./overview/WorkbenchSearch.svelte";
   import WorkbenchResources from "./overview/WorkbenchResources.svelte";
@@ -29,8 +22,13 @@
     servicesRouteUrl,
     type ConsoleSummary,
   } from "$lib/admin/consoleServices";
-  import { readConsoleNodes } from "$lib/admin/readConsoleNodes";
-  import ServiceTodo from "./operations/ServiceTodo.svelte";
+  import {
+    readConsoleNodes,
+    readNodeAlertCount,
+    nodeInventoryTotal,
+    type NodeAlertStatus,
+  } from "$lib/admin/readConsoleNodes";
+  import WorkbenchAttention from "./overview/WorkbenchAttention.svelte";
   import {
     nodesRouteUrl,
     nodeRelatedUrl,
@@ -53,18 +51,25 @@
     api,
     at,
     routePrefix = "",
-  }: { api: ApiClient["api"]; at: ServiceTranslate; routePrefix?: string } = $props();
+    onNavigateSection,
+  }: {
+    api: ApiClient["api"];
+    at: ServiceTranslate;
+    routePrefix?: string;
+    onNavigateSection: (section: string) => void;
+  } = $props();
   let summary = $state<ConsoleSummary | null>(null);
   let nodes = $state<components["schemas"]["ConsoleNodesListOut"] | null>(null);
   let localFailed = $state(false);
   let nodesFailed = $state(false);
+  let nodeCounts = $state<Partial<Record<NodeAlertStatus, number | null>>>({});
   let loading = $state(true);
   let nodesLoading = $state(true);
   let table = $state(false);
   let feedbackPanel = $state<HTMLElement>();
-  function showFeedback() {
-    feedbackPanel?.focus({ preventScroll: true });
-    feedbackPanel?.scrollIntoView({ block: "start" });
+  function focusPanel(panel?: HTMLElement) {
+    panel?.focus({ preventScroll: true });
+    panel?.scrollIntoView({ block: "start" });
   }
 
   let summaryLoading = $state(false);
@@ -87,6 +92,7 @@
         (source) => source.source === "nodes" && source.availability === "stale"
       ) === true
   );
+  const nodeSource = $derived(nodes?.sources.find((source) => source.source === "nodes"));
   const healthFields = [
     "delivery_pending",
     "delivery_failed",
@@ -98,6 +104,13 @@
     "account_sync_pending",
     "account_sync_failed",
   ] as const;
+  let detailsPanel = $state<HTMLDetailsElement>();
+  let healthPanel = $state<HTMLElement>();
+  let usagePanel = $state<HTMLElement>();
+  function showDetails(panel?: HTMLElement) {
+    if (detailsPanel) detailsPanel.open = true;
+    focusPanel(panel);
+  }
   const exitFields = [
     "available",
     "occupied",
@@ -221,6 +234,7 @@
         todosLoading = false;
         summary = null;
         nodes = null;
+        nodeCounts = {};
         supportStats = null;
         tickets = null;
         feedbackReadAt = null;
@@ -258,9 +272,27 @@
     const signal = controller.signal;
     todosLoading = true;
     let requestedPlans = false;
+    nodeCounts = {};
+    let pagedTotal: number | null = null;
     function showNodes(page: components["schemas"]["ConsoleNodesListOut"]) {
       if (token !== request) return;
       nodes = page;
+      const total = nodeInventoryTotal(page);
+      if (total === null || total === page.nodes.length) {
+        pagedTotal = null;
+        const count = (status: NodeAlertStatus) =>
+          total === null ? null : page.nodes.filter((node) => node.status === status).length;
+        nodeCounts = { offline: count("offline"), unknown: count("unknown") };
+      } else if (pagedTotal !== total) {
+        pagedTotal = total;
+        nodeCounts = {};
+        for (const status of ["offline", "unknown"] as const) {
+          const apply = (value: number | null) => {
+            if (pagedTotal === total) nodeCounts[status] = value;
+          };
+          void read(token, readNodeAlertCount(api, status, signal), apply, () => apply(null));
+        }
+      }
       if (
         !requestedPlans &&
         page.coverage !== "stale" &&
@@ -382,8 +414,6 @@
     {at}
     {loading}
     onrefresh={() => load()}
-    onfeedback={showFeedback}
-    waiting={supportStats?.awaiting_admin ?? null}
     oncustomer={(initialQuery, activate) => {
       customerPickerTrigger =
         document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -392,6 +422,37 @@
     onservice={(q) => openServices("all", q)}
     onnode={(q) => openNodes("all", q)}
   />
+  <section class="metric-section" data-overview-todos aria-label={at("console_visual_todos")}>
+    <div class="panel-heading">
+      <h3>
+        <Activity size={18} aria-hidden="true" />{at("console_visual_todos")}
+      </h3>
+      <AdminButton size="sm" variant="ghost" onclick={() => openSection("console-operations")}
+        >{at("console_global_attention_entry")}
+        <ArrowRight size={14} aria-hidden="true" /></AdminButton
+      >
+    </div>
+    <WorkbenchAttention
+      {at}
+      {todos}
+      {todosLoading}
+      nodeCounts={inventoryStale ? { offline: null, unknown: null } : nodeCounts}
+      waiting={supportStats?.awaiting_admin ?? (feedbackLoading ? undefined : null)}
+      issues={summary && !localFailed
+        ? healthFields.flatMap((field) => {
+            const count = summary?.health[field];
+            return count ? [{ field, count }] : [];
+          })
+        : []}
+      onTasks={() => openSection("console-operations")}
+      onNodes={openNodes}
+      onFeedback={() => focusPanel(feedbackPanel)}
+      showHealth={() => showDetails(healthPanel)}
+      {onNavigateSection}
+      {openTodo}
+      {openServices}
+    />
+  </section>
   {#if pickingCustomer}
     {#await import("./overview/OverviewActivation.svelte") then { default: Activation }}
       <Activation
@@ -415,44 +476,16 @@
         <AdminButton onclick={closeCustomerPicker}>{at("close")}</AdminButton>
       </p>{/await}
   {/if}
+  <WorkbenchSummary
+    {at}
+    {summary}
+    {summaryLoading}
+    {localFailed}
+    {openSection}
+    showUsage={() => showDetails(usagePanel)}
+  />
   <div class="workbench">
     <div class="lane">
-      <section class="metric-section" data-overview-todos aria-label={at("console_visual_todos")}>
-        <div class="panel-heading">
-          <h3>
-            <Activity size={18} aria-hidden="true" />{at("console_visual_todos")}<AdminBadge
-              variant={todos?.total ? "warning" : "muted"}
-              >{todos?.total ?? at(todosLoading ? "loading" : "console_unknown")}</AdminBadge
-            >
-          </h3>
-          <AdminButton size="sm" variant="ghost" onclick={() => openSection("console-operations")}
-            >{at("console_global_attention_entry")}
-            <ArrowRight size={14} aria-hidden="true" /></AdminButton
-          >
-        </div>
-        {#if !todos && !todosLoading}<p role="status">{at("console_todos_unavailable")}</p>{/if}
-        {#if todos?.total === 0}<p class="todo-empty">
-            <CheckCircle2 size={16} aria-hidden="true" />{at("console_todos_empty")}
-          </p>{/if}
-        {#each todos?.operations ?? [] as operation (operation.record_type + ":" + operation.id)}
-          <ServiceTodo {operation} {at} onopen={() => openTodo(operation.service_id)} />
-        {/each}
-        <div class="service-actions">
-          <AdminButton size="sm" onclick={() => openServices("expiring")}
-            ><CalendarDays size={14} aria-hidden="true" />{at(
-              "console_filter_expiring"
-            )}</AdminButton
-          >
-          <AdminButton size="sm" onclick={() => openServices("sync_error")}
-            ><RefreshCw size={14} aria-hidden="true" />{at(
-              "console_filter_sync_error"
-            )}</AdminButton
-          >
-          <AdminButton size="sm" variant="ghost" onclick={() => openServices()}
-            >{at("console_services")}<ArrowRight size={14} aria-hidden="true" /></AdminButton
-          >
-        </div>
-      </section>
       <section class="metric-section operations-priority" data-console-metric="nodes">
         <div class="panel-heading">
           <h3><Server size={18} aria-hidden="true" />{at("console_node_plans")}</h3>
@@ -460,9 +493,9 @@
             >{at("console_open_nodes")} <ArrowRight size={14} aria-hidden="true" /></AdminButton
           >
         </div>
-        <ConsoleOverviewSignals {nodes} stale={inventoryStale} {at} onNodes={openNodes} />
         <div class="node-tools">
           <p class="scope">
+            <ConsoleOverviewSignals {at} {nodes} stale={inventoryStale} />
             {#if nodes && !inventoryStale}
               {at("console_inventory_sample", {
                 shown: nodes.nodes.length,
@@ -487,7 +520,7 @@
               plans={inventoryStale ? "unknown" : plans}
               nodes={nodes.nodes}
               traffic={nodes.traffic}
-              source={nodes.sources.find((source) => source.source === "nodes")}
+              source={nodeSource}
               stale={inventoryStale}
               {at}
               onOpenNode={openNode}
@@ -562,8 +595,7 @@
       </div>
     </div>
   </div>
-  <WorkbenchSummary {at} {summary} {summaryLoading} {localFailed} {openSection} />
-  <details class="overview-details">
+  <details bind:this={detailsPanel} class="overview-details">
     <summary>{at("console_visual_details")}</summary>
     <p class="admin-muted">{at("console_local_scope")}</p>
     {#if summaryLoading}<p role="status">{at("loading")}</p>{/if}
@@ -599,7 +631,12 @@
           </div>
           <p>{at("console_archived")}: {summary.services.archived}</p>
         </section>
-        <section class="metric-section" data-console-metric="usage">
+        <section
+          class="metric-section"
+          data-console-metric="usage"
+          bind:this={usagePanel}
+          tabindex="-1"
+        >
           <h3>{at("console_usage_aggregate")}</h3>
           <p class="admin-muted">{at("console_usage_aggregate_scope")}</p>
           <strong
@@ -635,7 +672,12 @@
         </section>
       </AdminDashboardGrid>
       <AdminDashboardGrid columns={3}>
-        <section class="metric-section" data-console-metric="health">
+        <section
+          class="metric-section"
+          data-console-metric="health"
+          bind:this={healthPanel}
+          tabindex="-1"
+        >
           <h3>{at("console_health")}</h3>
           <p class="admin-muted">{at("console_health_source")}</p>
           <p class="admin-muted">{at("console_health_links_scope")}</p>
@@ -708,10 +750,11 @@
     --overview-surface: var(--admin-surface);
     --overview-border: color-mix(in srgb, var(--admin-border-strong) 72%, transparent);
   }
-  .feedback {
+  .metric-section[tabindex] {
     scroll-margin-top: 16px;
   }
   .node-tools {
+    margin-block: 12px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -738,9 +781,7 @@
     }
   }
   .panel-heading,
-  h3,
-  .service-actions,
-  .todo-empty {
+  h3 {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
@@ -754,26 +795,6 @@
     min-height: 30px;
     height: auto;
     white-space: normal;
-  }
-  .todo-empty {
-    color: var(--admin-muted);
-    font-size: 14px;
-    margin: 12px 0 6px;
-  }
-  .todo-empty :global(svg) {
-    color: var(--success);
-  }
-  .service-actions {
-    padding-top: 14px;
-  }
-  .service-actions :global(.admin-btn) {
-    height: auto;
-    min-height: 34px;
-    white-space: normal;
-    padding-block: 6px;
-  }
-  .service-actions :global(.admin-btn:last-child) {
-    margin-left: auto;
   }
   .scope,
   .operations-priority > details,
@@ -810,9 +831,6 @@
     .lane {
       gap: 12px;
     }
-    .service-actions :global(.admin-btn:last-child) {
-      margin-left: 0;
-    }
     .overview-details {
       padding-inline: 12px;
     }
@@ -828,9 +846,6 @@
     border-radius: 10px;
     background: var(--overview-surface);
     box-shadow: none;
-  }
-  .metric-section[data-overview-todos] {
-    border-top-color: color-mix(in srgb, var(--warning) 46%, var(--overview-border));
   }
   .console-overview :global(.node-traffic-panel),
   .console-overview :global(.topics) {

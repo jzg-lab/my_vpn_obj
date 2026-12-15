@@ -42,6 +42,7 @@ type SupportStore = {
 };
 
 export type AppActionRuntimeDeps = {
+  independentServices?: boolean;
   accountStore: AccountUiDeps["accountStore"];
   actionsStore: PromoTrialDeps["actionsStore"];
   adminRuntime: Pick<
@@ -100,6 +101,7 @@ export type AppActionRuntimeDeps = {
 };
 
 export function createAppActionRuntime({
+  independentServices,
   accountStore,
   actionsStore,
   adminRuntime,
@@ -249,7 +251,8 @@ export function createAppActionRuntime({
     closePaymentModal: () => billingStore.closePaymentModal(),
     ensureAdminBundle: adminRuntime.ensureAdminBundle,
     ensureI18nScope: adminRuntime.ensureI18nScope,
-    getAdminActiveSection: () => shellState.adminActiveSection,
+    getAdminActiveSection: () =>
+      independentServices ? "console-overview" : shellState.adminActiveSection,
     getRoutePathname,
     getScreen: () => shellState.screen,
     isAdmin: getIsAdmin,

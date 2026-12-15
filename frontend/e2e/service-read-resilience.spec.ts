@@ -551,7 +551,6 @@ for (const surface of ["user", "global"] as const) {
         .locator("nav.bottom-nav")
         .getByRole("button", { name: fixture.copy.wa_nav_admin, exact: true })
         .click();
-      await page.locator('[data-admin-nav-group="customers"]').click();
       await page.locator('[data-admin-section="services"]').click();
       await expect(page.locator("html")).toHaveAttribute("data-service-api-stable", "true");
       expect(

@@ -8,6 +8,7 @@ import {
   consoleNodeTrafficFixture,
 } from "./consoleNodesFixtures";
 import type { ConsoleNodesPage } from "./consoleNodesTypes";
+import { nodeInventoryTotal } from "./readConsoleNodes";
 
 const at = (key: string) => key;
 const inventory: ConsoleNodesPage = {
@@ -21,6 +22,22 @@ const inventory: ConsoleNodesPage = {
   cache_ttl_seconds: 15,
 };
 describe("overview data boundaries", () => {
+  it("uses inventory coverage independently of related data and never infers a global zero", () => {
+    expect(nodeInventoryTotal(inventory)).toBe(10);
+    expect(nodeInventoryTotal({ ...inventory, total: null })).toBeNull();
+    expect(nodeInventoryTotal({ ...inventory, sources: [] })).toBeNull();
+    expect(nodeInventoryTotal({ ...inventory, total: 0 })).toBeNull();
+    expect(nodeInventoryTotal({ ...inventory, nodes: [], total: 0 })).toBe(0);
+    for (const coverage of ["stale", "unavailable"] as const) {
+      expect(nodeInventoryTotal({ ...inventory, coverage })).toBeNull();
+    }
+    for (const availability of ["partial", "stale", "unavailable"] as const) {
+      const sources = inventory.sources.map((source) =>
+        source.source === "nodes" ? { ...source, availability } : source
+      );
+      expect(nodeInventoryTotal({ ...inventory, sources })).toBeNull();
+    }
+  });
   it.each(["unavailable", "partial", "stale"] as const)(
     "does not turn empty %s inventory into a healthy zero",
     (coverage) => {
@@ -29,7 +46,6 @@ describe("overview data boundaries", () => {
           nodes: { ...inventory, nodes: [], coverage },
           stale: false,
           at,
-          onNodes: () => {},
         },
       }).body;
       expect(html).not.toContain("0 / 0");
@@ -41,7 +57,6 @@ describe("overview data boundaries", () => {
       nodes: { ...inventory, nodes: [], coverage: "complete" as const },
       stale: false,
       at,
-      onNodes: () => {},
     };
     expect(render(ConsoleOverviewSignals, { props }).body).toContain("0 / 0");
     expect(
@@ -83,7 +98,6 @@ describe("overview data boundaries", () => {
           },
           stale: false,
           at,
-          onNodes: () => {},
         },
       }).body;
       expect(html).toContain("console_unknown / 1");

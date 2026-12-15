@@ -9,13 +9,20 @@
     summaryLoading,
     localFailed,
     openSection,
+    showUsage,
   }: {
     at: ServiceTranslate;
     summary: ConsoleSummary | null;
     summaryLoading: boolean;
     localFailed: boolean;
     openSection: (section: string) => void;
+    showUsage: () => void;
   } = $props();
+  const amount = $derived(
+    summary?.usage.confirmed_used_bytes == null
+      ? at("console_unknown")
+      : serviceBytes(summary.usage.confirmed_used_bytes)
+  );
 </script>
 
 {#if localFailed}<p class="summary-loading" role="alert">
@@ -28,8 +35,11 @@
         <Users size={17} aria-hidden="true" />
         <h3>{at("console_customers")}</h3>
       </div>
-      <AdminButton class="summary-value" variant="ghost" onclick={() => openSection("users")}
-        >{summary.customers.total}</AdminButton
+      <AdminButton
+        class="summary-value"
+        variant="ghost"
+        aria-label={`${at("console_customers")} ${summary.customers.total}`}
+        onclick={() => openSection("users")}>{summary.customers.total}</AdminButton
       >
       <p class="summary-detail">
         {at("console_with_services")}: <strong>{summary.customers.with_services}</strong>
@@ -47,8 +57,11 @@
         <Blocks size={17} aria-hidden="true" />
         <h3>{at("console_services")}</h3>
       </div>
-      <AdminButton class="summary-value" variant="ghost" onclick={() => openSection("services")}
-        >{summary.services.total}</AdminButton
+      <AdminButton
+        class="summary-value"
+        variant="ghost"
+        aria-label={`${at("console_services")} ${summary.services.total}`}
+        onclick={() => openSection("services")}>{summary.services.total}</AdminButton
       >
       <div class="summary-progress-list">
         <div>
@@ -77,11 +90,12 @@
         <Activity size={17} aria-hidden="true" />
         <h3>{at("console_usage_aggregate")}</h3>
       </div>
-      <strong class="summary-amount">
-        {summary.usage.confirmed_used_bytes === null
-          ? at("console_unknown")
-          : serviceBytes(summary.usage.confirmed_used_bytes)}
-      </strong>
+      <AdminButton
+        class="summary-value summary-amount"
+        variant="ghost"
+        aria-label={`${at("console_usage_aggregate")} ${amount}`}
+        onclick={showUsage}>{amount}</AdminButton
+      >
       <p class="summary-detail">
         {at("console_samples", {
           sampled: summary.usage.services_sampled,
@@ -108,6 +122,7 @@
       <AdminButton
         class="summary-value"
         variant="ghost"
+        aria-label={`${at("services_exits_title")} ${summary.exits.total}`}
         onclick={() => openSection("dedicated-exits")}>{summary.exits.total}</AdminButton
       >
       <p class="summary-detail">
@@ -115,6 +130,21 @@
         <span>·</span>
         {at("console_exit_occupied")}: <strong>{summary.exits.occupied}</strong>
       </p>
+      {#if summary.exits.pending_verification || summary.exits.pending_reclaim}
+        <div class="summary-detail">
+          {#if summary.exits.pending_verification}
+            <AdminBadge variant="warning" wrap
+              >{at("console_exit_pending_verification")}
+              {summary.exits.pending_verification}</AdminBadge
+            >
+          {/if}
+          {#if summary.exits.pending_reclaim}
+            <AdminBadge variant="warning" wrap
+              >{at("console_exit_pending_reclaim")} {summary.exits.pending_reclaim}</AdminBadge
+            >
+          {/if}
+        </div>
+      {/if}
       <progress
         value={summary.exits.available}
         max={Math.max(1, summary.exits.total)}
@@ -160,12 +190,15 @@
     color: var(--accent-readable, var(--accent));
   }
   .summary-card-title h3 {
+    margin: 0;
     color: var(--admin-muted);
     font-size: 13px;
     font-weight: 600;
   }
   .summary-card :global(.summary-value) {
     justify-self: start;
+    max-width: calc(100% + 8px);
+    min-width: 0;
     height: auto;
     min-height: 36px;
     margin-inline-start: -8px;
@@ -176,8 +209,10 @@
     font-variant-numeric: tabular-nums;
     line-height: 1.1;
   }
-  .summary-amount {
-    min-height: 36px;
+  .summary-card :global(.summary-amount) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: start;
     color: var(--accent-readable, var(--admin-text));
     font-size: clamp(20px, 1.7vw, 28px);
     font-variant-numeric: tabular-nums;
@@ -198,7 +233,7 @@
     color: var(--admin-text);
     font-variant-numeric: tabular-nums;
   }
-  .summary-detail :global(.admin-badge) {
+  p.summary-detail :global(.admin-badge) {
     margin-inline-start: auto;
   }
   .summary-card progress {
@@ -226,9 +261,44 @@
   }
   @media (max-width: 720px) {
     .summary-card {
-      min-height: 130px;
+      padding: 12px;
+      gap: 6px;
+      min-height: 120px;
     }
     .summary-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .summary-card-title {
+      gap: 5px;
+    }
+    .summary-card-title h3 {
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .summary-detail span {
+      display: none;
+    }
+    .summary-card :global(.summary-value) {
+      min-height: 28px;
+    }
+    .summary-card :global(.summary-amount) {
+      font-size: 18px;
+    }
+    p.summary-detail :global(.admin-badge) {
+      margin-inline-start: 0;
+      white-space: normal;
+    }
+    .summary-progress-list > div {
+      align-items: center;
+    }
+    .summary-progress-list span {
+      min-width: 0;
+    }
+    .summary-progress-list {
+      min-width: 0;
+    }
+    .summary-card {
       grid-template-columns: minmax(0, 1fr);
     }
   }

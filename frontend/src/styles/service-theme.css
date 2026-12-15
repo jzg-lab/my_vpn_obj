@@ -40,15 +40,15 @@ body:has(.service-theme)
   --info-text: #315e90;
   --info-soft: #e6efff;
   --info-border: #c2d4e8;
-  --admin-bg: #f4f7f8;
-  --admin-surface: #ffffff;
-  --admin-surface-2: #eff3f4;
-  --admin-elev: #e5eaeb;
-  --admin-border: #d7e0e2;
-  --admin-border-strong: #bdc9c7;
-  --admin-text: #17252a;
-  --admin-muted: #52636a;
-  --admin-dim: #68777b;
+  --admin-bg: var(--bg);
+  --admin-surface: var(--panel);
+  --admin-surface-2: var(--panel-2);
+  --admin-elev: var(--panel-3);
+  --admin-border: var(--border);
+  --admin-border-strong: var(--border-strong);
+  --admin-text: var(--text);
+  --admin-muted: var(--muted);
+  --admin-dim: var(--dim);
   --admin-ring: rgb(11 116 111 / 42%);
   --surface-sheen: rgb(23 37 42 / 2%);
   --surface-sheen-soft: transparent;
@@ -72,7 +72,7 @@ body:has(.service-theme)
   --radius-dialog: 14px;
   --admin-card-bg: var(--admin-surface);
   --admin-card-shadow: 0 1px 2px rgb(23 37 42 / 4%);
-  --admin-highlight: #0b746f;
+  --admin-highlight: var(--accent);
   --blue: var(--info);
   --shadow-soft: 0 1px 3px rgb(23 37 42 / 5%);
   accent-color: var(--accent);
@@ -122,15 +122,6 @@ body:has(.service-theme)
   --info-text: #9bcaf4;
   --info-soft: #233447;
   --info-border: #3b5876;
-  --admin-bg: var(--bg);
-  --admin-surface: var(--panel);
-  --admin-surface-2: var(--panel-2);
-  --admin-elev: var(--panel-3);
-  --admin-border: var(--border);
-  --admin-border-strong: var(--border-strong);
-  --admin-text: var(--text);
-  --admin-muted: var(--muted);
-  --admin-dim: var(--dim);
   --admin-ring: rgb(85 198 186 / 48%);
   --surface-sheen: rgb(237 245 244 / 3%);
   --surface-sheen-soft: rgb(237 245 244 / 1%);
@@ -145,7 +136,6 @@ body:has(.service-theme)
   --shadow-popover: 0 12px 30px rgb(0 0 0 / 42%);
   --inset-highlight: rgb(237 245 244 / 5%);
   --admin-card-shadow: 0 1px 2px rgb(0 0 0 / 22%);
-  --admin-highlight: var(--accent);
   --shadow-soft: 0 1px 3px rgb(0 0 0 / 24%);
   --blue: var(--info);
 }
@@ -280,83 +270,13 @@ body:has(.service-theme),
     color: var(--accent-readable);
   }
 }
-:is(
-  .admin-screen-wrap.service-theme,
-  .app-shell.service-palette.theme-dark .admin-screen-wrap.service-theme
-) {
+.admin-screen-wrap.service-theme {
   --admin-sidebar-w: clamp(224px, 18.75vw, 268px);
   --admin-header-h: 72px;
   --console-gutter: clamp(20px, 1.95vw, 32px);
-  /* Customer theme preference is scoped to customer pages. Keep the admin
-     console on its own stable light palette and retain the shared teal accent. */
-  color-scheme: light;
-  --bg: #f4f7f8;
-  --panel: #ffffff;
-  --panel-2: #eff3f4;
-  --panel-3: #e5eaeb;
-  --border: #d7e0e2;
-  --border-strong: #bdc9c7;
-  --text: #17252a;
-  --muted: #52636a;
-  --dim: #68777b;
-  --accent: #0b746f;
-  --accent-readable: #005a56;
-  --accent-contrast: #ffffff;
-  --admin-bg: #f4f7f8;
-  --admin-surface: #ffffff;
-  --admin-surface-2: #eff3f4;
-  --admin-elev: #e5eaeb;
-  --admin-border: #d7e0e2;
-  --admin-border-strong: #bdc9c7;
-  --admin-text: #17252a;
-  --admin-muted: #52636a;
-  --admin-dim: #68777b;
-  --admin-ring: rgb(11 116 111 / 42%);
-  --surface-hover: #e8f2f1;
-  --surface-muted: #eff3f4;
-  --surface-subtle: #f4f7f8;
-  --surface-subtle-border: #d7e0e2;
-  --overlay-scrim: rgb(23 37 42 / 38%);
-  --nav-bg: rgb(255 255 255 / 96%);
-  --rail-bg: #ffffff;
-  --admin-card-bg: #ffffff;
-  --admin-card-shadow: 0 1px 2px rgb(23 37 42 / 4%);
-  --admin-highlight: #0b746f;
-}
-/* Admin dialogs and menus are portalled to body, so give them the same
-   stable console palette as the admin shell. */
-:is(
-    body:has(.admin-screen-wrap.service-theme),
-    body:has(.app-shell.service-palette.theme-dark .admin-screen-wrap.service-theme)
-  )
-  :is(.dialog:has(.admin-dialog), .admin-select-content, .admin-combobox-content) {
-  color-scheme: light;
-  --bg: #f4f7f8;
-  --panel: #ffffff;
-  --panel-2: #eff3f4;
-  --panel-3: #e5eaeb;
-  --border: #d7e0e2;
-  --border-strong: #bdc9c7;
-  --text: #17252a;
-  --muted: #52636a;
-  --dim: #68777b;
-  --accent: #0b746f;
-  --accent-readable: #005a56;
-  --accent-contrast: #ffffff;
-  --admin-bg: #f4f7f8;
-  --admin-surface: #ffffff;
-  --admin-surface-2: #eff3f4;
-  --admin-elev: #e5eaeb;
-  --admin-border: #d7e0e2;
-  --admin-border-strong: #bdc9c7;
-  --admin-text: #17252a;
-  --admin-muted: #52636a;
-  --admin-dim: #68777b;
-  --surface-hover: #e8f2f1;
-  --surface-muted: #eff3f4;
 }
 .service-theme .admin-sidebar {
-  background: var(--panel);
+  background: var(--rail-bg);
   padding: 22px 12px 14px;
   gap: 4px;
   scrollbar-gutter: auto;
@@ -385,22 +305,25 @@ body:has(.service-theme),
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: var(--accent);
-  color: white;
+  color: var(--accent);
+}
+.service-theme .admin-sidebar .brand-mark.console-mark > svg {
+  width: 22px;
+  height: 22px;
 }
 .service-theme .admin-sidebar .nav-heading {
   display: flex;
   align-items: center;
   min-height: 46px;
-  border-radius: 0 9px 9px 0;
+  border-radius: var(--radius-control);
   position: relative;
 }
 .service-theme .admin-sidebar .nav-heading.current,
 .service-theme .admin-nav.direct .admin-nav-item.active {
-  background: var(--panel-2);
-  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--success-soft);
+  box-shadow: none;
   color: var(--accent-readable);
-  border-radius: 0 9px 9px 0;
+  border-radius: var(--radius-control);
 }
 .service-theme .admin-sidebar .nav-heading :is(.admin-sidebar-group-toggle, .nav-customers),
 .service-theme .admin-nav.direct .admin-nav-item {
@@ -667,8 +590,8 @@ body:has(.service-theme),
   align-items: center;
   max-width: 100%;
   gap: 2px;
-  background: #e9edee;
-  border: 1px solid #c6d0d1;
+  background: var(--admin-surface-2);
+  border: 1px solid var(--admin-border-strong);
   padding: 3px;
   border-radius: 9px;
 }

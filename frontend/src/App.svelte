@@ -690,6 +690,7 @@
   });
 
   shellState.appActions = createShellAppActions({
+    independentServices,
     accountStore,
     actionsStore,
     adminRuntime,

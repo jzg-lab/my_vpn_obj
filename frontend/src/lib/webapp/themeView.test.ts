@@ -30,7 +30,7 @@ const BASE = {
 
 describe("computeThemeView", () => {
   it.each(["home", "admin", "install"])(
-    "keeps the service palette on %s through legacy previews",
+    "applies the shared service preference on %s through legacy previews",
     (screen) => {
       const view = computeThemeView({
         ...BASE,
@@ -43,14 +43,29 @@ describe("computeThemeView", () => {
         data: { themes_catalog: CATALOG, user: { is_admin: true } },
         user: { is_admin: true },
       });
-      const expectedVariant = screen === "admin" ? "light" : "dark";
-      expect(view.shellToneClass).toBe(`theme-${expectedVariant}`);
-      expect(view.shellThemeClass).toBe(`service-palette theme-variant-${expectedVariant}`);
-      expect(view.toastTheme).toBe(expectedVariant);
+      expect(view.shellToneClass).toBe("theme-dark");
+      expect(view.shellThemeClass).toBe("service-palette theme-variant-dark");
+      expect(view.toastTheme).toBe("dark");
       expect(view.userThemeModeEnabled).toBe(true);
       expect(view.shellThemeCssHref).toBeNull();
       expect(view.previewThemeKey).toBe("");
       expect(view.shellStyle).toBe("");
+    }
+  );
+
+  it.each([
+    ["", "dark", "light"],
+    ["light", "dark", "light"],
+    ["dark", "light", "dark"],
+    ["auto", "dark", "dark"],
+    ["auto", "light", "light"],
+  ])(
+    "keeps service mode %s consistent with system %s",
+    (themePreference, systemColorScheme, variant) => {
+      const config = { ...BASE, independentServices: true, themePreference, systemColorScheme };
+      const admin = computeThemeView({ ...config, screen: "admin" });
+      expect(admin).toEqual(computeThemeView({ ...config, screen: "settings" }));
+      expect(admin.toastTheme).toBe(variant);
     }
   );
 

@@ -192,6 +192,14 @@ describe("appActionRuntime", () => {
     expect(calls.syncAppSectionPath).toHaveBeenCalledWith("admin", false, "stats");
   });
 
+  it("returns to the independent workbench even after visiting a customer", async () => {
+    const { calls, deps } = createDeps();
+    shellState.adminActiveSection = "users";
+    const runtime = createAppActionRuntime({ ...deps, independentServices: true });
+    await runtime.openAdminPanel();
+    expect(calls.syncAppSectionPath).toHaveBeenCalledWith("admin", false, "console-overview");
+  });
+
   it("opens Telegram notification links through Telegram when available", () => {
     const { calls, deps } = createDeps();
     const openTelegramLink = vi.fn();

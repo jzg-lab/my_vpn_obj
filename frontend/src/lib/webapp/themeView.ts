@@ -77,9 +77,9 @@ export function computeThemeView({
 }: ThemeViewInput): ThemeView {
   const selectedThemePreference =
     themePreference || (independentServices ? THEME_PREFERENCE_LIGHT : THEME_PREFERENCE_DEFAULT);
-  // Keep the service theme family fixed; customer preference only selects its color variant.
+  // Keep the service theme family fixed and apply the same saved color variant
+  // while the customer or administrator view is open.
   if (independentServices) {
-    const colorPreference = screen === "admin" ? THEME_PREFERENCE_LIGHT : selectedThemePreference;
     const lightTokens = { color_scheme: "light" };
     const darkTokens = { color_scheme: "dark" };
     const serviceTheme = {
@@ -91,7 +91,7 @@ export function computeThemeView({
     const themesCatalog = { default_theme: serviceTheme.key, themes: [serviceTheme] };
     const preference = resolveThemePreference({
       catalog: themesCatalog,
-      preference: colorPreference,
+      preference: selectedThemePreference,
       systemScheme: systemColorScheme,
     });
     const colorScheme = preference.variant || "light";

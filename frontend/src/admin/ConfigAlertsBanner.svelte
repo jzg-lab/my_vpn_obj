@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getHealthStore } from "$lib/admin/context";
+  import { getHealthStore, getAdminServiceModel } from "$lib/admin/context";
   import { RefreshCw, TriangleAlert } from "$components/ui/icons.js";
   import { AdminButton } from "$components/patterns/admin/index.js";
   import type { HealthAlert } from "../lib/admin/stores/healthStore";
@@ -17,6 +17,13 @@
   } = $props();
 
   const healthStore = getHealthStore();
+  const serviceModel = getAdminServiceModel();
+  const retiredBillingAlerts = new Set([
+    "provider_not_configured",
+    "provider_webhook_needs_base_url",
+    "no_payment_methods",
+    "tariffs_config_invalid",
+  ]);
 
   const MESSAGE_FALLBACKS: Record<string, string> = {
     data_dir_missing:
@@ -85,17 +92,45 @@
     healthStore.alerts.filter((alert) => !alert.message_key.startsWith("panel_api_version_"))
   );
   const healthLoading = $derived(healthStore.healthLoading);
-  const isDashboard = $derived(section === "stats");
+  const isDashboard = $derived(section === "stats" || section === "console-overview");
   const visibleAlerts: HealthAlert[] = $derived(
-    isDashboard ? alerts : alerts.filter((alert) => alert.sections.includes(section))
+    alerts.filter((alert) => {
+      if (
+        section === "console-overview" &&
+        serviceModel.independent &&
+        retiredBillingAlerts.has(alert.message_key)
+      )
+        return false;
+      return isDashboard || alert.sections.includes(section);
+    })
   );
-  const errorCount = $derived(visibleAlerts.filter((alert) => alert.severity === "error").length);
+  const firstError = $derived(visibleAlerts.find((alert) => alert.severity === "error"));
 </script>
 
-{#if visibleAlerts.length}
+{#if section === "console-overview" && (visibleAlerts.length || healthStore.healthError)}
+  <details
+    class="config-summary"
+    class:errors={Boolean(firstError) || Boolean(healthStore.healthError)}
+  >
+    <summary>
+      <TriangleAlert size={14} aria-hidden="true" />
+      {at("health_title")} · {healthStore.healthError
+        ? at("console_unknown")
+        : visibleAlerts.length}
+      {#if visibleAlerts.length}
+        <span>{alertText(firstError ?? visibleAlerts[0])}</span>
+      {/if}
+    </summary>
+    {@render alertsPanel()}
+  </details>
+{:else if visibleAlerts.length}
+  {@render alertsPanel()}
+{/if}
+
+{#snippet alertsPanel()}
   <div
     class="admin-config-alerts"
-    class:admin-config-alerts-error={errorCount > 0}
+    class:admin-config-alerts-error={Boolean(firstError)}
     role="alert"
     aria-live="polite"
   >
@@ -114,6 +149,9 @@
         </AdminButton>
       {/if}
     </div>
+    {#if section === "console-overview" && healthStore.healthError}
+      <span>{at("load_failed")}</span>
+    {/if}
     <ul class="admin-config-alerts-list">
       {#each visibleAlerts as alert (alert.id)}
         <li class="admin-config-alert admin-config-alert-{alert.severity}">
@@ -136,4 +174,47 @@
       {/each}
     </ul>
   </div>
-{/if}
+{/snippet}
+
+<style>
+  .config-summary {
+    color: var(--warning-text);
+    font-size: 13px;
+    margin-top: 10px;
+  }
+  .config-summary.errors {
+    color: var(--danger-text);
+  }
+  summary {
+    cursor: pointer;
+    padding: 5px 0;
+    line-height: 1.5;
+    font-weight: 600;
+  }
+  summary :global(svg) {
+    vertical-align: middle;
+  }
+  summary span {
+    font-weight: 400;
+    margin-inline-start: 8px;
+  }
+  .config-summary[open] summary span {
+    display: none;
+  }
+  @media (max-width: 600px) {
+    .config-summary .admin-config-alert {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+    .config-summary .admin-config-alert-links {
+      grid-column: 2;
+    }
+    .config-summary .admin-config-alert-link {
+      min-height: 32px;
+      padding: 4px 12px;
+    }
+    .config-summary:not(.errors) summary span {
+      display: none;
+    }
+  }
+</style>
