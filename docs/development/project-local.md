@@ -124,14 +124,18 @@ npm run project:down
 | 本机专用私钥 | `~/.ssh/my_vps_obj_prod_ed25519`，权限 `0600`；公钥已加入服务器 `authorized_keys` |
 | 网站 Compose 目录 | `/opt/remnawave-minishop`；使用 `docker-compose.yml` 与 `docker-compose.override.yml` |
 | 线上配置与应用文件 | `/opt/remnawave-minishop/.env`、`/opt/remnawave-minishop/data` |
-| 本次源码与构建材料 | 当前 `/opt/my-vps-obj/releases/4177e932-admin-20261215`；旧发布目录保留 |
+| 本次源码与构建材料 | 当前 `/opt/my-vps-obj/releases/cb099efe-overview-20261216`；旧发布目录保留 |
 | 当前部署摘要 | `/opt/my-vps-obj/last-deployment.json` |
-| 切换前备份 | 当前 `/opt/my-vps-obj/backups/pre-4177e932-admin-20261215-retry1`；旧备份保留 |
+| 切换前备份 | 当前 `/opt/my-vps-obj/backups/pre-cb099efe-overview-20261216`；旧备份保留 |
 | 面板 / HTTPS / Node 目录 | `/opt/remnawave`、`/opt/remnawave-edge`、`/opt/remnawave-node` |
 
 SSH 公钥认证原本关闭，本轮已启用并通过不复用旧连接的密钥登录验证；保留原密码登录方式。密码不存入本文、Git 或服务器资料。换电脑时需另行配置密钥，不能假设本机别名自动同步。
 
-### 当前发布（2026-12-15，北京时间）
+### 当前发布（2026-12-16，北京时间）
+
+前端、后端和 worker 运行 `cb099efe-overview-20261216`，源码为 `cb099efeb28b0c5e6cd615e9dab371df70ce028f`。以 `4177e932-admin-20261215` 为基底，更新前端静态资源、后端模板、后端和 worker 的三语文案及版本标记。迁移仍为 `0128_line_exit_notes`。备份 `/opt/my-vps-obj/backups/pre-cb099efe-overview-20261216` 包含已校验的应用目录、PostgreSQL 归档、原 Compose 和 Caddy 配置。上线与验收详见[实施计划第 14 节](../implementation-plan.md#14-统一管理台执行追踪2026-10-24)。
+
+### 上一发布（2026-12-15，北京时间）
 
 前端、后端和 worker 运行 `4177e932`，镜像标签 `4177e932-admin-20261215`，迁移版本保持 `0128_line_exit_notes`。源码提交为 `4177e93226f3ea23b265bb9ffa347391bec94b6c`。镜像以此前已验证的 `d3d4661e-darktheme-20261215` 为基底，叠加精确提交生成的完整后端模板与前端静态资源；worker 代码未变化，只更新构建提交标记。备份 `/opt/my-vps-obj/backups/pre-4177e932-admin-20261215-retry1` 的应用目录、PostgreSQL 归档和 Caddy 配置 SHA-256 校验通过，归档可由 `pg_restore` 读取。首次切换因验收检查选错了延迟加载脚本而触发自动回退，数据库未迁移，业务记录未变化；保留该次切换前备份 `/opt/my-vps-obj/backups/pre-4177e932-admin-20261215`。修正资源检查后重试成功。前后端健康接口为 200，worker 运行，Caddy 配置与容器未变。公网 12 个入口返回 200，客户主题 CSS 和客户管理脚本资源已核对，未登录后台 API 返回 401／403。迁移仍为 `0128_line_exit_notes`；切换前后账号、套餐模板、服务、连接、订单、线路标注、专用出口记录数为 17、3、22、22、46、0、0。没有修改客户权益或节点；实际客户开通写入、第三方客户端连接未验收。完整门禁、回归与上线结果见[实施计划第 14 节](../implementation-plan.md#14-统一管理台执行追踪2026-10-24)。
 
