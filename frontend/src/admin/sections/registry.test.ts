@@ -55,8 +55,8 @@ describe("admin navigation groups", () => {
   it("places customer and node workflows before secondary operations", () => {
     const coreGroupIds = ADMIN_SECTION_GROUPS.map((group) => group.id);
     expect(coreGroupIds.slice(0, 7)).toEqual([
-      "overview",
       "customers",
+      "overview",
       "nodes",
       "operations",
       "marketing",
@@ -75,7 +75,7 @@ describe("admin navigation groups", () => {
       )
         .sort((a, b) => a.order - b.order)
         .map((section) => section.id);
-    expect(byGroup("customers")).toEqual(["users", "services", "service-plans", "service-history"]);
+    expect(byGroup("customers")).toEqual(["users", "service-plans", "services", "service-history"]);
     expect(byGroup("nodes")).toEqual(["nodes", "node-resources", "dedicated-exits"]);
     expect(byGroup("overview")).toEqual(["console-overview", "stats"]);
     expect(byGroup("operations")[0]).toBe("console-operations");

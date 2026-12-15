@@ -16,10 +16,15 @@ for (const width of [1440, 390]) {
     }
     if (width < 800) await page.getByRole("button", { name: "Меню", exact: true }).click();
     await page.locator('[data-admin-section="users"]').click();
-    const account = page.locator(".customer-card footer button").first();
+    const account = page
+      .locator(".customer-card")
+      .first()
+      .locator("footer")
+      .getByRole("button", { name: "Открыть клиента", exact: true })
+      .first();
     await expect(account).toBeVisible();
     await account.click();
-    const services = page.getByRole("region", { name: "Независимые услуги" });
+    const services = page.getByRole("region", { name: "Независимые услуги", exact: true });
     await expect(services).toBeVisible();
     await expect(services.getByRole("button", { name: "Обновить", exact: true })).toBeEnabled();
     await expect(page.getByRole("tab", { name: "Подписка", exact: true })).toHaveCount(0);

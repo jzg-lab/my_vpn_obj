@@ -67,16 +67,21 @@ for (const surface of ["customer", "global"] as const) {
       const sidebar = page.locator(".admin-sidebar");
       const toggle = page.locator(".admin-mobile-toggle");
       const exit = sidebar.locator(".admin-sidebar-brand button");
-      const overview = sidebar.locator('[data-admin-section="console-overview"]');
       const customers = sidebar.locator('[data-admin-section="users"]');
       const group = sidebar.locator('[data-admin-nav-group="customers"]');
       async function tabToGroup() {
         await page.keyboard.press("Tab");
-        await expect(overview).toBeFocused();
-        await page.keyboard.press("Tab");
         await expect(customers).toBeFocused();
         await page.keyboard.press("Tab");
         await expect(group).toBeFocused();
+        if ((await group.getAttribute("aria-expanded")) !== "true") await group.press("Enter");
+        await expect(group).toHaveAttribute("aria-expanded", "true");
+        await page.keyboard.press("Tab");
+        await expect(sidebar.locator('[data-admin-section="service-plans"]')).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(sidebar.locator('[data-admin-section="services"]')).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(sidebar.locator('[data-admin-section="service-history"]')).toBeFocused();
       }
 
       await expect(toggle).toHaveAttribute("aria-expanded", "false");
@@ -97,12 +102,7 @@ for (const surface of ["customer", "global"] as const) {
       await expect(sidebar).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 0)");
       await expect(exit).toBeFocused();
       await tabToGroup();
-      await expect(group).toHaveAttribute("aria-expanded", "false");
-      await group.press("Enter");
-      await expect(group).toHaveAttribute("aria-expanded", "true");
-      await expect(sidebar.locator('[data-admin-section="services"]')).toBeVisible();
-      await group.press("Enter");
-      await expect(group).toHaveAttribute("aria-expanded", "false");
+      await expect(sidebar.locator('[data-admin-section="service-plans"]')).toBeVisible();
       await page.screenshot({ path: info.outputPath("sidebar-open.png") });
       await page.keyboard.press("Escape");
       await expect(toggle).toHaveAttribute("aria-expanded", "false");

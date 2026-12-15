@@ -242,10 +242,10 @@
   // navigation: a requested section that is merely feature-locked or still
   // waiting for feature discovery keeps its slug and renders its own locked or
   // pending state. Only slugs unknown to the registry fall back to the
-  // dashboard.
+  // section selected by the current service model.
   const normalizeSection = (value: unknown): AdminSectionId => {
     const section = resolveAdminSectionId(value) || "stats";
-    if (independentServices && section === "stats") return "console-overview";
+    if (independentServices && section === "stats") return "users";
     return independentServices && RETIRED_ADMIN_SECTIONS.has(section) ? "service-plans" : section;
   };
   const settingsPathKey = (path: unknown): string => (Array.isArray(path) ? path : []).join("/");

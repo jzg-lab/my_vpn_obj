@@ -8,6 +8,9 @@
   import CustomerPlanPreview from "./CustomerPlanPreview.svelte";
   import CustomerServiceSummary from "./CustomerServiceSummary.svelte";
   import CustomerWeeklyUsage from "./CustomerWeeklyUsage.svelte";
+  import ServiceActivationAction from "../services/ServiceActivationAction.svelte";
+  import { getAdminApi } from "$lib/admin/context";
+  const api = getAdminApi();
   let {
     at,
     users,
@@ -27,13 +30,18 @@
   } = $props();
   const narrow = new MediaQuery("max-width: 899px", false);
   let selectedId = $state<AdminUser["user_id"]>();
+  let refreshRevision = $state(0);
   const selected = $derived(
     users.find((u) => u.user_id === selectedId) ?? (narrow.current ? undefined : users[0])
   );
+  function refreshCustomerServices() {
+    refreshRevision++;
+    onrefresh();
+  }
 </script>
 
 {#snippet preview(user: AdminUser)}
-  {#key user.user_id}
+  {#key `${user.user_id}:${refreshRevision}`}
     <CustomerPlanPreview
       {at}
       userId={Number(user.user_id)}
@@ -142,9 +150,21 @@
                 serviceDate(summary.nearest_expiry).slice(0, 10)
               : userSecondaryName(user) || user.minishop_id}</span
           >
-          <AdminButton size="sm" onclick={() => onOpenUserCard(user)}
-            >{at("console_open_customer")}</AdminButton
-          >
+          <div class="actions">
+            <ServiceActivationAction
+              {api}
+              {at}
+              userId={Number(user.user_id)}
+              banned={Boolean(user.is_banned)}
+              onrefresh={refreshCustomerServices}
+              oncreated={refreshCustomerServices}
+            />
+            <AdminButton
+              size="sm"
+              onclick={() => onOpenUserCard(user)}
+              data-admin-action="open-customer">{at("console_open_customer")}</AdminButton
+            >
+          </div>
         </footer>
       </article>
       {#if narrow.current && current}{@render preview(user)}{/if}
@@ -284,6 +304,13 @@
   footer > span {
     flex: 1 1 100px;
   }
+  .actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
   footer :global(.admin-btn) {
     position: relative;
     z-index: 1;
@@ -311,6 +338,13 @@
     }
     footer :global(.admin-btn) {
       min-height: 42px;
+    }
+    .actions {
+      width: 100%;
+      justify-content: stretch;
+    }
+    .actions :global(.admin-btn) {
+      flex: 1 1 auto;
     }
   }
 </style>
