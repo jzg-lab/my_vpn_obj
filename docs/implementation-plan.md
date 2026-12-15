@@ -14,6 +14,12 @@
 
 ## 14. 统一管理台执行追踪（2026-10-24）
 
+### 2026-12-15 客户浅色与深色主题
+
+对应客户设置体验与 UA-22，不改变 F01～F07 服务流程。首次无已保存偏好时使用浅色，客户可在设置切换浅色、深色或跟随系统。复用现有偏好保存方式，客户选择不改变管理员外观预览。深色配色覆盖客户页面、底部导航、弹窗和下拉菜单。
+
+- 已在本地实现。用 `ego-browser` 检查 docs-demo 演示账号的设置页、套餐卡与套餐详情弹窗，视口为桌面 1440×900 和手机 390×844。浅色与深色切换即时更新页面配色，并分别写入本地主题偏好；手机页面宽度为 390px，无横向溢出。截图：`/tmp/customer-theme-settings-mobile.png`、`/tmp/customer-theme-services-desktop.png`、`/tmp/customer-theme-service-dialog-mobile.png`、`/tmp/customer-theme-light-mobile.png`、`/tmp/customer-theme-dark-mobile.png`。演示数据的部分无关文案显示为翻译键；连接页仅有“连接不可用”空状态，没有真实订阅可导入。专项 9 项浏览器回归及完整 827 项浏览器回归通过；`npm run check:local` 全部通过，后端 6,758 passed、100 skipped、1,811 subtests，前端 2,237 单测通过。管理台演示路由未能打开，管理员界面代码保持浅色。尚未验证 Telegram 多设备同步或实际客户端连接；生产验收与部署另行记录。
+
 <a id="service-import-20261215"></a>
 
 ### 2026-12-15 独立服务外观与套餐导入

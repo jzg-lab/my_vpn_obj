@@ -61,6 +61,7 @@
   import {
     normalizeThemePreference,
     THEME_PREFERENCE_DEFAULT,
+    THEME_PREFERENCE_LIGHT,
   } from "./lib/webapp/themePreference.js";
   import {
     loadThemePreference,
@@ -179,7 +180,9 @@
     csrfToken: MOCK ? "" : readCookie(CSRF_COOKIE_NAME) || "",
     data: isPreviewBoard ? structuredCloneSafe(MOCK_DATA) : null,
     mode: isAppLaunchRoute ? "appLaunch" : isPreviewBoard ? "preview" : "loading",
-    themePreference: readLocalThemePreference() || THEME_PREFERENCE_DEFAULT,
+    themePreference:
+      readLocalThemePreference() ||
+      (independentServices ? THEME_PREFERENCE_LIGHT : THEME_PREFERENCE_DEFAULT),
     systemColorScheme: systemColorSchemeFromMedia(),
     token: MOCK ? "local-preview" : "",
   });

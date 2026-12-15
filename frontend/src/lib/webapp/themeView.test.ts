@@ -43,10 +43,11 @@ describe("computeThemeView", () => {
         data: { themes_catalog: CATALOG, user: { is_admin: true } },
         user: { is_admin: true },
       });
-      expect(view.shellToneClass).toBe("theme-light");
-      expect(view.shellThemeClass).toBe("service-palette");
-      expect(view.toastTheme).toBe("light");
-      expect(view.userThemeModeEnabled).toBe(false);
+      const expectedVariant = screen === "admin" ? "light" : "dark";
+      expect(view.shellToneClass).toBe(`theme-${expectedVariant}`);
+      expect(view.shellThemeClass).toBe(`service-palette theme-variant-${expectedVariant}`);
+      expect(view.toastTheme).toBe(expectedVariant);
+      expect(view.userThemeModeEnabled).toBe(true);
       expect(view.shellThemeCssHref).toBeNull();
       expect(view.previewThemeKey).toBe("");
       expect(view.shellStyle).toBe("");

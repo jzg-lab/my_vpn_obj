@@ -80,12 +80,81 @@ body:has(.service-theme)
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
+:root.service-palette.theme-variant-dark,
+.app-shell.service-palette.theme-dark,
+.app-shell.service-palette.theme-dark .service-theme,
+:root.service-palette.theme-variant-dark
+  body:has(.service-theme)
+  :is(
+    .dialog,
+    .admin-select-content,
+    .language-select-content,
+    .admin-combobox-content,
+    [data-bits-floating-content-wrapper],
+    [data-sonner-toaster]
+  ) {
+  color-scheme: dark;
+  --bg: #10191b;
+  --panel: #172326;
+  --panel-2: #1d2b2e;
+  --panel-3: #29393b;
+  --border: #34484a;
+  --border-strong: #496062;
+  --text: #edf5f4;
+  --muted: #afc0bf;
+  --dim: #899d9b;
+  --accent: #55c6ba;
+  --accent-readable: #78d9ce;
+  --accent-contrast: #102321;
+  --danger: #ff827c;
+  --danger-text: #ffaaa5;
+  --danger-soft: #3b2527;
+  --danger-border: #674245;
+  --success: #62d3b2;
+  --success-text: #86e5c9;
+  --success-soft: #1d3b35;
+  --success-border: #315f53;
+  --warning: #edc66e;
+  --warning-text: #f4d58b;
+  --warning-soft: #3b3322;
+  --warning-border: #665632;
+  --info: #83b8ec;
+  --info-text: #9bcaf4;
+  --info-soft: #233447;
+  --info-border: #3b5876;
+  --admin-bg: var(--bg);
+  --admin-surface: var(--panel);
+  --admin-surface-2: var(--panel-2);
+  --admin-elev: var(--panel-3);
+  --admin-border: var(--border);
+  --admin-border-strong: var(--border-strong);
+  --admin-text: var(--text);
+  --admin-muted: var(--muted);
+  --admin-dim: var(--dim);
+  --admin-ring: rgb(85 198 186 / 48%);
+  --surface-sheen: rgb(237 245 244 / 3%);
+  --surface-sheen-soft: rgb(237 245 244 / 1%);
+  --surface-hover: #263638;
+  --surface-muted: #1b292b;
+  --surface-subtle: #142022;
+  --surface-subtle-border: #304446;
+  --overlay-scrim: rgb(4 12 13 / 68%);
+  --nav-bg: rgb(18 30 32 / 96%);
+  --rail-bg: #142022;
+  --shadow-strong: 0 18px 48px rgb(0 0 0 / 38%);
+  --shadow-popover: 0 12px 30px rgb(0 0 0 / 42%);
+  --inset-highlight: rgb(237 245 244 / 5%);
+  --admin-card-shadow: 0 1px 2px rgb(0 0 0 / 22%);
+  --admin-highlight: var(--accent);
+  --shadow-soft: 0 1px 3px rgb(0 0 0 / 24%);
+  --blue: var(--info);
+}
 :root.service-palette,
 :root.service-palette body,
 body:has(.service-theme),
 .app-shell:has(.service-theme),
 .phone-screen.service-theme {
-  background: #f4f7f8 !important;
+  background: var(--bg) !important;
 }
 .phone-screen.service-theme {
   --screen-gutter: 16px;

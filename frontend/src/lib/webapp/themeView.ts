@@ -13,7 +13,11 @@ import {
   themeRootClass,
 } from "./themeStyle";
 import type { HomeElementVisibility, ReferralBonusListMode } from "./themeStyle";
-import { resolveThemePreference, THEME_PREFERENCE_DEFAULT } from "./themePreference.js";
+import {
+  resolveThemePreference,
+  THEME_PREFERENCE_DEFAULT,
+  THEME_PREFERENCE_LIGHT,
+} from "./themePreference.js";
 
 type ThemeData = Record<string, unknown>;
 type ThemeTokens = ThemeData & {
@@ -67,26 +71,43 @@ export function computeThemeView({
   screen,
   cfgThemesCatalog,
   primaryColor,
-  themePreference = THEME_PREFERENCE_DEFAULT,
+  themePreference = "",
   systemColorScheme = "",
   userThemeModeEnabled = true,
 }: ThemeViewInput): ThemeView {
-  // Service pages, including the initial shell and portals, share the palette in
-  // service-theme.css. A legacy preference, preview or remote theme must not replace it.
+  const selectedThemePreference =
+    themePreference || (independentServices ? THEME_PREFERENCE_LIGHT : THEME_PREFERENCE_DEFAULT);
+  // Keep the service theme family fixed; customer preference only selects its color variant.
   if (independentServices) {
-    const tokens = { color_scheme: "light" };
-    const entry = { key: "service", active_variant: "light", tokens };
+    const colorPreference = screen === "admin" ? THEME_PREFERENCE_LIGHT : selectedThemePreference;
+    const lightTokens = { color_scheme: "light" };
+    const darkTokens = { color_scheme: "dark" };
+    const serviceTheme = {
+      key: "service",
+      active_variant: "light",
+      tokens: lightTokens,
+      variants: { light: lightTokens, dark: darkTokens },
+    };
+    const themesCatalog = { default_theme: serviceTheme.key, themes: [serviceTheme] };
+    const preference = resolveThemePreference({
+      catalog: themesCatalog,
+      preference: colorPreference,
+      systemScheme: systemColorScheme,
+    });
+    const colorScheme = preference.variant || "light";
+    const tokens = colorScheme === "dark" ? darkTokens : lightTokens;
+    const entry = { ...serviceTheme, active_variant: colorScheme, tokens };
     return {
-      themesCatalog: { default_theme: entry.key, themes: [entry] },
-      userThemeModeEnabled: false,
+      themesCatalog,
+      userThemeModeEnabled: true,
       resolvedThemeKey: entry.key,
       previewThemeKey: "",
       effectiveThemeEntry: entry,
       shellStyle: "",
-      shellToneClass: "theme-light",
-      shellThemeClass: "service-palette",
+      shellToneClass: colorScheme === "light" ? "theme-light" : "theme-dark",
+      shellThemeClass: `service-palette theme-variant-${colorScheme}`,
       shellThemeCssHref: null,
-      toastTheme: "light",
+      toastTheme: colorScheme,
       referralBonusListMode: themeReferralBonusListMode(tokens),
       homeElementVisibility: themeHomeElementVisibility(tokens),
     };
@@ -105,7 +126,7 @@ export function computeThemeView({
   const userTheme = userThemeModeEnabled
     ? resolveThemePreference({
         catalog: themesCatalog,
-        preference: themePreference,
+        preference: selectedThemePreference,
         systemScheme: systemColorScheme,
       })
     : { key: "", variant: "" };
@@ -121,7 +142,7 @@ export function computeThemeView({
   const adminFallbackTheme = darkThemeEntry
     ? resolveThemePreference({
         catalog: { ...themesCatalog, default_theme: darkThemeEntry.key },
-        preference: themePreference,
+        preference: selectedThemePreference,
         systemScheme: systemColorScheme,
       })
     : { key: "", variant: "" };

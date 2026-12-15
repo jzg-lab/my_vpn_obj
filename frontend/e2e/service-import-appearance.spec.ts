@@ -197,7 +197,7 @@ test("the refresh button keeps its place in keyboard order while plans load", as
   expect(fixture.state.writes).toEqual([]);
 });
 
-test("loading under a saved dark preview uses the shield and honours reduced motion", async ({
+test("loading keeps the customer light default despite a dark system and legacy preview", async ({
   page,
 }, info) => {
   await installServiceReads(page, "user", "zh-hans");
@@ -227,5 +227,7 @@ test("loading under a saved dark preview uses the shield and honours reduced mot
     resume();
   }
   await expect(page.locator(".settings-profile")).toBeVisible();
-  await expect(page.locator(".theme-select-trigger")).toHaveCount(0);
+  await expect(page.locator(".theme-select-trigger")).toBeVisible();
+  await expect(page.locator(".theme-select-trigger")).toContainText("浅色");
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
 });
