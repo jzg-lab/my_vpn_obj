@@ -124,16 +124,20 @@ npm run project:down
 | 本机专用私钥 | `~/.ssh/my_vps_obj_prod_ed25519`，权限 `0600`；公钥已加入服务器 `authorized_keys` |
 | 网站 Compose 目录 | `/opt/remnawave-minishop`；使用 `docker-compose.yml` 与 `docker-compose.override.yml` |
 | 线上配置与应用文件 | `/opt/remnawave-minishop/.env`、`/opt/remnawave-minishop/data` |
-| 本次源码与构建材料 | 当前 `/opt/my-vps-obj/releases/c764b917-import-20261215`；旧发布目录保留 |
+| 本次源码与构建材料 | 当前 `/opt/my-vps-obj/releases/d3d4661e-darktheme-20261215`；旧发布目录保留 |
 | 当前部署摘要 | `/opt/my-vps-obj/last-deployment.json` |
-| 切换前备份 | 当前 `/opt/my-vps-obj/backups/pre-c764b917-import-20261215`；旧备份保留 |
+| 切换前备份 | 当前 `/opt/my-vps-obj/backups/pre-d3d4661e-darktheme-20261215`；旧备份保留 |
 | 面板 / HTTPS / Node 目录 | `/opt/remnawave`、`/opt/remnawave-edge`、`/opt/remnawave-node` |
 
 SSH 公钥认证原本关闭，本轮已启用并通过不复用旧连接的密钥登录验证；保留原密码登录方式。密码不存入本文、Git 或服务器资料。换电脑时需另行配置密钥，不能假设本机别名自动同步。
 
 ### 当前发布（2026-12-15，北京时间）
 
-前端、后端和 worker 运行 `c764b917`，镜像标签 `c764b917-import-20261215`，迁移版本保持 `0128_line_exit_notes`。详见[独立服务外观与套餐导入发布记录](../implementation-plan.md#service-import-20261215)。
+前端、后端和 worker 运行 `d3d4661e`，镜像标签 `d3d4661e-darktheme-20261215`，迁移版本保持 `0128_line_exit_notes`。客户深色主题验收见[实施计划第 14 节](../implementation-plan.md#14-统一管理台执行追踪2026-10-24)。镜像以此前已验证发布为基底，仅叠加本次源码生成的前后端资源和版本标记，原因及校验结果见实施计划。
+
+### 上一发布（2026-12-15，北京时间）
+
+前端、后端和 worker 运行 `c764b917`，镜像标签 `c764b917-import-20261215`，迁移版本仍为 `0128_line_exit_notes`。详见[独立服务外观与套餐导入发布记录](../implementation-plan.md#service-import-20261215)。
 
 ### 上一发布（2026-12-14，北京时间）
 

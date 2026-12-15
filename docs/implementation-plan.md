@@ -20,6 +20,8 @@
 
 - 已在本地实现。用 `ego-browser` 检查 docs-demo 演示账号的设置页、套餐卡与套餐详情弹窗，视口为桌面 1440×900 和手机 390×844。浅色与深色切换即时更新页面配色，并分别写入本地主题偏好；手机页面宽度为 390px，无横向溢出。截图：`/tmp/customer-theme-settings-mobile.png`、`/tmp/customer-theme-services-desktop.png`、`/tmp/customer-theme-service-dialog-mobile.png`、`/tmp/customer-theme-light-mobile.png`、`/tmp/customer-theme-dark-mobile.png`。演示数据的部分无关文案显示为翻译键；连接页仅有“连接不可用”空状态，没有真实订阅可导入。专项 9 项浏览器回归及完整 827 项浏览器回归通过；`npm run check:local` 全部通过，后端 6,758 passed、100 skipped、1,811 subtests，前端 2,237 单测通过。管理台演示路由未能打开，管理员界面代码保持浅色。尚未验证 Telegram 多设备同步或实际客户端连接；生产验收与部署另行记录。
 
+2026-12-15 18:38（北京时间）已合并并推送 `main` 提交 `d3d4661eb677c50039a8874e052c2b14989146cc`，生产标识 `d3d4661e-darktheme-20261215`。构建时 Docker Hub 基础层下载连续超时，因此以当前已验证的 `c764b917-import-20261215` 镜像为基底，将本次提交生成的客户前端和后端静态资源叠加构建；worker 代码未变，仅更新提交标记。镜像均为 `linux/amd64`，标签中的 revision 与本次提交相同。切换前应用文件、PostgreSQL 归档与入口配置备份位于 `/opt/my-vps-obj/backups/pre-d3d4661e-darktheme-20261215`，SHA-256 和 `pg_restore` 读取检查通过。应用及前端健康、worker 运行，迁移保持 `0128_line_exit_notes`；账号、模板、服务、连接、订单、线路标注、专用出口记录前后均为 17、3、22、22、46、0、0。公网 12 个页面返回 200，主题 CSS 返回 200 并包含深色配色。使用现有登录状态只读查看生产设置页，显示“深色”，页面 `color-scheme` 为 dark，背景为 `rgb(16, 25, 27)`；没有改变客户偏好、客户权益或节点配置。实际第三方客户端连接和 Telegram 多设备偏好同步仍未验证。
+
 <a id="service-import-20261215"></a>
 
 ### 2026-12-15 独立服务外观与套餐导入
