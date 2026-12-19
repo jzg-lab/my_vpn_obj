@@ -218,21 +218,21 @@ async def synchronize_service_entitlement_locked(
         connection.sync_error = str(exc)
         return False
     if not matches_service_terms(remote, service, squads, connection=connection):
-        # Scope/strategy changes are not an admin renewal. Do not silently claim them.
-        expected = dict(remote)
-        expected["expireAt"] = as_utc(service.expires_at).isoformat(timespec="milliseconds")
-        expected["trafficLimitBytes"] = limit
-        if not matches_service_terms(expected, service, squads, connection=connection):
+        # Remnawave rejects a past expireAt even if it is unchanged. For an
+        # expired identity, verify the existing date before updating the cap.
+        patch: dict[str, object] = {"trafficLimitBytes": limit}
+        expiry = as_utc(service.expires_at)
+        expired = expiry <= datetime.now(UTC)
+        if not expired:
+            patch["expireAt"] = expiry.isoformat(timespec="milliseconds")
+        if not eligible():
+            patch["status"] = "DISABLED"
+        if not matches_service_terms({**remote, **patch}, service, squads, connection=connection):
             connection.sync_error = "panel_identity_terms_mismatch"
-            return False
-        await panel.update_user_details_on_panel(
-            reference,
-            {
-                "expireAt": as_utc(service.expires_at).isoformat(timespec="milliseconds"),
-                "trafficLimitBytes": limit,
-                **({"status": "DISABLED"} if not eligible() else {}),
-            },
-        )
+            # A verified restriction satisfies an account ban/unban even when
+            # the individual service's terms must remain pending.
+            return expired and remote.get("status") in DISABLED_STATES
+        await panel.update_user_details_on_panel(reference, patch)
         remote = await read_back()
         if remote is None:
             return False

@@ -393,6 +393,58 @@ class ServiceEntitlementTests(ServiceChangeTestCase):
         assert saved.used_bytes == 100 and connection.state == "pending"
         assert remote["status"] == "DISABLED"
 
+    async def test_expired_limit_update_omits_past_date_and_converges_once(self) -> None:
+        service, _, _ = await self.activate()
+        panel, remote = await self.prepare(service, ready=True)
+        expiry = (datetime.now(UTC) - timedelta(days=30)).replace(microsecond=123456)
+        async with self.sessions.begin() as session:
+            saved = await session.get(UserService, service.id)
+            assert saved
+            saved.starts_at = expiry - timedelta(days=7)
+            saved.expires_at = expiry
+            saved.used_bytes = 700
+        remote["status"] = "EXPIRED"
+        remote["expireAt"] = expiry.isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        remote["trafficLimitBytes"] = 1_000
+        remote["userTraffic"] = {"usedTrafficBytes": 700, "lifetimeUsedTrafficBytes": 700}
+        previous_date = remote["expireAt"]
+
+        async def update(reference: str, payload: dict[str, object]) -> None:
+            if "expireAt" in payload:
+                # The panel rejects a PATCH containing an expiry in the past.
+                return
+            remote.update(payload)
+
+        panel.update_user_details_on_panel.side_effect = update
+        for _ in range(2):
+            connection = await self.sync(service, panel)
+            assert connection.sync_confirmed_at and not connection.sync_pending
+            assert not connection.sync_error and connection.usage_total_bytes == 700
+        panel.update_user_details_on_panel.assert_awaited_once_with(
+            remote["uuid"], {"trafficLimitBytes": 10_000, "status": "DISABLED"}
+        )
+        panel.update_user_status_on_panel.assert_not_awaited()
+        assert remote["expireAt"] == previous_date and remote["status"] == "DISABLED"
+        saved, _ = await self.saved(service)
+        assert as_utc(saved.expires_at) == expiry and saved.used_bytes == 700
+        assert saved.quota_bytes == 10_000 and remote["trafficLimitBytes"] == 10_000
+
+    async def test_expired_mismatched_date_stops_access_without_guessing_an_expiry(self) -> None:
+        service, _, _ = await self.activate()
+        panel, remote = await self.prepare(service, ready=True)
+        async with self.sessions.begin() as session:
+            saved = await session.get(UserService, service.id)
+            assert saved
+            saved.starts_at = datetime.now(UTC) - timedelta(days=31)
+            saved.expires_at = datetime.now(UTC) - timedelta(days=1)
+        remote["trafficLimitBytes"] = 1_000
+        connection = await self.sync(service, panel)
+        assert connection.sync_pending and connection.sync_error == "panel_identity_terms_mismatch"
+        assert connection.sync_confirmed_at is None
+        panel.update_user_status_on_panel.assert_awaited_once_with(remote["uuid"], False)
+        panel.update_user_details_on_panel.assert_not_awaited()
+        assert remote["status"] == "DISABLED" and remote["trafficLimitBytes"] == 1_000
+
     async def test_worker_enforces_expiry_and_overage_without_an_admin_action(self) -> None:
         first, _, _ = await self.activate("expires")
         second, _, _ = await self.activate("exhausts")
