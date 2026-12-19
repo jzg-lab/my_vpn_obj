@@ -20,7 +20,7 @@
   import { paymentDiscountDisplay } from "$lib/admin/paymentTable.js";
   import { paymentStatusLabel } from "$lib/admin/format.js";
   import { isReversalReasonValid } from "$lib/admin/reversalReason.js";
-  import { demoPartnerAttributionForPayment } from "$lib/webapp/mockApi/partnerProgram.js";
+  import { partnerPreview } from "$lib/admin/partnerPreview.js";
   import { partnerStatusVariant } from "$lib/admin/partnerProgramUi.js";
   import PaymentPurchasesCell from "./PaymentPurchasesCell.svelte";
 
@@ -376,7 +376,9 @@
 
   // Demo partner attribution is derived from the same payment rows as the
   // payments table, so the linked user, payment, and commission stay aligned.
-  const partnerAttribution = $derived(demoPartnerAttributionForPayment(payment?.payment_id));
+  const partnerAttribution = $derived(
+    partnerPreview?.demoPartnerAttributionForPayment(payment?.payment_id)
+  );
 </script>
 
 <Dialog

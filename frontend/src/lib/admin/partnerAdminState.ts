@@ -1,25 +1,16 @@
 import { partnerSortColumns } from "$lib/admin/partnerProgramSort.js";
 import { sortAdminRows } from "$lib/admin/tableSort.js";
 import { stripRoutePrefix } from "$lib/webapp/routes.js";
-import {
-  applications as previewApplications,
-  partnerAudit as previewPartnerAudit,
-  partnerClients as previewPartnerClients,
-  partnerCommissions as previewPartnerCommissions,
-  partnerLedger as previewPartnerLedger,
-  partnerLinks as previewPartnerLinks,
-  partnerPayoutsDaily as previewPartnerPayoutsDaily,
-  partnerRevenueDaily as previewPartnerRevenueDaily,
-  partners as previewPartners,
-  withdrawals as previewWithdrawals,
-  type ApplicationRow,
-  type PartnerAuditRow,
-  type PartnerChartPoint,
-  type PartnerClientRow,
-  type PartnerCommissionRow,
-  type PartnerLedgerRow,
-  type PartnerRow,
-  type WithdrawalRow,
+import { partnerPreview } from "./partnerPreview.js";
+import type {
+  ApplicationRow,
+  PartnerAuditRow,
+  PartnerChartPoint,
+  PartnerClientRow,
+  PartnerCommissionRow,
+  PartnerLedgerRow,
+  PartnerRow,
+  WithdrawalRow,
 } from "$lib/admin/previewMock/partnerProgram.js";
 import type { PartnerLinkRow } from "$lib/admin/partnerProgramApi.js";
 
@@ -72,6 +63,7 @@ export const emptyWithdrawal: WithdrawalRow = {
 };
 
 export function initialPartnerAdminScenario(): string {
+  if (!partnerPreview) return "";
   if (typeof window === "undefined") return "populated";
   return String(
     new URLSearchParams(window.location.search).get("partner_admin_scenario") || ""
@@ -117,37 +109,28 @@ export function createPartnerAdminPreviewState(
   emptyCharts: boolean,
   emptyLists: boolean
 ) {
+  const data = previewMode ? partnerPreview : null;
   return {
-    partners: previewMode ? previewPartners.map((item) => ({ ...item })) : ([] as PartnerRow[]),
+    partners: data ? data.partners.map((item) => ({ ...item })) : ([] as PartnerRow[]),
     topPartners:
-      previewMode && !emptyLists
-        ? sortAdminRows(previewPartners, "earned_desc", partnerSortColumns).slice(0, 6)
+      data && !emptyLists
+        ? sortAdminRows(data.partners, "earned_desc", partnerSortColumns).slice(0, 6)
         : ([] as PartnerRow[]),
-    applications: previewMode
-      ? previewApplications.map((item) => ({ ...item }))
-      : ([] as ApplicationRow[]),
+    applications: data ? data.applications.map((item) => ({ ...item })) : ([] as ApplicationRow[]),
     withdrawals:
-      previewMode && !emptyLists
-        ? previewWithdrawals.map((item) => ({ ...item }))
-        : ([] as WithdrawalRow[]),
-    partnerLinks: previewMode
-      ? previewPartnerLinks.map((item) => ({ ...item, id: item.id as PartnerLinkRow["id"] }))
+      data && !emptyLists ? data.withdrawals.map((item) => ({ ...item })) : ([] as WithdrawalRow[]),
+    partnerLinks: data
+      ? data.partnerLinks.map((item) => ({ ...item, id: item.id as PartnerLinkRow["id"] }))
       : ([] as PartnerLinkRow[]),
-    partnerClients: previewMode ? [...previewPartnerClients] : ([] as PartnerClientRow[]),
-    partnerCommissions: previewMode
-      ? [...previewPartnerCommissions]
-      : ([] as PartnerCommissionRow[]),
-    partnerLedger: previewMode ? [...previewPartnerLedger] : ([] as PartnerLedgerRow[]),
-    partnerAudit: previewMode ? [...previewPartnerAudit] : ([] as PartnerAuditRow[]),
-    partnerRevenueDaily: previewMode
-      ? previewPartnerRevenueDaily.map((item) =>
-          emptyCharts ? { ...item, amount: 0 } : { ...item }
-        )
+    partnerClients: data ? [...data.partnerClients] : ([] as PartnerClientRow[]),
+    partnerCommissions: data ? [...data.partnerCommissions] : ([] as PartnerCommissionRow[]),
+    partnerLedger: data ? [...data.partnerLedger] : ([] as PartnerLedgerRow[]),
+    partnerAudit: data ? [...data.partnerAudit] : ([] as PartnerAuditRow[]),
+    partnerRevenueDaily: data
+      ? data.partnerRevenueDaily.map((item) => (emptyCharts ? { ...item, amount: 0 } : { ...item }))
       : ([] as PartnerChartPoint[]),
-    partnerPayoutsDaily: previewMode
-      ? previewPartnerPayoutsDaily.map((item) =>
-          emptyCharts ? { ...item, amount: 0 } : { ...item }
-        )
+    partnerPayoutsDaily: data
+      ? data.partnerPayoutsDaily.map((item) => (emptyCharts ? { ...item, amount: 0 } : { ...item }))
       : ([] as PartnerChartPoint[]),
   };
 }

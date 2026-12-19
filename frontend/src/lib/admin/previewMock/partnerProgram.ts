@@ -1,16 +1,5 @@
-/**
- * Preview data for the partner-program prototype.
- *
- * Every person here is an existing user from the shared demo dataset
- * (`demoDataset.js`), referenced by their real `user_id`, and every commission
- * points at a real payment id. That keeps "open user card" / "open payment"
- * working against the same mock API the rest of the admin panel uses, instead
- * of inventing a second cast of people.
- *
- * Names and handles are read back out of the dataset rather than copied, so a
- * partner row can never disagree with the user card it links to.
- */
-
+// The preview uses the same accounts and payment IDs as the docs demo.
+export { demoPartnerAttributionForPayment } from "../../webapp/mockApi/partnerProgram.js";
 import { DATASET } from "../../webapp/mockApi/dataset.js";
 
 const demoUsers = new Map(

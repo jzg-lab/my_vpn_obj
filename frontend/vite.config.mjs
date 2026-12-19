@@ -1,3 +1,4 @@
+import { readdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -10,6 +11,28 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const srcDir = path.resolve(__dirname, "src");
 const templateDir = path.resolve(__dirname, "../backend/bot/app/web/templates");
 
+// The shared template directory also contains hand-written HTML, fonts and the
+// other entry's assets. Prune only obsolete generated chunks for this build.
+function pruneStaleChunks(prefix) {
+  return {
+    name: "prune-stale-webapp-chunks",
+    apply: "build",
+    async writeBundle({ dir }, bundle) {
+      if (!dir || path.resolve(dir) !== templateDir || !bundle[prefix + ".js"]) return;
+      for (const file of await readdir(dir, { withFileTypes: true })) {
+        if (!file.isFile()) continue;
+        const name = file.name.replace(/\.(?:br|gz)$/, "");
+        const chunk =
+          name.startsWith(prefix + ".") &&
+          !name.startsWith(prefix + ".min.") &&
+          /^[\w.-]+\.[\w-]+\.js$/.test(name.slice(prefix.length + 1));
+        const oldDemo = /^subscription_webapp_docs_demo(?:\.[\w.-]+)?\.(?:js|css)$/.test(name);
+        if ((chunk && !bundle[name]) || oldDemo) await unlink(path.join(dir, file.name));
+      }
+    },
+  };
+}
+
 function firstPartyRunesOptions({ filename }) {
   if (filename && path.resolve(filename).startsWith(srcDir)) {
     return { runes: true };
@@ -17,7 +40,7 @@ function firstPartyRunesOptions({ filename }) {
 }
 
 export default defineConfig(({ command, mode }) => {
-  const isAdminBuild = mode === "admin";
+  const isAdminBuild = mode === "admin" || mode === "admin-demo";
   const isDocsDemoBuild = mode === "docs-demo";
   const nodeEnv = command === "build" ? "production" : "development";
   const outputBase = isAdminBuild
@@ -42,6 +65,7 @@ export default defineConfig(({ command, mode }) => {
       },
     },
     plugins: [
+      pruneStaleChunks(outputBase),
       accordionLifecycleFix(),
       tailwindcss(),
       svelte({
@@ -49,8 +73,13 @@ export default defineConfig(({ command, mode }) => {
       }),
     ],
     build: {
-      outDir: templateDir,
-      emptyOutDir: false,
+      // The docs builds share their own directory. Neither can overwrite a
+      // production entry point or leave demo chunks for the nginx packager.
+      outDir:
+        isDocsDemoBuild || mode === "admin-demo"
+          ? path.resolve(__dirname, "node_modules/.cache/docs-demo")
+          : templateDir,
+      emptyOutDir: isDocsDemoBuild,
       minify: false,
       sourcemap: false,
       cssCodeSplit: false,

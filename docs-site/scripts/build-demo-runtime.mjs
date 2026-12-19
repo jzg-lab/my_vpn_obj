@@ -15,6 +15,7 @@ const siteRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const repoRoot = path.resolve(siteRoot, "..");
 const frontendRoot = path.join(repoRoot, "frontend");
 const runtimeDir = path.join(siteRoot, "public", "demo", "runtime");
+const demoBuildDir = path.join(frontendRoot, "node_modules", ".cache", "docs-demo");
 const templatesDir = path.join(
   repoRoot,
   "backend",
@@ -119,7 +120,7 @@ async function copyThemeFile(sourcePath, targetPath) {
 }
 
 async function copyRuntimeAsset(name) {
-  await copyFile(path.join(templatesDir, name), path.join(runtimeDir, name));
+  await copyFile(path.join(demoBuildDir, name), path.join(runtimeDir, name));
 }
 
 // `<name>` is whatever Rolldown derived from the entry module, so it can keep a
@@ -141,7 +142,7 @@ const isAdminChunkName = chunkNameMatcher("subscription_webapp_admin");
 const isDemoChunkName = chunkNameMatcher("subscription_webapp_docs_demo");
 
 async function copyBundleChunks() {
-  const entries = await readdir(templatesDir);
+  const entries = await readdir(demoBuildDir);
   const chunkNames = entries
     .filter((name) => isAdminChunkName(name) || isDemoChunkName(name))
     .sort();

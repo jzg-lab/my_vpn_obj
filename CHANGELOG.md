@@ -178,6 +178,8 @@
 
 ### 性能
 
+- 正式后台构建排除演示数据，演示预览和正式发布分目录生成。重复构建时自动清理过期的脚本分块和压缩副本。
+
 - 本地检查依赖在工作副本外复用。Linux 测试环境与源码及前端构建隔离，无后台进程保留环境，使用经验证的 Docker Hub 不可变摘要镜像。旧环境清理只处理自身未运行的保留容器。CI 浏览器检查拆成两轮；完整本地环境正确排除已禁用的可选依赖。
   ([1f2b3782](https://gitlab.com/3252a8/remnawave-minishop/-/commit/1f2b3782d7c0c28873007905b731ae045ba1ca3d), [a507fd4b](https://gitlab.com/3252a8/remnawave-minishop/-/commit/a507fd4b5bf2bc268b0438be0d5090699c5f3a2b))
 

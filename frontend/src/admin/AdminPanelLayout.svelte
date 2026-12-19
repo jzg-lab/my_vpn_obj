@@ -379,6 +379,7 @@
   });
 
   const partnerAttentionPreviewMode =
+    (import.meta.env.MODE === "admin-demo" || import.meta.env.DEV) &&
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).has("partner_admin_scenario");
   let partnerAttentionCount = $state(0);
@@ -397,12 +398,11 @@
 
   onMount(() => {
     if (partnerAttentionPreviewMode) {
-      // Keep the large preview dataset out of the live admin's first download.
-      void import("$lib/admin/previewMock/partnerProgram.js").then(
-        ({ pendingApplicationCount, openWithdrawalCount }) => {
-          partnerAttentionCount = pendingApplicationCount + openWithdrawalCount;
-        }
-      );
+      void import("$lib/admin/partnerPreview.js").then(({ partnerPreview }) => {
+        if (partnerPreview)
+          partnerAttentionCount =
+            partnerPreview.pendingApplicationCount + partnerPreview.openWithdrawalCount;
+      });
       return;
     }
     void refreshPartnerAttention();

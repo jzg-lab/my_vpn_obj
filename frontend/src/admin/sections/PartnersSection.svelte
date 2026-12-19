@@ -46,19 +46,6 @@
   import { sortAdminRows } from "$lib/admin/tableSort.js";
   import { withRoutePrefix } from "$lib/webapp/routes.js";
   import { getSettingsStore } from "$lib/admin/context.js";
-  import {
-    applications as previewApplications,
-    partners as previewPartners,
-    withdrawals as previewWithdrawals,
-    type ApplicationRow,
-    type PartnerAuditRow,
-    type PartnerChartPoint,
-    type PartnerClientRow,
-    type PartnerCommissionRow,
-    type PartnerLedgerRow,
-    type PartnerRow,
-    type WithdrawalRow,
-  } from "$lib/admin/previewMock/partnerProgram.js";
   import type { AdminApi } from "../adminStores.js";
   import {
     DEFAULT_PARTNER_LIST_QUERY,
@@ -69,7 +56,6 @@
     requirePartnerAdminResponse,
     type AdminPartnerListQuery,
     type AdminPartnerDashboard,
-    type PartnerLinkRow,
   } from "$lib/admin/partnerProgramApi.js";
   import PartnerProgramCharts from "./partners/PartnerProgramCharts.svelte";
   import PartnerDashboardTables from "./partners/PartnerDashboardTables.svelte";
@@ -118,21 +104,21 @@
     emptyChartsPreview,
     emptyListsPreview
   );
-  let partners = $state<PartnerRow[]>(previewState.partners);
-  let partnerTotal = $state(previewMode ? previewPartners.length : 0);
+  let partners = $state(previewState.partners);
+  let partnerTotal = $state(previewState.partners.length);
   let partnerQuery = $state<AdminPartnerListQuery>({ ...DEFAULT_PARTNER_LIST_QUERY });
   let topPartnerSort = $state("earned_desc");
-  let topPartners = $state<PartnerRow[]>(previewState.topPartners);
+  let topPartners = $state(previewState.topPartners);
   let partnerListRequestId = 0;
-  let applications = $state<ApplicationRow[]>(previewState.applications);
-  let withdrawals = $state<WithdrawalRow[]>(previewState.withdrawals);
-  let partnerLinks = $state<PartnerLinkRow[]>(previewState.partnerLinks);
-  let partnerClients = $state<PartnerClientRow[]>(previewState.partnerClients);
-  let partnerCommissions = $state<PartnerCommissionRow[]>(previewState.partnerCommissions);
-  let partnerLedger = $state<PartnerLedgerRow[]>(previewState.partnerLedger);
-  let partnerAudit = $state<PartnerAuditRow[]>(previewState.partnerAudit);
-  let partnerRevenueDaily = $state<PartnerChartPoint[]>(previewState.partnerRevenueDaily);
-  let partnerPayoutsDaily = $state<PartnerChartPoint[]>(previewState.partnerPayoutsDaily);
+  let applications = $state(previewState.applications);
+  let withdrawals = $state(previewState.withdrawals);
+  let partnerLinks = $state(previewState.partnerLinks);
+  let partnerClients = $state(previewState.partnerClients);
+  let partnerCommissions = $state(previewState.partnerCommissions);
+  let partnerLedger = $state(previewState.partnerLedger);
+  let partnerAudit = $state(previewState.partnerAudit);
+  let partnerRevenueDaily = $state(previewState.partnerRevenueDaily);
+  let partnerPayoutsDaily = $state(previewState.partnerPayoutsDaily);
   let dashboard = $state<AdminPartnerDashboard | null>(null);
   let loading = $state(!previewMode);
   let loadError = $state(false);
@@ -202,27 +188,14 @@
   }
   const initialRoute = initialRouteState();
   let view = $state<View>(initialRoute.view);
-  let selectedPartner = $state<PartnerRow>(
-    (previewMode
-      ? previewPartners.find(
-          (partner) => partner.id.toLowerCase() === initialRoute.id.toLowerCase()
-        ) || previewPartners[0]
-      : null) || emptyPartner
-  );
-  let selectedApplication = $state<ApplicationRow>(
-    (previewMode
-      ? previewApplications.find(
-          (application) => application.id.toLowerCase() === initialRoute.id.toLowerCase()
-        ) || previewApplications[0]
-      : null) || emptyApplication
-  );
-  let selectedWithdrawal = $state<WithdrawalRow>(
-    (previewMode
-      ? previewWithdrawals.find(
-          (withdrawal) => withdrawal.id.toLowerCase() === initialRoute.id.toLowerCase()
-        ) || previewWithdrawals[0]
-      : null) || emptyWithdrawal
-  );
+  function initialSelection<T extends { id: string }>(rows: T[], empty: T): T {
+    return (
+      rows.find((row) => row.id.toLowerCase() === initialRoute.id.toLowerCase()) ?? rows[0] ?? empty
+    );
+  }
+  let selectedPartner = $state(initialSelection(previewState.partners, emptyPartner));
+  let selectedApplication = $state(initialSelection(previewState.applications, emptyApplication));
+  let selectedWithdrawal = $state(initialSelection(previewState.withdrawals, emptyWithdrawal));
   // "Change status" said nothing about what it does. The label names the
   // transition the click performs, and flips with the partner's state.
   const partnerStatusActionLabel = $derived(
@@ -404,7 +377,7 @@
     if (previewMode) {
       topPartners = emptyListsPreview
         ? []
-        : sortAdminRows(previewPartners, sort, partnerSortColumns).slice(0, 6);
+        : sortAdminRows(previewState.partners, sort, partnerSortColumns).slice(0, 6);
       return;
     }
     try {
