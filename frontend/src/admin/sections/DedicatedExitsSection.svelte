@@ -208,9 +208,11 @@
                     ? "services_exit_held"
                     : resource.service_id
                       ? "services_allocated"
-                      : resource.enabled
-                        ? "services_available"
-                        : "services_disabled"
+                      : resource.reclaim_pending
+                        ? "services_exit_waiting_reclaim"
+                        : resource.enabled
+                          ? "services_available"
+                          : "services_disabled"
                 )}</AdminBadge
               >
             </header>
@@ -283,9 +285,11 @@
                       ? "services_exit_held"
                       : resource.service_id
                         ? "services_allocated"
-                        : resource.enabled
-                          ? "services_available"
-                          : "services_disabled"
+                        : resource.reclaim_pending
+                          ? "services_exit_waiting_reclaim"
+                          : resource.enabled
+                            ? "services_available"
+                            : "services_disabled"
                   )}</AdminBadge
                 ></td
               >
@@ -369,6 +373,11 @@
     {routePrefix}
     {onOpenUserCard}
     onclose={closeService}
+    ondeletion={() => {
+      navigate({ serviceId: "", exitId: "", auditPage: 0 });
+      void lines?.reload();
+      void load(page);
+    }}
   />{/if}
 
 <style>

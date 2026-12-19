@@ -178,6 +178,7 @@
 {#if open}
   <Dialog
     open
+    portal
     size="wide"
     class="admin-dialog"
     title={at("links_title")}

@@ -22,6 +22,7 @@
     consoleStatuses,
     customerLabel,
     readServicesRoute,
+    refreshPendingDeletion,
     servicesRouteUrl,
     type ConsoleService,
     type ServicesRoute,
@@ -170,6 +171,12 @@
     void queryScope;
     untrack(() => void load({ ...route, serviceId: "" }));
   });
+  $effect(() =>
+    refreshPendingDeletion(
+      !loading && !failed && !route.serviceId && rows.some(({ service }) => service.delete_pending),
+      () => void load(route)
+    )
+  );
   onMount(() => {
     const restore = () => {
       route = readServicesRoute(window.location.search);
@@ -297,7 +304,8 @@
                   variant={serviceDisplayStatus(row.service) === "active" ? "success" : "muted"}
                   >{at(`services_status_${serviceDisplayStatus(row.service)}`)}</AdminBadge
                 >
-                {#if row.service.sync_error}<small>{at("console_filter_sync_error")}</small
+                {#if row.service.delete_pending}<small>{at("services_deleting")}</small>
+                {:else if row.service.sync_error}<small>{at("console_filter_sync_error")}</small
                   >{:else if row.service.sync_pending}<small>{at("services_sync_pending")}</small
                   >{/if}
                 {#if row.service.usage_error}<small
@@ -356,6 +364,11 @@
       serviceId={route.serviceId}
       {onOpenUserCard}
       onclose={closeDetail}
+      ondeletion={(deleted) => {
+        if (deleted) rows = rows.filter((row) => row.service.id !== route.serviceId);
+        void closeDetail();
+        void load({ ...route, serviceId: "" });
+      }}
     />{/key}{/if}
 
 <style>

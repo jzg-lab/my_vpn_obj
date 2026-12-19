@@ -186,6 +186,7 @@ class UserServiceOut(HttpResponseModel):
     cycle_pending: bool = False
     status: str
     connection_state: str
+    delete_pending: bool = False
     automatic_delivery: bool | None = None
     preparation_error: str | None = None
     exit_ip: str | None
@@ -237,6 +238,7 @@ class UserServiceOut(HttpResponseModel):
             cycle_pending=bool(connection and connection.cycle_cutover_bytes is not None)
             or cycle_due(service, datetime.now(UTC)),
             connection_state=state,
+            delete_pending=bool(connection and connection.delete_requested_at is not None),
             automatic_delivery=bool(connection and connection.automatic_delivery),
             preparation_error=safe_service_error(connection.last_error) if connection else None,
             exit_ip=resource.ip_address if resource else None,
@@ -276,6 +278,7 @@ class DedicatedExitOut(HttpResponseModel):
     service_id: str | None
     hold_order_id: str | None = None
     hold_service_id: str | None = None
+    reclaim_pending: bool = False
     verified_at: datetime | None
     enabled: bool
 
@@ -293,6 +296,7 @@ class DedicatedExitOut(HttpResponseModel):
             service_id=resource.service_id,
             hold_order_id=resource.hold_order_id,
             hold_service_id=hold_service_id,
+            reclaim_pending=resource.reclaim_pending_since is not None,
             verified_at=as_utc(resource.verified_at) if resource.verified_at else None,
             enabled=resource.enabled,
         )

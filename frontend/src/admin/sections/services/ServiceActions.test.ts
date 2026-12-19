@@ -25,9 +25,9 @@ function actions(value: UserService, props: Partial<ComponentProps<typeof Servic
 }
 
 describe("shared service lifecycle actions", () => {
-  it("shows history, management and revoke for an active service", () => {
+  it("shows history, management and deletion for an active service", () => {
     const html = actions(service);
-    for (const key of ["services_view_history", "services_manage", "services_revoke"])
+    for (const key of ["services_view_history", "services_manage", "services_delete"])
       expect(html).toContain(key);
     expect(html).not.toContain("services_deliver");
     expect(html).not.toContain("console_service_detail");
@@ -40,7 +40,7 @@ describe("shared service lifecycle actions", () => {
       actions(service, { readonly: true }),
     ]) {
       expect(html).toContain("services_view_history");
-      for (const key of ["services_manage", "services_revoke", "services_deliver"])
+      for (const key of ["services_manage", "services_delete", "services_deliver"])
         expect(html).not.toContain(key);
     }
   });
@@ -67,7 +67,7 @@ describe("shared service lifecycle actions", () => {
   it("does not deliver for a banned account even if the service view is stale", () => {
     const html = actions(pending, { banned: true });
     expect(html).not.toContain("services_deliver");
-    expect(html).toContain("services_revoke");
+    expect(html).toContain("services_delete");
     expect(html).toContain("services_view_history");
   });
 
@@ -83,8 +83,8 @@ describe("shared service lifecycle actions", () => {
       };
       const html = actions(replacing);
       expect(html).not.toContain("services_deliver");
-      for (const key of ["services_manage", "services_revoke", "services_view_history"])
-        expect(html).toContain(key);
+      expect(html).not.toContain("services_delete");
+      for (const key of ["services_manage", "services_view_history"]) expect(html).toContain(key);
       expect(html).not.toMatch(/<button\b[^>]*\sdisabled(?:\s|=|>)/);
       expect(serviceChangeActions(replacing)).toEqual(expect.arrayContaining(["renew", "pause"]));
       expect(actions({ ...replacing, replacement_order_id: null })).toContain("services_deliver");
@@ -99,7 +99,10 @@ describe("shared service lifecycle actions", () => {
       usage_error: "panel_usage_regressed",
     };
     expect(actions(cancelled)).toContain("services_manage");
-    expect(actions(cancelled)).not.toContain("services_revoke");
+    expect(actions(cancelled)).toContain("services_delete");
+    expect(actions({ ...cancelled, connection_state: "revoked" })).toContain("services_delete");
+    expect(actions({ ...cancelled, delete_pending: true })).not.toContain("services_delete");
+    expect(actions({ ...cancelled, delete_pending: true })).toContain("services_deleting");
     expect(actions({ ...cancelled, usage_error: null })).not.toContain("services_manage");
     expect(actions({ ...cancelled, connection_state: "revoked" })).not.toContain("services_manage");
   });
@@ -147,7 +150,7 @@ const files = [
   "ServiceActivationDialog.svelte",
   "ServiceChangeDialog.svelte",
   "ServiceDeliverDialog.svelte",
-  "ServiceRevokeDialog.svelte",
+  "ServiceDeleteDialog.svelte",
   "ServiceOrdersDialog.svelte",
   "ServiceDiagnosticsDialog.svelte",
   "ServiceExitReplacementDialog.svelte",
@@ -158,19 +161,19 @@ const files = [
 const source = (file: string) => readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
 
 describe("shared consumers and localization", () => {
-  it("offers replacement inspection in both consumers without disabling pause, renew or revoke", () => {
+  it("offers replacement inspection in both consumers without disabling pause, renew or deletion", () => {
     const dedicated: UserService = { ...service, resource_type: "dedicated" };
-    for (const key of ["replacement_title", "services_manage", "services_revoke"])
+    for (const key of ["replacement_title", "services_manage", "services_delete"])
       expect(actions(dedicated)).toContain(key);
     expect(actions({ ...dedicated, user_id: null })).toContain("replacement_title");
     expect(actions({ ...dedicated, user_id: null })).not.toContain("services_manage");
   });
   it.each(["UserServices.svelte", "ConsoleServiceDetail.svelte"])(
-    "%s delegates both lifecycle and activation to the shared components",
+    "%s delegates lifecycle actions and reserves activation for the customer",
     (file) => {
       const content = source(file);
       expect(content).toContain("<ServiceActions");
-      expect(content).toContain("<ServiceActivationAction");
+      expect(content.includes("<ServiceActivationAction")).toBe(file === "UserServices.svelte");
       expect(content).not.toContain("serviceChangeActions");
       for (const dialog of files.filter((name) => name.endsWith("Dialog.svelte")))
         expect(content).not.toContain(`import ${dialog.replace(".svelte", "")}`);

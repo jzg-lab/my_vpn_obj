@@ -195,9 +195,14 @@ class ServiceProvisioningWorker:
                 DedicatedExit.verified_at.is_not(None),
                 DedicatedExit.resource_pool == UserService.terms["resource_pool"].as_string(),
             ).exists()
-            service_ids = list(
-                await session.scalars(
-                    select(ServiceConnection.service_id)
+            candidates = list(
+                await session.execute(
+                    select(
+                        ServiceConnection.service_id,
+                        ServiceConnection.revoke_requested_at,
+                        ServiceConnection.state,
+                        ServiceConnection.panel_user_uuid,
+                    )
                     .join(UserService, UserService.id == ServiceConnection.service_id)
                     .join(User, User.user_id == UserService.user_id)
                     .where(
@@ -231,7 +236,7 @@ class ServiceProvisioningWorker:
                             & ServiceConnection.panel_user_uuid.is_(None)
                             & User.is_banned.is_(False)
                             & (UserService.desired_status == "active")
-                            & (UserService.expires_at > datetime.now(UTC))
+                            & (UserService.expires_at > now)
                             & prepared_resource,
                         ),
                     )
@@ -242,10 +247,15 @@ class ServiceProvisioningWorker:
                     .limit(50)
                 )
             )
-        for service_id in service_ids:
+        for service_id, revoking, state, reference in candidates:
             try:
-                await revoke_service_identity(self.session_factory, service_id, self.panel)
-                await provision_service_identity(self.session_factory, service_id, self.panel)
+                # Each phase rechecks current rights under the owner lock. A stale
+                # candidate can wait a tick, but cannot grant or revoke stale rights.
+                if revoking is not None:
+                    await revoke_service_identity(self.session_factory, service_id, self.panel)
+                    continue
+                if state == "error" or reference is None:
+                    await provision_service_identity(self.session_factory, service_id, self.panel)
                 await deliver_service_identity(self.session_factory, service_id, self.panel)
             except Exception:
                 logger.exception("Service identity worker will retry %s", service_id)

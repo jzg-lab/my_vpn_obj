@@ -22,6 +22,7 @@ const resource: DedicatedExit = {
   service_id: null,
   hold_order_id: null,
   hold_service_id: null,
+  reclaim_pending: false,
   squad_uuid: "squad1",
   verified_at: null,
   enabled: true,

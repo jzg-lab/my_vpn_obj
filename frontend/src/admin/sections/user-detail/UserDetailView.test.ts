@@ -10,6 +10,7 @@ import UserDetailView from "./UserDetailView.svelte";
 vi.mock("$lib/admin/context", () => ({
   getAdminServiceModel: () => ({ independent: true }),
   getSettingsStore: () => ({ features: [] }),
+  getUsersStore: () => ({ loadUsers: vi.fn(), invalidateUsersQueries: vi.fn() }),
   getAdminApi: (): ApiClient["api"] => async () => {
     throw new Error("Server rendering must not request services");
   },

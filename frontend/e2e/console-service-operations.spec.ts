@@ -21,8 +21,7 @@ for (const width of [1440, 390]) {
           ? page.getByRole("dialog", { name: at("console_service_detail"), exact: true })
           : page.locator(".user-services");
       await expect(host).toContainText(fixture.service.name);
-      if (consumer === "customer")
-        await host.locator(":scope > details:not([data-customer-relations]) > summary").click();
+      await host.locator("[data-service-more] > summary").first().click();
       expect(fixture.calls.filter((call) => call.path.endsWith("/diagnostics"))).toHaveLength(0);
       await host.getByRole("button", { name: at("console_ops_title"), exact: true }).click();
       const dialog = page.getByRole("dialog", { name: at("console_ops_title"), exact: true });
@@ -145,6 +144,7 @@ for (const width of [1440, 390]) {
       const fixture = await installOperationsFixture(page, "ru", { [mode]: true });
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(`/demo/runtime/admin/services${query}&service_id=${fixture.service.id}`);
+      await page.locator("[data-service-more] > summary").first().click();
       await page.getByRole("button", { name: at("console_ops_title"), exact: true }).click();
       const dialog = page.getByRole("dialog", { name: at("console_ops_title"), exact: true });
       await expect(dialog).toContainText(at("console_ops_operations"));
@@ -168,6 +168,7 @@ for (const width of [1440, 390]) {
       const fixture = await installOperationsFixture(page, "zh-hans");
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(`/demo/runtime/admin/services${query}&service_id=${fixture.service.id}`);
+      await page.locator("[data-service-more] > summary").first().click();
       await page.getByRole("button", { name: at("console_ops_title"), exact: true }).click();
       const dialog = page.getByRole("dialog", { name: at("console_ops_title"), exact: true });
       const row = dialog

@@ -164,6 +164,7 @@ class ServiceConnection(Base):
     usage_lifetime_offset: Mapped[int | None] = mapped_column(BigInteger)
 
     revoke_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    delete_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoke_delete_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
@@ -249,6 +250,7 @@ class DedicatedExit(Base):
         String(32), ForeignKey("user_services.id", ondelete="RESTRICT"), unique=True
     )
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reclaim_pending_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hold_order_id: Mapped[str | None] = mapped_column(
         String(32), ForeignKey("service_orders.id", ondelete="RESTRICT"), index=True
     )

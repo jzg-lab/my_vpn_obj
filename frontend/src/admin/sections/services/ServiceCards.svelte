@@ -170,7 +170,10 @@
               service
             )}</AdminBadge
           >
-          {#if service.sync_error || service.sync_pending}<AdminBadge wrap variant="warning"
+          {#if service.delete_pending}<AdminBadge wrap variant="warning"
+              >{at("services_deleting")}</AdminBadge
+            >
+          {:else if service.sync_error || service.sync_pending}<AdminBadge wrap variant="warning"
               >{at(
                 service.sync_error ? "console_filter_sync_error" : "services_sync_pending"
               )}</AdminBadge

@@ -103,6 +103,7 @@ export const consoleServiceLabels: Record<string, Record<string, string>> = {
         "resume",
         "deliver",
         "revoke",
+        "delete",
         "reconcile_usage",
         "settle_usage",
       ].map((key) => [key, `services_${key}`])

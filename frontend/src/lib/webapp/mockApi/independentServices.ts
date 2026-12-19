@@ -66,6 +66,7 @@ const exits: DedicatedExit[] = [
     service_id: null,
     hold_order_id: null,
     hold_service_id: null,
+    reclaim_pending: false,
     verified_at: null,
     enabled: true,
   },
@@ -98,6 +99,7 @@ const archived: UserService[] = Array.from({ length: 26 }, (_, index) => ({
   usage_error: index === 0 ? "panel_usage_unavailable" : null,
   status: "cancelled",
   connection_state: "revoked",
+  delete_pending: false,
   revision: 1,
   desired_status: "cancelled",
   sync_pending: false,
@@ -179,6 +181,7 @@ export function seedIndependentServicesDemo(owner: number, empty = false) {
             ? "exhausted"
             : "pending",
       connection_state: cancelledMonthly ? "revoked" : delivered ? "ready" : "pending",
+      delete_pending: false,
       revision: 1,
       desired_status: cancelledMonthly ? "cancelled" : "active",
       sync_pending: false,
@@ -426,6 +429,7 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
       service_id: null,
       hold_order_id: null,
       hold_service_id: null,
+      reclaim_pending: false,
       verified_at: null,
     };
     exits.unshift(resource);
@@ -453,7 +457,20 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
         : { ok: false, error: "idempotency_conflict" };
     if (resource.revision !== body.expected_revision || resource.service_id !== body.service_id)
       return { ok: false, error: "exit_revision_changed" };
-    if (route.endsWith("/reclaim")) return { ok: false, error: "exit_stop_unconfirmed" };
+    if (route.endsWith("/reclaim")) {
+      if (
+        !resource.reclaim_pending ||
+        !("connections_stopped" in body) ||
+        !body.connections_stopped ||
+        !body.old_config_rejected
+      )
+        return { ok: false, error: "exit_stop_unconfirmed" };
+      resource.enabled = true;
+      resource.reclaim_pending = false;
+      resource.revision++;
+      exitRequests.set(key, JSON.stringify(body));
+      return { ok: true, exit: resource, duplicate: false };
+    }
     if (!("observed_ip" in body) || body.observed_ip !== resource.ip_address)
       return { ok: false, error: "exit_evidence_mismatch" };
     resource.verified_at = body.checked_at;
@@ -563,6 +580,7 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
       usage_error: null,
       status: "pending",
       connection_state: "pending",
+      delete_pending: false,
       revision: 1,
       desired_status: "active",
       sync_pending: false,
@@ -731,6 +749,33 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
     };
     orders.unshift(order);
     return { ok: true, service, order, duplicate: false };
+  }
+  if (/^\/admin\/services\/[^/]+\/delete$/.test(route) && method === "POST") {
+    const body = jsonBody(options) as components["schemas"]["ServiceDeleteBody"];
+    const service = services.find(
+      (item) => item.id === route.split("/")[3] && item.user_id === body.user_id
+    );
+    if (!service) return { ok: false, error: "service_not_found" };
+    if (service.revision !== body.expected_revision)
+      return { ok: false, error: "service_revision_changed" };
+    if (service.replacement_order_id) return { ok: false, error: "exit_replacement_in_progress" };
+    const exit = exits.find((item) => item.service_id === service.id);
+    if (exit) {
+      exit.enabled = false;
+      exit.service_id = null;
+      exit.verified_at = null;
+      exit.reclaim_pending = true;
+      exit.revision++;
+    }
+    for (const list of [orders, exitAudit]) {
+      for (let i = list.length - 1; i >= 0; i--)
+        if (list[i].service_id === service.id) list.splice(i, 1);
+    }
+    for (const [key, value] of requests) if (value.id === service.id) requests.delete(key);
+    for (const [key, value] of activationReceipts)
+      if (value.order.service_id === service.id) activationReceipts.delete(key);
+    services.splice(services.indexOf(service), 1);
+    return { ok: true, deleted: true };
   }
   if (/^\/admin\/services\/[^/]+\/revoke$/.test(route) && method === "POST") {
     const body = jsonBody(options) as components["schemas"]["ServiceRevokeBody"];

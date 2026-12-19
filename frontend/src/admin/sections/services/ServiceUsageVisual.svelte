@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { AdminButton } from "$components/patterns/admin/index.js";
   import AdminMetricChart from "$components/patterns/admin/AdminMetricChart.svelte";
   import { builtApiPath, unwrap, type ApiClient } from "$lib/webapp/publicApi";
   import type { components } from "$lib/api/openapi.generated";
@@ -22,6 +21,7 @@
     routePrefix?: string;
     showResources?: boolean;
   } = $props();
+  let resourcesOpen = $state(false);
   let history = $state<components["schemas"]["ConsoleServiceTrafficOut"] | null>(null);
   let loading = $state(false);
   let request = 0;
@@ -60,15 +60,10 @@
 </script>
 
 <section class="service-visual" aria-label={at("console_visual_service")}>
-  <div class="quota-grid">
+  <div class="quota-grid" class:with-history={hasSamples}>
     <ServiceUsageSummary {service} {at} />
     <div class="history" aria-busy={loading}>
-      <header>
-        <h4>{at("console_visual_history")}</h4>
-        <AdminButton size="sm" disabled={loading} onclick={() => load(service.id)}
-          >{at("refresh")}</AdminButton
-        >
-      </header>
+      <h4>{at("console_visual_history")}</h4>
       {#if loading}<p role="status">{at("loading")}</p>
       {:else if hasSamples}<AdminMetricChart
           title={at("console_visual_history")}
@@ -83,13 +78,20 @@
       {#if hasSamples}<p>{at("console_visual_history_scope")}</p>{/if}
     </div>
   </div>
-  {#if showResources}<ConsoleServiceResources
-      {api}
-      {at}
-      reportService={service}
-      serviceId={service.id}
-      {routePrefix}
-    />{/if}
+  {#if showResources}
+    <details bind:open={resourcesOpen} data-service-resources>
+      <summary>{at("console_nodes_resources")}</summary>
+      {#if resourcesOpen}
+        <ConsoleServiceResources
+          {api}
+          {at}
+          reportService={service}
+          serviceId={service.id}
+          {routePrefix}
+        />
+      {/if}
+    </details>
+  {/if}
   {#if history && ["available", "partial"].includes(history.availability)}<details>
       <summary>{at("console_visual_used_nodes")}</summary>
       {#each history.nodes ?? [] as node (node.node_id)}<p>
@@ -106,22 +108,16 @@
   }
   .quota-grid {
     display: grid;
-    grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
   .history {
     min-width: 0;
+    align-self: start;
     padding: 16px;
     border: 1px solid var(--admin-border);
     border-radius: 14px;
     background: var(--admin-surface);
-  }
-  header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
   }
   h4 {
     margin: 0 0 12px;
@@ -134,11 +130,16 @@
     line-height: 1.6;
   }
   summary {
+    color: var(--accent);
+    font-size: inherit;
     cursor: pointer;
   }
-  @media (max-width: 800px) {
-    .quota-grid {
-      grid-template-columns: minmax(0, 1fr);
+  .history p {
+    margin: 0;
+  }
+  @media (min-width: 801px) {
+    .quota-grid.with-history {
+      grid-template-columns: minmax(275px, 1fr) minmax(0, 2fr);
     }
   }
 </style>

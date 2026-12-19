@@ -2,7 +2,6 @@
   import { onDestroy, untrack } from "svelte";
   import { AdminButton } from "$components/patterns/admin/index.js";
   import AdminMetricChart from "$components/patterns/admin/AdminMetricChart.svelte";
-  import ServiceUsageSummary from "./ServiceUsageSummary.svelte";
   import { builtApiPath, unwrap, type ApiClient } from "$lib/webapp/publicApi";
   import type { components } from "$lib/api/openapi.generated";
   import { serviceBytes, type UserService, type ServiceTranslate } from "$lib/admin/servicePlans";
@@ -77,9 +76,6 @@
   const hasSamples = $derived(series.some((row) => row.values.some((value) => value !== null)));
 </script>
 
-<div class="customer-service-summaries">
-  {#each services as service (service.id)}<ServiceUsageSummary {service} {at} />{/each}
-</div>
 <section class="customer-usage" aria-label={at("console_customer_usage")} aria-busy={loading}>
   <header>
     <h3>{at("console_customer_usage")}</h3>
@@ -134,11 +130,5 @@
     color: var(--admin-muted);
     line-height: 1.6;
     overflow-wrap: anywhere;
-  }
-  .customer-service-summaries {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-    gap: 16px;
-    min-width: 0;
   }
 </style>

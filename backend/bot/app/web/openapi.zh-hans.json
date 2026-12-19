@@ -201,6 +201,7 @@
     "post_admin_service_activate_route": "为用户开通服务",
     "post_admin_service_change_route": "变更用户服务",
     "post_admin_service_deliver_route": "交付用户服务",
+    "post_admin_service_delete_route": "停用连接并永久删除单份服务及关联记录",
     "post_admin_service_revoke_route": "撤销用户服务",
     "get_admin_settings_get_route": "获取后台设置",
     "patch_admin_settings_patch_route": "更新后台设置",

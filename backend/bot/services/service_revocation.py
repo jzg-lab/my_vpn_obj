@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 
 from bot.services.panel_api_service import PanelApiService
 from bot.services.service_change_sync import synchronize_service_entitlement_locked
+from bot.services.service_deletion import finish_deletion
 from bot.services.service_operations import record_revocation_result
 from bot.services.service_panel_state import locked_service, owns_identity
 from bot.services.service_period_sync import settle_cancelled_service_period
@@ -55,6 +56,9 @@ async def revoke_service_identity(
         if locked[2].replacement_order_id is not None:
             await synchronize_service_entitlement_locked(session, *locked, panel)
             await session.commit()
+            return
+        if locked[2].delete_requested_at is not None:
+            await finish_deletion(session, locked[1], locked[2], panel)
             return
         await begin_execution(session, locked[1], "revocation", create=True)
         intent = (locked[1].user_id, locked[1].revision)

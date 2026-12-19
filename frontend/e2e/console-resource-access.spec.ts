@@ -125,7 +125,13 @@ for (const width of [1440, 390]) {
       await page.goto(
         `/demo/runtime/admin/services${query}&service_id=${consoleNodeServiceFixture.service.id}`
       );
-      const check = page.locator("details.publication");
+      const resources = page.locator("[data-service-resources]");
+      await expect(resources).toBeVisible();
+      expect(fixture.trace.calls.filter((call) => call.path.endsWith("/resources"))).toHaveLength(
+        0
+      );
+      await resources.locator(":scope > summary").click();
+      const check = resources.locator("details.publication");
       await expect(check).toBeVisible();
       expect(fixture.trace.calls.filter((call) => call.path.endsWith("/publication"))).toHaveLength(
         0
@@ -157,7 +163,13 @@ for (const width of [1440, 390]) {
       await page.goto(
         `/demo/runtime/admin/services${query}&service_id=${consoleNodeServiceFixture.service.id}`
       );
-      const check = page.locator("details.publication");
+      const resources = page.locator("[data-service-resources]");
+      await expect(resources).toBeVisible();
+      expect(fixture.trace.calls.filter((call) => call.path.endsWith("/resources"))).toHaveLength(
+        0
+      );
+      await resources.locator(":scope > summary").click();
+      const check = resources.locator("details.publication");
       await check.locator("summary").click();
       await expect(check).toContainText(
         label("pub_read_available").replace("{count}", "4").replace("{matched}", "0")

@@ -123,7 +123,7 @@ async def save_plan(
 
 
 def ranked_customer_services(
-    user_id: int, now: datetime, *, connectable_only: bool = False
+    user_id: int, now: datetime, *, connectable_only: bool = False, for_activation: bool = False
 ) -> Subquery:
     # Legacy accounts can own several subscriptions. Prefer a usable one, then the latest expiry.
     status = business_status(now)
@@ -132,10 +132,11 @@ def ranked_customer_services(
         (status.in_(("pending", "exhausted")), 1),
         (status == "paused", 2),
         (status == "expired", 3),
-        ((UserService.desired_status == "cancelled") & (ServiceConnection.state == "revoked"), 5),
         else_=4,
     )
-    query = service_query().where(UserService.user_id == user_id)
+    query = service_query().where(UserService.user_id == user_id, _occupies_plan_slot())
+    if not for_activation:
+        query = query.where(ServiceConnection.delete_requested_at.is_(None))
     if connectable_only:
         query = query.where(status == "active", ServiceConnection.sync_pending.is_(False))
     return query.with_only_columns(
@@ -167,11 +168,11 @@ def _occupies_plan_slot() -> ColumnElement[bool]:
 async def current_plan_service(
     session: AsyncSession, user_id: int, plan_id: str, now: datetime
 ) -> UserService | None:
-    ranked = ranked_customer_services(user_id, now)
+    ranked = ranked_customer_services(user_id, now, for_activation=True)
     return await session.scalar(
         select(UserService)
         .join(ranked, ranked.c.id == UserService.id)
-        .where(ranked.c.plan_id == plan_id, ranked.c.position == 1, _occupies_plan_slot())
+        .where(ranked.c.plan_id == plan_id, ranked.c.position == 1)
     )
 
 
@@ -461,7 +462,14 @@ async def get_service(
     session: AsyncSession, service_id: str, *, user_id: int
 ) -> UserService | None:
     return await session.scalar(
-        select(UserService).where(UserService.id == service_id, UserService.user_id == user_id)
+        select(UserService)
+        .outerjoin(ServiceConnection, ServiceConnection.service_id == UserService.id)
+        .where(
+            UserService.id == service_id,
+            UserService.user_id == user_id,
+            _occupies_plan_slot(),
+            ServiceConnection.delete_requested_at.is_(None),
+        )
     )
 
 

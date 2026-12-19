@@ -57,7 +57,6 @@ for (const width of [1440, 390]) {
     await expect(submit).toBeEnabled();
     await submit.click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await region.locator(":scope > details:not([data-customer-relations]) > summary").click();
     await region.getByRole("button", { name: "Управление", exact: true }).click();
     await page.getByRole("button", { name: "Операция", exact: true }).click();
     await expect(page.getByRole("option", { name: "Сверить трафик", exact: true })).toBeVisible();
@@ -86,6 +85,7 @@ for (const width of [1440, 390]) {
     await expect(region).not.toContainText("Неизвестно / 100 GiB");
     await expect(region).not.toContainText("Ещё не синхронизировано");
     await expect(region).toContainText("Приостановлена");
+    await region.locator("[data-service-more] > summary").first().click();
     await region.getByRole("button", { name: "История", exact: true }).click();
     await expect(dialog).toContainText("Exact per-identity ledger, incident 42");
     await expect(dialog).toContainText("500 B → 600 B");

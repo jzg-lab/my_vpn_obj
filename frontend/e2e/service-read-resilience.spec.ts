@@ -38,8 +38,6 @@ for (const surface of surfaces) {
     fixture.state.total = 41;
     await fixture.goto();
     const root = fixture.root();
-    if (surface === "customer")
-      await root.locator(":scope > details:not([data-customer-relations]) > summary").click();
     await expect(root).toContainText(service.name);
     await expect(root).toContainText(surface === "user" ? "77 GiB" : "23 GiB");
     await page.clock.setFixedTime(new Date("2026-10-25T03:00:00Z"));
@@ -80,7 +78,7 @@ for (const surface of surfaces) {
     } else if (surface === "detail") {
       await expect(root.locator("[data-service-technical]")).toContainText(service.id);
     } else {
-      await expect(root.locator(`tr[data-service-id="${service.id}"]`)).toContainText(service.name);
+      await expect(root.locator(`[data-service-id="${service.id}"]`)).toContainText(service.name);
     }
     await expect(root).toContainText(surface === "user" ? "77 GiB" : "23 GiB");
     if (surface !== "user") await expect(root).toContainText(displayTime(time));
@@ -89,11 +87,14 @@ for (const surface of surfaces) {
         root.getByRole("button", { name: fixture.label("services_manage"), exact: true })
       ).toBeDisabled();
       await expect(
-        root.getByRole("button", { name: fixture.label("services_revoke"), exact: true })
+        root.getByRole("button", { name: fixture.label("services_delete"), exact: true })
       ).toBeDisabled();
-      await expect(
-        root.getByRole("button", { name: fixture.label("services_activate"), exact: true })
-      ).toBeDisabled();
+      const activate = root.getByRole("button", {
+        name: fixture.label("services_activate"),
+        exact: true,
+      });
+      if (surface === "customer") await expect(activate).toBeDisabled();
+      else await expect(activate).toHaveCount(0);
     }
     fixture.state.failure = fixture.state.detailFailure = 0;
     fixture.state.total = 53;
@@ -593,11 +594,6 @@ for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       const fixture = await installServiceReads(page, surface);
       await fixture.goto();
-      if (surface === "customer")
-        await fixture
-          .root()
-          .locator(":scope > details:not([data-customer-relations]) > summary")
-          .click();
       const trigger = fixture.root().getByRole("button", {
         name:
           surface === "global" ? new RegExp(service.name) : fixture.label("console_service_detail"),
@@ -671,10 +667,6 @@ for (const width of [1440, 390]) {
     const fixture = await installServiceReads(page, "customer");
     fixture.state.detailFailure = 503;
     await fixture.goto();
-    await fixture
-      .root()
-      .locator(":scope > details:not([data-customer-relations]) > summary")
-      .click();
     const trigger = fixture
       .root()
       .getByRole("button", { name: fixture.label("console_service_detail"), exact: true });

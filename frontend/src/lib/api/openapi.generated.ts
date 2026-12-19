@@ -3133,6 +3133,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/admin/services/{service_id}/delete": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** 停用连接并永久删除单份服务及关联记录 */
+    post: operations["post_admin_service_delete_route"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/admin/services/{service_id}/deliver": {
     parameters: {
       query?: never;
@@ -12152,6 +12169,11 @@ export interface components {
       ip_address: string;
       /** Label */
       label: string;
+      /**
+       * Reclaim Pending
+       * @default false
+       */
+      reclaim_pending: boolean;
       /** Resource Pool */
       resource_pool: string;
       /** Revision */
@@ -12354,7 +12376,7 @@ export interface components {
        */
       old_config_rejected: true;
       /** Service Id */
-      service_id: string;
+      service_id: string | null;
     };
     /** ExitReclaimCommand */
     ExitReclaimCommand:
@@ -15681,6 +15703,13 @@ export interface components {
       /** User Id */
       user_id: number;
     };
+    /** ServiceDeleteBody */
+    ServiceDeleteBody: {
+      /** Expected Revision */
+      expected_revision: number;
+      /** User Id */
+      user_id: number;
+    };
     /** ServiceDeliverBody */
     ServiceDeliverBody: {
       /** Expected Revision */
@@ -16946,6 +16975,11 @@ export interface components {
       cycle_pending: boolean;
       /** Cycle Started At */
       cycle_started_at: string | null;
+      /**
+       * Delete Pending
+       * @default false
+       */
+      delete_pending: boolean;
       /** Description */
       description: string;
       /** Desired Status */
@@ -23824,6 +23858,36 @@ export interface operations {
             ok: true;
             order: components["schemas"]["ServiceOrderOut"];
             service: components["schemas"]["UserServiceOut"];
+          };
+        };
+      };
+    };
+  };
+  post_admin_service_delete_route: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        service_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ServiceDeleteBody"];
+      };
+    };
+    responses: {
+      /** @description JSON 响应 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            deleted: boolean;
+            /** @constant */
+            ok: true;
           };
         };
       };

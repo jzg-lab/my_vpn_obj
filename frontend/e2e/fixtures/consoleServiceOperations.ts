@@ -69,6 +69,7 @@ export async function installOperationsFixture(
         service_id: null,
         hold_order_id: null,
         hold_service_id: null,
+        reclaim_pending: false,
         verified_at: null,
         enabled: true,
       },

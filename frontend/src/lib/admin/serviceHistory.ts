@@ -57,7 +57,7 @@ export function serviceOrderSnapshot(order: ServiceOrder) {
       ? { ...snapshot, kind: "activate", beforeStatus: null, desiredStatus: null }
       : null;
   }
-  if (["revoke", "deliver"].includes(order.kind)) {
+  if (["revoke", "delete", "deliver"].includes(order.kind)) {
     const snapshot = termsSnapshot(order);
     return snapshot
       ? {

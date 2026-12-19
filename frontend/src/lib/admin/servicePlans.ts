@@ -103,6 +103,8 @@ export function serviceErrorKey(failure: unknown): string {
     invalid_renewal_date: "services_invalid_terms",
   };
   const normalized = aliases[code] || code;
+  if (code === "service_connection_unconfirmed") return "services_delete_unavailable";
+  if (code === "exit_replacement_in_progress") return "console_exit_replacement_in_progress";
   if (code === "resource_operation_in_progress") return "resource_ops_error_busy";
   const codes = [
     "plan_changed",

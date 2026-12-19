@@ -38,7 +38,7 @@ describe("service usage summary", () => {
         at,
       },
     }).body;
-    expect(html).toContain("0 B /");
+    expect(html.replace(/<[^>]*>/g, "")).toContain("0 B /");
     expect(html).toContain("2026-10-27 08:00");
     expect(html).toContain("services_usage_stale");
   });

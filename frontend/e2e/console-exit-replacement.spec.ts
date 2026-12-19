@@ -272,15 +272,12 @@ for (const language of ["en", "zh-hans"] as const) {
         ? `/demo/runtime/admin/services${query}&q=Replacement&service_id=${fixture.detail.service.id}`
         : `/demo/runtime/admin/users/910002${query}`
     );
-    if (consumer === "customer")
-      await page
-        .locator(".user-services > details:not([data-customer-relations]) > summary")
-        .click();
     const host =
       consumer === "detail"
         ? page.getByRole("dialog", { name: label("console_service_detail"), exact: true })
-        : page.locator(`.user-services tr[data-service-id="${fixture.detail.service.id}"]`);
+        : page.locator(`.user-services article[data-service-id="${fixture.detail.service.id}"]`);
     await expect(host).toContainText("Replacement fixture");
+    await host.locator("[data-service-more] summary").click();
     const trigger = host.getByRole("button", { name: label("replacement_title"), exact: true });
     await trigger.focus();
     await trigger.press("Enter");

@@ -47,6 +47,9 @@
     onsaved: () => void;
   } = $props();
   let action = $state("verify");
+  $effect(() => {
+    if (resource.reclaim_pending) action = "reclaim";
+  });
   let observedIp = $state("");
   let evidence = $state("");
   let checkedAt = $state("");
@@ -144,7 +147,7 @@
       evidenceBlocked ||
       !confirmed ||
       !checkedAt ||
-      (action === "reclaim" && !resource.service_id)
+      (action === "reclaim" && !resource.service_id && !resource.reclaim_pending)
     )
       return;
     const observed = new Date(checkedAt);
@@ -167,7 +170,6 @@
         ...(action === "verify"
           ? { observed_ip: observedIp.trim(), fixed: true, exclusive: true }
           : {
-              service_id: resource.service_id!,
               connections_stopped: true,
               old_config_rejected: true,
             }),
@@ -234,8 +236,10 @@
         ariaLabel={at("services_exit_action")}
         disabled={busy || Boolean(pending) || evidenceBlocked}
         items={[
-          { value: "verify", label: at("services_exit_verify") },
-          ...(resource.service_id
+          ...(resource.reclaim_pending
+            ? []
+            : [{ value: "verify", label: at("services_exit_verify") }]),
+          ...(resource.service_id || resource.reclaim_pending
             ? [{ value: "reclaim", label: at("services_exit_reclaim") }]
             : []),
         ]}

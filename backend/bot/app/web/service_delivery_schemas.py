@@ -39,15 +39,17 @@ class ExitVerifyBody(ExitEvidenceBody):
 
 
 class ExitReclaimBody(ExitEvidenceBody):
-    service_id: str = Field(pattern=r"^[a-f0-9]{32}$")
     connections_stopped: Literal[True]
     old_config_rejected: Literal[True]
 
 
-class ServiceDeliverBody(HttpBodyModel):
+class ServiceDeleteBody(HttpBodyModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     user_id: int = Field(ge=-(2**53 - 1), le=2**53 - 1, strict=True)
     expected_revision: int = Field(gt=0, strict=True)
+
+
+class ServiceDeliverBody(ServiceDeleteBody):
     idempotency_key: str = Field(min_length=1, max_length=128)
 
 

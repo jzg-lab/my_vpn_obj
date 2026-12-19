@@ -92,6 +92,7 @@ for (const language of ["en", "ru", "zh-hans"]) {
         await expect(activation).toHaveCount(0);
         const relations = services.locator("[data-customer-relations]");
         await relations.locator(":scope > summary").click();
+        await services.locator("[data-customer-usage] > summary").click();
         const usage = services.locator(".customer-usage");
         const quota = services.locator(".quota");
         await expect(relations).toContainText(label("console_nodes_pending_configuration"));

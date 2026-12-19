@@ -612,35 +612,36 @@ class ServiceDeliveryTests(ServiceDatabaseTestCase):
                 assert saved and saved.used_bytes == 10001
 
 
-class ExitEvidenceTests(ServiceDatabaseTestCase):
-    async def allocate(self):
-        async with self.sessions.begin() as session:
-            plan = await save_plan(
-                session,
-                terms=sample_terms(resource_type="dedicated", squad_uuids=[], resource_pool="test"),
-                enabled=True,
-                actor_id=1,
-            )
-            resource = await create_exit(
-                session,
-                label="Test resource",
-                ip_address="192.0.2.1",
-                resource_pool="test",
-                squad_uuid="00000000-0000-0000-0000-000000000002",
-            )
-            service, _, _ = await activate_service(
-                session,
-                user_id=1,
-                actor_id=1,
-                plan_id=plan.id,
-                expected_revision=1,
-                idempotency_key="allocate",
-                exit_id=resource.id,
-            )
-        return resource, service, plan
+async def allocate_dedicated(self: ServiceDatabaseTestCase):
+    async with self.sessions.begin() as session:
+        plan = await save_plan(
+            session,
+            terms=sample_terms(resource_type="dedicated", squad_uuids=[], resource_pool="test"),
+            enabled=True,
+            actor_id=1,
+        )
+        resource = await create_exit(
+            session,
+            label="Test resource",
+            ip_address="192.0.2.1",
+            resource_pool="test",
+            squad_uuid="00000000-0000-0000-0000-000000000002",
+        )
+        service, _, _ = await activate_service(
+            session,
+            user_id=1,
+            actor_id=1,
+            plan_id=plan.id,
+            expected_revision=1,
+            idempotency_key="allocate",
+            exit_id=resource.id,
+        )
+    return resource, service, plan
 
+
+class ExitEvidenceTests(ServiceDatabaseTestCase):
     async def test_verification_requires_matching_actual_address_and_audit(self) -> None:
-        resource, service, _ = await self.allocate()
+        resource, service, _ = await allocate_dedicated(self)
         body = ExitVerifyBody(
             expected_revision=resource.revision,
             service_id=service.id,
@@ -680,7 +681,7 @@ class ExitEvidenceTests(ServiceDatabaseTestCase):
                 )
 
     async def test_no_release_before_revocation_and_manual_stop_confirmation(self) -> None:
-        resource, service, plan = await self.allocate()
+        resource, service, plan = await allocate_dedicated(self)
         body = ExitReclaimBody(
             expected_revision=resource.revision,
             service_id=service.id,

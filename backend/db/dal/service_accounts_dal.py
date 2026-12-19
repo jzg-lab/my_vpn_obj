@@ -35,6 +35,8 @@ async def deletion_connections(session: AsyncSession, user_id: int) -> list[Serv
             select(ServiceConnection).where(ServiceConnection.service_id.in_(services))
         )
     )
+    if any(c.delete_requested_at is not None for c in connections):
+        raise ServiceConflict("service_delete_pending")
     if any(c.replacement_order_id is not None for c in connections):
         raise ServiceConflict("exit_replacement_in_progress")
     # A failed provisioning attempt without an identity needs reconciliation first.
@@ -75,14 +77,19 @@ async def merge_history(session: AsyncSession, source_id: int, target_id: int) -
 
 
 async def guard_replacement_merge(session: AsyncSession, source_id: int, target_id: int) -> None:
-    gate = await session.scalar(
-        select(ServiceConnection.service_id)
+    deleting = await session.scalar(
+        select(ServiceConnection.delete_requested_at.is_not(None))
         .join(UserService, UserService.id == ServiceConnection.service_id)
         .where(
             UserService.user_id.in_((source_id, target_id)),
-            ServiceConnection.replacement_order_id.is_not(None),
+            or_(
+                ServiceConnection.replacement_order_id.is_not(None),
+                ServiceConnection.delete_requested_at.is_not(None),
+            ),
         )
         .limit(1)
     )
-    if gate is not None:
-        raise ServiceConflict("exit_replacement_in_progress")
+    if deleting is not None:
+        raise ServiceConflict(
+            "service_delete_pending" if deleting else "exit_replacement_in_progress"
+        )

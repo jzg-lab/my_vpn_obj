@@ -26,7 +26,15 @@
   共用同步成功、无待确认项且可交付时，才将 ready 与下一次同步标记一起提交。
   随后仍由共用权益入口决定是否启用。崩溃后可以重试，期间的暂停、封禁、到期与
   耗尽仍优先生效。重复请求不会更换身份、重置计数或新增额度。
-- `POST /api/admin/services/{service_id}/revoke`：管理员提交账号、版本、幂等键和原因。
+- `POST /api/admin/services/{service_id}/delete` 是当前管理台的单份永久删除入口。
+  服务端按 `user_id`、路径中的服务 ID 和 `expected_revision` 检查归属及版本。迁移
+  `0129_service_deletion` 追加 `delete_requested_at` 及专用出口的 `reclaim_pending_since`，不转换历史撤销。
+  已确认撤销的连接可直接清理。其他情况先持久化取消与删除请求，再核对归属、停用、读回状态并删除远端身份。
+  已绑定身份按编号及用户名核对不存在。从未提交过的待交付身份按用户名核对，曾经发起而结果不明的创建不能仅凭空查询清理。
+  `deleted: false` 表示等待核对，现有身份 worker 继续处理。连接冲突、超时或回读失败不得当作完成。
+  确认身份移除后在同一事务清除连接、周期、办理、关联执行、服务级出口审计和服务本身。
+  单份永久删除不要求保留终止计量，不结转、不补发额度。完成后返回 `deleted: true`，旧 ID 再次访问返回 404。
+- `POST /api/admin/services/{service_id}/revoke` 供旧客户端保留撤销历史，管理员提交账号、版本、幂等键和原因。
   保存取消决定及永久撤销意图后由现有身份 worker 重试；不修改额度或补发身份。
   查明归属、确认禁用后保存最后可读累计观测，再删除远端身份并重新查询不存在。
   首次读取及停用尚未生效时的读回也保留同一身份的计数；发现回退或重置即锁定异常，
@@ -53,10 +61,11 @@
   实际观察时间、出口 IP、固定/独享确认及证据。地址必须与库存一致。该操作是管理员
   记录实测证据，不是系统自动执行网络核验。
 - `POST /api/admin/dedicated-exits/{exit_id}/reclaim`：同样携带版本和所属服务，要求身份已撤销，
-  且实际停用与旧配置拒绝证据发生在撤销确认之后。仅此操作解除 IP 绑定；到期、暂停或
-  面板返回成功均不会自动释放。释放后清除旧核验标记，新分配需要重新核验。
+  且实际停用与旧配置拒绝证据发生在撤销确认之后。到期、暂停或面板返回成功均不会自动释放。
+  永久删除服务时解除绑定、清除旧核验并隔离可用库存。回收隔离地址须提交空服务 ID、
+  最新资源版本和隔离后的停用证据，重新分配仍需核验。已删除节点组的出口不能借此恢复。
 - `GET /api/admin/dedicated-exits/{exit_id}/audit`：分页管理员审计，保留原服务、操作人和证据。
-  原账号删除不级联删除这些记录。证据中不得填写订阅 URL 或凭据。
+  原账号删除保留这些记录，明确删除单份服务会清理对应记录。证据中不得填写订阅 URL 或凭据。
 
 分配、核验、回收使用资源行锁和版本；终止服务与账号操作使用所属账号行锁。
 相同请求键返回原记录；不相同的请求内容拒绝。已回收请求的重放不会释放后续分配。
@@ -101,11 +110,11 @@ pending 到 ready 除共用同步成功，还要求 `sync_pending == False` 与�
 定向回归在隔离工作区使用项目 `.venv/bin/python`：
 
 ```sh
-.venv/bin/python -m pytest -q tests/unit/test_service_delivery.py tests/unit/test_service_provisioning.py --no-cov
+.venv/bin/python -m pytest -q tests/unit/test_service_delivery.py tests/unit/test_service_deletion.py tests/unit/test_service_provisioning.py --no-cov
 npm --prefix frontend run test:e2e -- service-delivery.spec.ts
 ```
 
-重点覆盖凭据按需读取、请求重放、远端写后崩溃、期间权益变更、计数异常阻止删除、
+重点覆盖凭据按需读取、请求重放、远端写后崩溃、期间权益变更、旧撤销时计数异常阻止移除身份、单份永久删除时异常恢复与其他服务隔离、
 末次观测持久化、资源回收重放保护，以及桌面／手机菜单与对话框。
 数据库和真实节点场景必须使用[项目隔离环境](project-local.md)并协调资源写入时段。
 完整门禁按[贡献指南](../../CONTRIBUTING.md)选择，条件跳过不计为实际环境通过。

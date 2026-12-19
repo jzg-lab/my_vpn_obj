@@ -225,10 +225,13 @@ export function createUsersStore({
   function _pushUserPath(userId: number | string | null, replace = false) {
     pushUserPath(_activeRef, _pathContext, userId, routePrefix, replace);
   }
-  async function loadUsers({ refresh = false }: { refresh?: boolean } = {}) {
+  async function loadUsers({
+    refresh = false,
+    background = false,
+  }: { refresh?: boolean; background?: boolean } = {}) {
     const requestId = ++_loadUsersRequestId;
     const perf = createAdminPerfSpan("users");
-    applyState((s) => ({ ...s, usersLoading: true }));
+    if (!background) applyState((s) => ({ ...s, usersLoading: true }));
     const s = readStateSnapshot();
 
     try {

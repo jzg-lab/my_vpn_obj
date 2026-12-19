@@ -188,11 +188,11 @@ async def merge_users(
 
     try:
         await guard_replacement_merge(session, source_user_id, target_user_id)
-    except ServiceConflict:
+    except ServiceConflict as exc:
         raise UserMergeConflictError(
-            "Exit replacement is in progress.",
+            "A service operation is still in progress.",
             message_key="wa_auth_access_denied",
-            code="exit_replacement_in_progress",
+            code=exc.code,
         ) from None
     source_minishop_id = getattr(source, "minishop_id", None)
 

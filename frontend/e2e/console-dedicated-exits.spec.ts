@@ -69,6 +69,7 @@ const boundExit: components["schemas"]["DedicatedExitOut"] = {
   service_id: currentService.service.id,
   hold_order_id: null,
   hold_service_id: null,
+  reclaim_pending: false,
   enabled: true,
   verified_at: "2026-10-24T08:00:00Z",
 };
@@ -383,7 +384,9 @@ for (const width of [1440, 390]) {
               exact: true,
             })
           ).toBeVisible();
-          await detail
+          await detail.locator("button.admin-entity-link.is-person").click();
+          await page
+            .locator(".user-services")
             .getByRole("button", { name: label("services_activate"), exact: true })
             .click();
           const activation = page.getByRole("dialog", {
@@ -552,15 +555,13 @@ for (const width of [1440, 390]) {
       ).toBeVisible();
       await page.reload();
       await expect(service).toBeVisible();
-      await service
-        .getByRole("button", { name: label("console_manage_customer"), exact: true })
-        .click();
+      await service.locator("button.admin-entity-link.is-person").click();
       await expect(page.locator(".admin-user-hero")).toContainText(customerId);
       await expect(
-        page.locator(`.user-services tr[data-service-id="${currentService.service.id}"]`)
+        page.locator(`.user-services article[data-service-id="${currentService.service.id}"]`)
       ).toContainText(currentService.service.name);
       await expect(
-        page.locator(`.user-services tr[data-service-id="${archivedService.service.id}"]`)
+        page.locator(`.user-services article[data-service-id="${archivedService.service.id}"]`)
       ).toHaveCount(0);
       const customerUrl = page.url();
       await page.reload();
@@ -658,6 +659,7 @@ for (const width of [1440, 390]) {
       await expect(service).toBeVisible();
       await expect(evidence).not.toBeVisible();
       await expectFocusInside(service);
+      await service.locator("[data-service-more] summary").click();
       await service
         .getByRole("button", { name: label("services_view_history"), exact: true })
         .click();
@@ -686,9 +688,7 @@ for (const width of [1440, 390]) {
 
       await evidence.getByRole("link", { name: currentService.service.id, exact: true }).click();
       const serviceUrl = page.url();
-      await service
-        .getByRole("button", { name: label("console_manage_customer"), exact: true })
-        .click();
+      await service.locator("button.admin-entity-link.is-person").click();
       await expect(page.locator(".admin-user-hero")).toContainText(customerId);
       await page.reload();
       await page.getByRole("button", { name: label("user_back"), exact: true }).click();
@@ -766,7 +766,7 @@ for (const width of [1440, 390]) {
       for (const key of [
         "console_manage_customer",
         "services_manage",
-        "services_revoke",
+        "services_delete",
         "services_deliver",
         "services_activate",
       ])

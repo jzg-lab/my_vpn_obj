@@ -4,7 +4,15 @@ import type { components } from "../src/lib/api/openapi.generated";
 import { resolveLocaleKey } from "../src/lib/webapp/constants";
 
 type Consumer = "detail" | "customer";
-type Mode = "monthly" | "total" | "normal" | "banned" | "lost-reply" | "archived";
+type Mode =
+  | "delete-pending"
+  | "delete-lost"
+  | "monthly"
+  | "total"
+  | "normal"
+  | "banned"
+  | "lost-reply"
+  | "archived";
 type Call = { path: string; method: string; body: unknown };
 type Harness = { calls: Call[]; applied: number; releaseWrite: (() => void) | null };
 declare global {
@@ -98,6 +106,7 @@ async function installFixture(page: Page, language: Language, mode: Mode = "norm
         status: mode === "banned" ? "account_banned" : "pending",
         desired_status: mode === "banned" ? "paused" : "active",
         connection_state: "pending",
+        delete_pending: false,
         sync_pending: false,
         sync_error: null,
         sync_confirmed_at: time,
@@ -150,6 +159,7 @@ async function installFixture(page: Page, language: Language, mode: Mode = "norm
       const applied = new Set<string>();
       let held = false;
       let lost = false;
+      let deleted = false;
       let bundle: Bundle | undefined;
       Object.defineProperty(window, "SubscriptionWebAppAdmin", {
         configurable: true,
@@ -167,7 +177,9 @@ async function installFixture(page: Page, language: Language, mode: Mode = "norm
                   typeof options?.body === "string" ? JSON.parse(options.body) : null;
                 trace.calls.push({ path, method, body });
                 const services =
-                  mode === "archived" ? [current] : [current, other, ...(created ? [created] : [])];
+                  mode === "archived"
+                    ? [current]
+                    : [...(deleted ? [] : [current]), other, ...(created ? [created] : [])];
                 if (method === "GET" && pathname === "/admin/services") {
                   const visible =
                     mode !== "archived" || request.searchParams.get("deleted") === "true"
@@ -187,6 +199,9 @@ async function installFixture(page: Page, language: Language, mode: Mode = "norm
                     expiring_within_days: 7,
                   };
                 if (pathname === `/admin/console/services/${serviceId}`) {
+                  if (deleted && mode === "delete-lost")
+                    return { ok: false, error: "service_not_found" };
+                  if (deleted) throw new Error("Unexpected detail read after deletion");
                   const detail: components["schemas"]["ConsoleServiceDetailOut"] = {
                     service: current,
                     customer,
@@ -239,6 +254,35 @@ async function installFixture(page: Page, language: Language, mode: Mode = "norm
                 if (method === "POST") {
                   if (mode === "archived")
                     throw new Error("Archived service must remain read only");
+                  if (pathname === `/admin/services/${serviceId}/delete`) {
+                    if (
+                      !body ||
+                      typeof body !== "object" ||
+                      !("user_id" in body) ||
+                      body.user_id !== userId ||
+                      !("expected_revision" in body) ||
+                      body.expected_revision !== current.revision ||
+                      Object.keys(body).length !== 2 ||
+                      deleted
+                    )
+                      throw new Error("Unexpected deletion target, revision, or extra prompt");
+                    if (mode === "delete-pending") {
+                      current = {
+                        ...current,
+                        delete_pending: true,
+                        status: "cancelled",
+                        desired_status: "cancelled",
+                        sync_pending: true,
+                      };
+                      trace.releaseWrite = () => {
+                        deleted = true;
+                      };
+                      return { ok: true, deleted: false };
+                    }
+                    deleted = true;
+                    if (mode === "delete-lost") throw new TypeError("Lost response");
+                    return { ok: true, deleted: true };
+                  }
                   if (
                     !body ||
                     typeof body !== "object" ||
@@ -262,7 +306,7 @@ async function installFixture(page: Page, language: Language, mode: Mode = "norm
                   const kind = pathname.split("/").at(-1);
                   if (
                     pathname !== `/admin/services/${serviceId}/${kind}` ||
-                    !["changes", "deliver", "revoke"].includes(kind || "")
+                    !["changes", "deliver"].includes(kind || "")
                   )
                     throw new Error(`Unexpected fixture write: ${pathname}`);
                   const change = "change" in body ? body.change : null;
@@ -280,18 +324,8 @@ async function installFixture(page: Page, language: Language, mode: Mode = "norm
                       revision: current.revision + 1,
                       used_bytes: 73,
                       usage_total_bytes: 73,
-                      status:
-                        action === "revoke"
-                          ? "cancelled"
-                          : action === "pause"
-                            ? "paused"
-                            : "active",
-                      desired_status:
-                        action === "revoke"
-                          ? "cancelled"
-                          : action === "pause"
-                            ? "paused"
-                            : "active",
+                      status: action === "pause" ? "paused" : "active",
+                      desired_status: action === "pause" ? "paused" : "active",
                       connection_state: "ready",
                       sync_pending: true,
                     };
@@ -343,9 +377,8 @@ async function openConsumer(page: Page, consumer: Consumer, label: (key: string)
     consumer === "detail"
       ? page.getByRole("dialog", { name: label("console_service_detail"), exact: true })
       : page.locator(".user-services");
-  if (consumer === "customer")
-    await host.locator(":scope > details:not([data-customer-relations]) > summary").click();
-  const actions = consumer === "detail" ? host : host.locator(`tr[data-service-id="${serviceId}"]`);
+  const actions =
+    consumer === "detail" ? host : host.locator(`article[data-service-id="${serviceId}"]`);
   await expect(actions).toContainText("Fixture service");
   if (consumer === "customer")
     await expect(page).toHaveURL(
@@ -424,13 +457,14 @@ for (const width of [1440, 390]) {
         for (const key of [
           "services_activate",
           "services_manage",
-          "services_revoke",
+          "services_delete",
           "services_deliver",
           "console_manage_customer",
         ])
           await expect(host.getByRole("button", { name: label(key), exact: true })).toHaveCount(0);
         await expect(host).not.toContainText("Fixture Customer");
         const beforeUrl = page.url();
+        await host.locator("[data-service-more] > summary").first().click();
         await host
           .getByRole("button", { name: label("services_view_history"), exact: true })
           .click();
@@ -476,7 +510,7 @@ for (const width of [1440, 390]) {
         const evidence = await installFixture(page, language);
         const { host, actions } = await openConsumer(page, consumer, label);
         const beforeUrl = page.url();
-        const other = page.locator(`.user-services tr[data-service-id="${otherId}"]`);
+        const other = page.locator(`.user-services article[data-service-id="${otherId}"]`);
         const otherBefore = consumer === "customer" ? await other.innerText() : "";
         if (consumer === "detail") {
           await host.locator("[data-service-technical] summary").click();
@@ -484,6 +518,7 @@ for (const width of [1440, 390]) {
           await expect(terms).toContainText("Fixture original terms");
           await expect(terms).toContainText("19.90 CNY");
         }
+        await actions.locator("[data-service-more] > summary").first().click();
         await actions
           .getByRole("button", { name: label("services_view_history"), exact: true })
           .click();
@@ -586,68 +621,65 @@ for (const width of [1440, 390]) {
             host.getByRole("region", { name: label("console_terms_snapshot") })
           ).toContainText("19.90 CNY");
 
-        await actions.getByRole("button", { name: label("services_revoke"), exact: true }).click();
-        const revoke = page.getByRole("dialog", { name: label("services_revoke"), exact: true });
-        await expect(
-          revoke.getByRole("button", { name: label("services_revoke"), exact: true })
-        ).toBeDisabled();
-        await revoke
-          .getByLabel(label("services_revoke_reason"), { exact: true })
-          .fill("Fixture cancellation evidence");
-        await revoke.getByRole("checkbox").check();
-        await assertPortal(page, revoke, info, "revoke");
-        await revoke.getByRole("button", { name: label("services_revoke"), exact: true }).click();
-        await expect(revoke).toHaveCount(0);
-        await expect(actions).toContainText(label("services_status_cancelled"));
-        await expect(actions).toContainText(label("services_sync_pending"));
-        await expect(
-          actions.getByRole("button", { name: label("services_revoke"), exact: true })
-        ).toHaveCount(0);
-        await expect(page).toHaveURL(beforeUrl);
-
-        await host.getByRole("button", { name: label("services_activate"), exact: true }).click();
-        const activation = page.getByRole("dialog", {
-          name: label("services_activate"),
+        const remove = actions.getByRole("button", { name: label("services_delete"), exact: true });
+        await remove.click();
+        const confirmation = page.getByRole("dialog", {
+          name: label("services_delete"),
           exact: true,
         });
-        const plan = activation.getByRole("button", {
-          name: label("services_choose_plan"),
-          exact: true,
-        });
-        await expect(plan).toBeEnabled();
-        await plan.click();
-        await expect(
-          page.getByRole("option", { name: "Fixture new plan", exact: true })
-        ).toBeVisible();
-        await page.keyboard.press("Escape");
-        await expect(plan).toBeFocused();
-        await expect(activation).toBeVisible();
-        await choose(page, activation, label("services_choose_plan"), "Fixture new plan");
-        await assertPortal(page, activation, info, "activation");
-        await activation
-          .getByRole("button", { name: label("services_activate"), exact: true })
+        await expect(confirmation).toContainText("Fixture service");
+        await expect(confirmation.locator("input, textarea, [role=checkbox]")).toHaveCount(0);
+        await assertPortal(page, confirmation, info, "delete");
+        await confirmation.getByRole("button", { name: label("cancel"), exact: true }).click();
+        await expect(confirmation).toHaveCount(0);
+        expect((await calls(page)).filter((call) => call.path.endsWith("/delete"))).toHaveLength(0);
+        await remove.click();
+        await confirmation
+          .getByRole("button", { name: label("services_delete_confirm"), exact: true })
           .click();
-        await expect(activation).toHaveCount(0);
-        const serviceList = page.locator(".user-services > details:not([data-customer-relations])");
-        if ((await serviceList.getAttribute("open")) === null)
-          await serviceList.locator("summary").click();
-        await expect(
-          page.locator(`.user-services tr[data-service-id="${createdId}"]`)
-        ).toBeVisible();
-        await expect(
-          page.locator(`.user-services tr[data-service-id="${serviceId}"]`)
-        ).toContainText(label("services_status_cancelled"));
+        await expect(confirmation).toHaveCount(0);
+        await expect(actions).toHaveCount(0);
+        expect((await calls(page)).filter((call) => call.path.endsWith("/delete"))).toHaveLength(1);
         if (consumer === "detail") {
-          await page.getByRole("button", { name: label("user_back"), exact: true }).click();
-          await expect(page).toHaveURL(beforeUrl);
-          await expect(host).toContainText(label("services_status_cancelled"));
-          await page.keyboard.press("Escape");
-          await expect(host).toHaveCount(0);
+          await expect(page).not.toHaveURL(/service_id=/);
+          await expect(page.locator(".console-services")).not.toContainText("Fixture service");
           await expect(
             page
               .locator(".console-services")
               .getByRole("textbox", { name: label("console_search") })
           ).toHaveValue("Fixture");
+        } else {
+          await expect(page).toHaveURL(beforeUrl);
+          expect(await other.innerText()).toBe(otherBefore);
+          await host.getByRole("button", { name: label("services_activate"), exact: true }).click();
+          const activation = page.getByRole("dialog", {
+            name: label("services_activate"),
+            exact: true,
+          });
+          const plan = activation.getByRole("button", {
+            name: label("services_choose_plan"),
+            exact: true,
+          });
+          await expect(plan).toBeEnabled();
+          await plan.click();
+          await expect(
+            page.getByRole("option", { name: "Fixture new plan", exact: true })
+          ).toBeVisible();
+          await page.keyboard.press("Escape");
+          await expect(plan).toBeFocused();
+          await expect(activation).toBeVisible();
+          await choose(page, activation, label("services_choose_plan"), "Fixture new plan");
+          await assertPortal(page, activation, info, "activation");
+          await activation
+            .getByRole("button", { name: label("services_activate"), exact: true })
+            .click();
+          await expect(activation).toHaveCount(0);
+          await expect(
+            page.locator(`.user-services article[data-service-id="${createdId}"]`)
+          ).toBeVisible();
+          await expect(
+            page.locator(`.user-services article[data-service-id="${serviceId}"]`)
+          ).toHaveCount(0);
         }
         expect(
           await page.evaluate(() => document.body.scrollWidth - innerWidth)
@@ -670,7 +702,7 @@ for (const width of [1440, 390]) {
         await page.addInitScript(() => localStorage.setItem("rw_webapp_theme_mode_v1", "dark"));
         const evidence = await installFixture(page, "zh-hans", rule);
         const { actions } = await openConsumer(page, consumer, label);
-        const other = page.locator(`.user-services tr[data-service-id="${otherId}"]`);
+        const other = page.locator(`.user-services article[data-service-id="${otherId}"]`);
         const untouched = consumer === "customer" ? await other.innerText() : "";
         await expect(actions).toContainText("1 GiB / 1 GiB");
         await actions.getByRole("button", { name: label("services_manage"), exact: true }).click();
@@ -749,9 +781,10 @@ for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 1000 });
       const evidence = await installFixture(page, "zh-hans", "banned");
       const { host, actions } = await openConsumer(page, consumer, label);
-      await expect(
-        host.getByRole("button", { name: label("services_activate"), exact: true })
-      ).toBeDisabled();
+      const activate = host.getByRole("button", { name: label("services_activate"), exact: true });
+      if (consumer === "customer") await expect(activate).toBeDisabled();
+      else await expect(activate).toHaveCount(0);
+      await actions.locator("[data-service-more] summary").click();
       await expect(
         actions.getByRole("button", { name: label("services_deliver"), exact: true })
       ).toHaveCount(0);
@@ -759,7 +792,7 @@ for (const width of [1440, 390]) {
         actions.getByRole("button", { name: label("services_view_history"), exact: true })
       ).toBeEnabled();
       await expect(
-        actions.getByRole("button", { name: label("services_revoke"), exact: true })
+        actions.getByRole("button", { name: label("services_delete"), exact: true })
       ).toBeEnabled();
       await actions.getByRole("button", { name: label("services_manage"), exact: true }).click();
       const dialog = page.getByRole("dialog", { name: label("services_manage"), exact: true });
@@ -774,6 +807,43 @@ for (const width of [1440, 390]) {
       await expect(dialog).toHaveCount(0);
       await expect(actions).toContainText(label("services_status_account_banned"));
       expect(await page.evaluate(() => window.__consoleServiceActions.applied)).toBe(0);
+      expect(evidence).toEqual({ errors: [], unexpectedHttp: [] });
+    });
+  }
+}
+
+for (const consumer of ["customer", "detail"] as const) {
+  for (const mode of ["delete-pending", "delete-lost"] as const) {
+    test(consumer + " reloads after " + mode + " without resubmitting", async ({ page }) => {
+      await page.clock.install();
+      const label = labels("zh-hans");
+      const evidence = await installFixture(page, "zh-hans", mode);
+      const { actions } = await openConsumer(page, consumer, label);
+      await actions.getByRole("button", { name: label("services_delete"), exact: true }).click();
+      const confirmation = page.getByRole("dialog", {
+        name: label("services_delete"),
+        exact: true,
+      });
+      await confirmation
+        .getByRole("button", { name: label("services_delete_confirm"), exact: true })
+        .click();
+      const list = page.locator(consumer === "customer" ? ".user-services" : ".console-services");
+      if (mode === "delete-lost") {
+        await expect(confirmation.getByRole("alert")).toHaveText(label("services_request_failed"));
+        await page.keyboard.press("Escape");
+      } else {
+        await expect(list).toContainText(label("services_deleting"));
+        await page.evaluate(() => window.__consoleServiceActions.releaseWrite?.());
+        await page.clock.runFor(33_000);
+      }
+      await expect(confirmation).toHaveCount(0);
+      await expect(list).not.toContainText("Fixture service");
+      await expect(list).toContainText("Fixture untouched service");
+      const reads = (await calls(page)).filter((call) => call.path.includes("/services?")).length;
+      await page.clock.runFor(65_000);
+      const requests = await calls(page);
+      expect(requests.filter((call) => call.path.includes("/services?"))).toHaveLength(reads);
+      expect(requests.filter((call) => call.path.endsWith("/delete"))).toHaveLength(1);
       expect(evidence).toEqual({ errors: [], unexpectedHttp: [] });
     });
   }

@@ -99,7 +99,7 @@ export async function checkReplacementImpacts(
       const target =
         index === 0
           ? popup.getByRole("dialog", { name: label("console_service_detail"), exact: true })
-          : popup.locator(`.user-services tr[data-service-id="${impacts[0].service_id!}"]`);
+          : popup.locator(`.user-services article[data-service-id="${impacts[0].service_id!}"]`);
       await expect(target).toContainText(impacts[0].service_name!);
       await popup.close();
       await page.bringToFront();

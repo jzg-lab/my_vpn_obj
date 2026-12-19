@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from uuid import uuid4
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from bot.services.user_service_access import service_ready_for_delivery
@@ -16,7 +16,9 @@ from db.service_models import (
     DedicatedExit,
     DedicatedExitAudit,
     ServiceConnection,
+    ServiceOperationExecution,
     ServiceOrder,
+    ServiceUsagePeriod,
     UserService,
 )
 
@@ -79,16 +81,24 @@ async def record_exit_evidence(
             raise ServiceConflict("exit_evidence_invalid", 400)
         resource.verified_at = checked
     elif action == "reclaim":
-        connection = await session.get(ServiceConnection, str(service_id), populate_existing=True)
+        # A deleted service has no FK left. Only the explicitly isolated inventory
+        # item can be released by a later, service-independent stop observation.
+        stopped = (
+            resource.reclaim_pending_since
+            if service_id is None
+            else (connection.revoked_at if connection and connection.state == "revoked" else None)
+        )
         if (
-            connection is None
-            or connection.state != "revoked"
-            or connection.revoked_at is None
-            or checked < as_utc(connection.revoked_at)
+            stopped is None
+            or checked < as_utc(stopped)
             or command.get("connections_stopped") is not True
             or command.get("old_config_rejected") is not True
         ):
             raise ServiceConflict("exit_stop_unconfirmed")
+        if service_id is None:
+            await require_resource_authorization(session)
+            resource.reclaim_pending_since = None
+            resource.enabled = True
         resource.service_id = None
         # The next allocation needs its own check; an old tenant's proof is not transferable.
         resource.verified_at = None
@@ -137,6 +147,7 @@ async def request_service_revocation(
     expected_revision: int,
     idempotency_key: str,
     reason: str,
+    permanent: bool = False,
 ) -> tuple[UserService, ServiceOrder, bool]:
     await coordinate_resources(session)
     user = await lock_user_by_id(session, user_id)
@@ -148,6 +159,7 @@ async def request_service_revocation(
         "expected_revision": expected_revision,
         "reason": reason,
     }
+    kind = "delete" if permanent else "revoke"
     previous = await session.scalar(
         select(ServiceOrder).where(
             ServiceOrder.request_owner_id == user_id,
@@ -155,18 +167,37 @@ async def request_service_revocation(
         )
     )
     if previous is not None:
-        if previous.kind != "revoke" or previous.request != command:
+        if previous.kind != kind or previous.request != command:
             raise ServiceConflict("idempotency_conflict")
         return service, previous, True
     connection = await session.get(ServiceConnection, service_id, populate_existing=True)
     if service.revision != expected_revision:
         raise ServiceConflict("service_revision_changed")
-    if connection is None or service.desired_status == "cancelled":
+    if connection is None or (not permanent and service.desired_status == "cancelled"):
         raise ServiceConflict("service_not_editable")
+    if permanent:
+        if connection.replacement_order_id is not None or await session.scalar(
+            select(DedicatedExit.id)
+            .where(
+                DedicatedExit.hold_order_id.in_(
+                    select(ServiceOrder.id).where(ServiceOrder.service_id == service_id)
+                )
+            )
+            .limit(1)
+        ):
+            raise ServiceConflict("exit_replacement_in_progress")
+        if connection.state == "revoked" and (
+            service.desired_status != "cancelled" or connection.revoked_at is None
+        ):
+            raise ServiceConflict("service_connection_unconfirmed")
+        if connection.delete_requested_at is not None:
+            raise ServiceConflict("service_revision_changed")
     now = datetime.now(UTC)
     service.desired_status = "cancelled"
     service.revision += 1
-    connection.revoke_requested_at = now
+    connection.revoke_requested_at = connection.revoke_requested_at or now
+    if permanent:
+        connection.delete_requested_at = now
     connection.sync_pending = True
     connection.sync_error = "service_revoke_pending"
     order = ServiceOrder(
@@ -175,7 +206,7 @@ async def request_service_revocation(
         request_owner_id=user_id,
         service_id=service_id,
         actor_id=actor_id,
-        kind="revoke",
+        kind=kind,
         idempotency_key=idempotency_key,
         request=command,
         snapshot={
@@ -193,6 +224,42 @@ async def request_service_revocation(
     await enqueue_execution(session, service, "revocation", order=order, source="administrator")
     await session.flush()
     return service, order, False
+
+
+async def purge_disconnected_service(
+    session: AsyncSession, service: UserService, connection: ServiceConnection
+) -> None:
+    """Called under the owner lock, in the transaction confirming remote absence."""
+    if (
+        service.user_id is None
+        or service.id != connection.service_id
+        or service.desired_status != "cancelled"
+        or connection.delete_requested_at is None
+        or connection.state != "revoked"
+        or connection.revoked_at is None
+        or connection.replacement_order_id is not None
+    ):
+        raise ServiceConflict("service_connection_unconfirmed")
+    resource = await session.scalar(
+        select(DedicatedExit).where(DedicatedExit.service_id == service.id).with_for_update()
+    )
+    if resource is not None:
+        # A panel deletion cannot prove that the old client has stopped on a node.
+        # Keep this address unavailable until a separate inventory reclaim.
+        resource.service_id = None
+        resource.verified_at = None
+        if resource.enabled:
+            resource.enabled = False
+            resource.reclaim_pending_since = datetime.now(UTC)
+        resource.revision += 1
+        await session.flush()
+    for model in (ServiceOperationExecution, ServiceUsagePeriod, DedicatedExitAudit):
+        await session.execute(delete(model).where(model.service_id == service.id))
+    await session.delete(connection)
+    await session.flush()
+    await session.execute(delete(ServiceOrder).where(ServiceOrder.service_id == service.id))
+    await session.delete(service)
+    await session.flush()
 
 
 async def request_service_delivery(

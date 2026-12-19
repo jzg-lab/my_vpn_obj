@@ -14766,6 +14766,11 @@
             "title": "Label",
             "type": "string"
           },
+          "reclaim_pending": {
+            "default": false,
+            "title": "Reclaim Pending",
+            "type": "boolean"
+          },
           "resource_pool": {
             "title": "Resource Pool",
             "type": "string"
@@ -15245,9 +15250,16 @@
             "type": "boolean"
           },
           "service_id": {
-            "pattern": "^[a-f0-9]{32}$",
-            "title": "Service Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "pattern": "^[a-f0-9]{32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Service Id"
           }
         },
         "required": [
@@ -23255,6 +23267,28 @@
         "title": "ServiceChangeBody",
         "type": "object"
       },
+      "ServiceDeleteBody": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "exclusiveMinimum": 0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "user_id": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "expected_revision"
+        ],
+        "title": "ServiceDeleteBody",
+        "type": "object"
+      },
       "ServiceDeliverBody": {
         "additionalProperties": false,
         "properties": {
@@ -26154,6 +26188,11 @@
               }
             ],
             "title": "Cycle Started At"
+          },
+          "delete_pending": {
+            "default": false,
+            "title": "Delete Pending",
+            "type": "boolean"
           },
           "description": {
             "title": "Description",
@@ -40757,6 +40796,70 @@
           }
         ],
         "summary": "变更用户服务",
+        "tags": [
+          "管理后台"
+        ]
+      }
+    },
+    "/api/admin/services/{service_id}/delete": {
+      "post": {
+        "operationId": "post_admin_service_delete_route",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "service_id",
+            "required": true,
+            "schema": {
+              "pattern": "[^{}/]+",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ServiceDeleteBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean"
+                    },
+                    "ok": {
+                      "const": true,
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "deleted"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "JSON 响应"
+          }
+        },
+        "security": [
+          {
+            "AdminSession": []
+          },
+          {
+            "AdminBearer": []
+          }
+        ],
+        "summary": "停用连接并永久删除单份服务及关联记录",
         "tags": [
           "管理后台"
         ]

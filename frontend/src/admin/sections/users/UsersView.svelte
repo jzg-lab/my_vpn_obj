@@ -53,7 +53,7 @@
     | undefined;
   type UsersStoreBridge = {
     updateState: (patch: Record<string, unknown>) => void;
-    loadUsers: () => void | Promise<void>;
+    loadUsers: (options?: { refresh?: boolean; background?: boolean }) => void | Promise<void>;
     openUser: (user: AdminUser) => void;
   };
   type UsersTableBridge = { rows: readonly AdminUser[] };
@@ -394,7 +394,7 @@
       {userDisplayName}
       {userSecondaryName}
       {maximum}
-      onrefresh={() => usersStore.loadUsers()}
+      onrefresh={() => usersStore.loadUsers({ refresh: true, background: true })}
     />
   {:else}
     <AdminTable class="admin-users-table">

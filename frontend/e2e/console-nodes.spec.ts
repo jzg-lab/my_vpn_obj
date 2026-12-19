@@ -514,6 +514,7 @@ for (const [width, language] of [
     await expect(
       service.getByRole("heading", { name: "Shared service", level: 3, exact: true })
     ).toBeVisible();
+    await service.locator("[data-service-resources] summary").first().click();
     await expect(
       service.getByText(label("console_nodes_resource_scope"), { exact: true })
     ).toBeVisible();
@@ -554,11 +555,9 @@ for (const [width, language] of [
     await expect(page).toHaveURL(
       (value) => value.pathname === `/demo/runtime/admin/users/${customer.minishop_id}`
     );
-    await userServices.locator(":scope > details:not([data-customer-relations]) > summary").click();
     await expect(
       userServices
-        .locator(":scope > details:not([data-customer-relations])")
-        .locator(`tr[data-service-id="${consoleNodeServiceFixture.service.id}"]`)
+        .locator(`article[data-service-id="${consoleNodeServiceFixture.service.id}"]`)
         .getByText(consoleNodeServiceFixture.service.name, { exact: true })
     ).toBeVisible();
     const loadedCustomerUrl = page.url();
@@ -580,13 +579,13 @@ for (const [width, language] of [
     expect(
       await page.evaluate(() => document.body.scrollWidth - window.innerWidth)
     ).toBeLessThanOrEqual(2);
-    await userServices.locator(":scope > details:not([data-customer-relations]) > summary").click();
     await userServices
       .getByRole("button", { name: label("console_service_detail"), exact: true })
       .click();
     await expect(
       service.getByRole("heading", { name: "Shared service", level: 3, exact: true })
     ).toBeVisible();
+    await service.locator("[data-service-resources] summary").first().click();
     await service.getByRole("link", { name: /HK inventory node/ }).click();
     await expect(detail).toBeVisible();
     await expect(page).toHaveURL(/nodes_status=unknown/);
@@ -907,6 +906,7 @@ for (const width of [1440, 390]) {
     expect(await page.evaluate(() => document.body.scrollWidth - innerWidth)).toBeLessThanOrEqual(
       2
     );
+    await page.locator("[data-customer-usage] > summary").click();
     const usage = page.locator(".customer-usage");
     await expect(usage.locator("canvas")).toBeVisible();
     await expect(page.locator(".customer-service-summaries .quota")).toHaveCount(2);
@@ -1035,6 +1035,8 @@ for (const width of [1280, 390]) {
     expect(serviceReads.filter((path) => path.startsWith("/admin/console/services?"))).toHaveLength(
       1
     );
+    expect(serviceReads.filter((path) => path.endsWith("/resources"))).toHaveLength(0);
+    await service.locator("[data-service-resources] > summary").click();
     await service.getByRole("link", { name: /HK inventory node/ }).click();
     await expect(detail).toBeVisible();
     expect(documents).toBe(0);
@@ -1047,6 +1049,11 @@ test("customer charts render progressively and resource reads wait for first exp
   await installNodesApi(page, "visual", "zh-hans");
   await page.addInitScript(() => sessionStorage.setItem("hold-history", "1"));
   await page.goto(`/demo/runtime/admin/users/${customer.user_id}?mock=services&theme_preview=dark`);
+  await expect(page.locator(".customer-service-summaries .quota")).toHaveCount(2);
+  expect(await page.evaluate(() => sessionStorage.getItem("fixture-reads"))).not.toContain(
+    "/traffic"
+  );
+  await page.locator("[data-customer-usage] > summary").click();
   await expect(page.locator(".customer-usage canvas")).toBeVisible();
   await expect(page.locator(".customer-usage")).toHaveAttribute("aria-busy", "true");
   await page.evaluate(() => window.dispatchEvent(new Event("release-history")));

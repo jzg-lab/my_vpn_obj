@@ -213,6 +213,7 @@ for (const width of [1440, 390]) {
       detailUrl.searchParams.set("detail_service_id", fixture.service.id);
       await expect(page).toHaveURL(detailUrl.href);
       expect(fixture.errors).toEqual([]);
+      await detail.locator("[data-service-more] > summary").click();
       await detail.getByRole("button", { name: at("console_ops_title"), exact: true }).click();
       const diagnostics = page.getByRole("dialog", { name: at("console_ops_title"), exact: true });
       await expect(diagnostics).toContainText(at("console_ops_remote_unconfigured"));

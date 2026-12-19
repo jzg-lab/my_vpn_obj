@@ -792,6 +792,7 @@ async def run_onboarding(
                 pg.upgrade_weekly_traffic,
                 pg.upgrade_plan_archive,
                 pg.upgrade_plan_squads,
+                pg.upgrade_service_deletion,
             ):
                 await connection.run_sync(migration)
         factory = async_sessionmaker(engine, expire_on_commit=False, autoflush=False)

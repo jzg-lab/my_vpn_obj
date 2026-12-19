@@ -3,6 +3,15 @@ import { withRoutePrefix } from "$lib/webapp/routes";
 
 export type ConsoleService = components["schemas"]["ConsoleServiceOut"];
 export type ConsoleSummary = components["schemas"]["ConsoleSummaryOut"];
+
+// One read per visible page, just after a worker retry. The effect cancels it
+// on navigation, during a dialog or a failed read, and once no deletion remains.
+export function refreshPendingDeletion(pending: boolean, reload: () => void) {
+  if (!pending) return;
+  const timer = window.setTimeout(reload, 32_000);
+  return () => window.clearTimeout(timer);
+}
+
 export const consoleStatuses = [
   "all",
   "active",

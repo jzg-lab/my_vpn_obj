@@ -66,6 +66,7 @@ export function replacementFixture() {
     service_id: detail.service.id,
     hold_order_id: null,
     hold_service_id: null,
+    reclaim_pending: false,
     enabled: true,
     verified_at: stamp,
   };

@@ -7,7 +7,7 @@
   import ServiceChangeDialog from "./ServiceChangeDialog.svelte";
   import ServiceDeliverDialog from "./ServiceDeliverDialog.svelte";
   import ServiceOrdersDialog from "./ServiceOrdersDialog.svelte";
-  import ServiceRevokeDialog from "./ServiceRevokeDialog.svelte";
+  import ServiceDeleteDialog from "./ServiceDeleteDialog.svelte";
   import ServiceDiagnosticsDialog from "./ServiceDiagnosticsDialog.svelte";
   import ServiceExitReplacementDialog from "./ServiceExitReplacementDialog.svelte";
   import { canInspectReplacement } from "$lib/admin/exitReplacement";
@@ -22,6 +22,8 @@
     routePrefix = "",
     dialogOpen = $bindable(false),
     onrefresh,
+    ondeletion,
+    preview = false,
     onOpenDetail,
     onInitialDiagnosticsClose,
   }: {
@@ -34,12 +36,16 @@
     routePrefix?: string;
     dialogOpen?: boolean;
     onrefresh: () => void | Promise<void>;
+    ondeletion?: (deleted: boolean) => void;
+    preview?: boolean;
     onOpenDetail?: () => void;
     onInitialDiagnosticsClose?: () => void;
   } = $props();
-  type Action = "history" | "change" | "deliver" | "revoke" | "diagnostics" | "replacement";
+  type Action = "history" | "change" | "deliver" | "delete" | "diagnostics" | "replacement";
   let action = $state<Action | null>(null);
-  const editable = $derived(!readonly && service.user_id !== null);
+  const editable = $derived(!readonly && service.user_id !== null && !service.delete_pending);
+  const changes = $derived(serviceChangeActions(service));
+  const blocked = $derived(disabled || dialogOpen);
   const deliverable = $derived(
     editable &&
       !banned &&
@@ -52,66 +58,79 @@
       !service.replacement_order_id &&
       (service.resource_type === "shared" || service.exit_verified)
   );
+  let trigger: HTMLElement | null = null;
   function open(next: Action) {
+    trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     action = next;
     dialogOpen = true;
   }
   onMount(() => {
     if (onInitialDiagnosticsClose) open("diagnostics");
   });
-  async function close() {
+  async function close(uncertain = false) {
     if (action === "diagnostics" && onInitialDiagnosticsClose) {
       onInitialDiagnosticsClose();
       return;
     }
-    const returnFocusId =
-      action === "replacement" ? `service-exit-replacement-${service.id}` : null;
-    const refresh = action !== "history";
+    const refresh =
+      uncertain === true ||
+      (action !== "history" && action !== "delete" && !(preview && action === "change"));
     action = null;
     dialogOpen = false;
     // Closing an uncertain write also reloads the authoritative service state.
     if (refresh) await onrefresh();
-    if (returnFocusId) {
-      // Refresh remounts the action buttons in both service consumers.
-      await tick();
-      document.getElementById(returnFocusId)?.focus();
-    }
+    await tick();
+    if (trigger?.isConnected) trigger.focus();
   }
 </script>
 
 <div class="service-actions">
-  {#if deliverable}<AdminButton
+  {#if onOpenDetail}
+    <AdminButton size="sm" disabled={blocked} onclick={onOpenDetail}>
+      {at(preview ? "console_view_service" : "console_service_detail")}
+    </AdminButton>
+  {/if}
+  {#if deliverable && !preview}
+    <AdminButton size="sm" variant="primary" disabled={blocked} onclick={() => open("deliver")}
+      >{at("services_deliver")}</AdminButton
+    >
+  {/if}
+  {#if editable && (preview ? !banned && changes.includes("renew") : changes.length)}
+    <AdminButton
       size="sm"
-      variant="primary"
-      disabled={disabled || dialogOpen}
-      onclick={() => open("deliver")}>{at("services_deliver")}</AdminButton
-    >{/if}
-  {#if onOpenDetail}<AdminButton size="sm" disabled={disabled || dialogOpen} onclick={onOpenDetail}
-      >{at("console_service_detail")}</AdminButton
-    >{/if}
-  <AdminButton size="sm" disabled={disabled || dialogOpen} onclick={() => open("history")}
-    >{at("services_view_history")}</AdminButton
-  >
-  <AdminButton size="sm" disabled={disabled || dialogOpen} onclick={() => open("diagnostics")}
-    >{at("console_ops_title")}</AdminButton
-  >
-  {#if canInspectReplacement(service)}<AdminButton
-      id={`service-exit-replacement-${service.id}`}
-      size="sm"
-      disabled={disabled || dialogOpen}
-      onclick={() => open("replacement")}>{at("replacement_title")}</AdminButton
-    >{/if}
-  {#if editable && serviceChangeActions(service).length}<AdminButton
-      size="sm"
-      disabled={disabled || dialogOpen}
-      onclick={() => open("change")}>{at("services_manage")}</AdminButton
-    >{/if}
-  {#if editable && service.desired_status !== "cancelled" && service.connection_state !== "revoked"}<AdminButton
-      size="sm"
-      variant="danger"
-      disabled={disabled || dialogOpen}
-      onclick={() => open("revoke")}>{at("services_revoke")}</AdminButton
-    >{/if}
+      variant={deliverable && !preview ? "default" : "primary"}
+      disabled={blocked}
+      onclick={() => open("change")}
+    >
+      {at(preview ? "console_short_renew" : "services_manage")}
+    </AdminButton>
+  {/if}
+  {#if editable && !service.replacement_order_id}
+    <AdminButton size="sm" variant="dangerSoft" disabled={blocked} onclick={() => open("delete")}
+      >{at("services_delete")}</AdminButton
+    >
+  {:else if service.delete_pending}
+    <span role="status">{at("services_deleting")}</span>
+  {/if}
+  {#if !preview}
+    <details data-service-more>
+      <summary>{at("services_more")}</summary>
+      <div class="secondary">
+        <AdminButton size="sm" disabled={blocked} onclick={() => open("history")}
+          >{at("services_view_history")}</AdminButton
+        >
+        <AdminButton size="sm" disabled={blocked} onclick={() => open("diagnostics")}
+          >{at("console_ops_title")}</AdminButton
+        >
+        {#if canInspectReplacement(service)}<AdminButton
+            id={`service-exit-replacement-${service.id}`}
+            size="sm"
+            disabled={blocked}
+            onclick={() => open("replacement")}>{at("replacement_title")}</AdminButton
+          >{/if}
+      </div>
+    </details>
+  {/if}
 </div>
 
 {#if action === "replacement"}{#key service.id}<ServiceExitReplacementDialog
@@ -127,7 +146,7 @@
       {api}
       {at}
       {service}
-      {readonly}
+      readonly={readonly || service.delete_pending}
       onclose={close}
     />{/key}
 {:else if action === "change"}<ServiceChangeDialog
@@ -135,7 +154,10 @@
     {at}
     {service}
     onclose={close}
-    onsaved={close}
+    onsaved={() => {
+      void close();
+      if (preview) void onrefresh();
+    }}
   />
 {:else if action === "deliver"}<ServiceDeliverDialog
     {api}
@@ -144,18 +166,41 @@
     onclose={close}
     onsaved={close}
   />
-{:else if action === "revoke"}<ServiceRevokeDialog
+{:else if action === "delete"}
+  <ServiceDeleteDialog
     {api}
     {at}
     {service}
     onclose={close}
-    onsaved={close}
-  />{/if}
+    onsaved={(deleted) => {
+      action = null;
+      dialogOpen = false;
+      if (ondeletion) ondeletion(deleted);
+      else void onrefresh();
+    }}
+  />
+{/if}
 
 <style>
-  .service-actions {
+  .service-actions,
+  .secondary {
     display: flex;
+    align-items: center;
     flex-wrap: wrap;
     gap: 8px;
+    min-width: 0;
+  }
+  summary {
+    cursor: pointer;
+    padding: 8px 4px;
+    color: var(--accent);
+    font-size: 13px;
+  }
+  details[open] {
+    flex-basis: 100%;
+  }
+  [role="status"] {
+    color: var(--admin-muted);
+    font-size: 13px;
   }
 </style>

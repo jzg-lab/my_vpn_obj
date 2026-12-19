@@ -12,7 +12,7 @@ from bot.app.web.admin_console_exit_replacement_schemas import (
     ExitReplacementReclaimBody,
     ExitReplacementVerifyBody,
 )
-from bot.app.web.context import get_panel_service, get_session_factory
+from bot.app.web.context import get_panel_service, get_session_factory, get_settings
 from bot.app.web.request_parsing import parse_body_or_400
 from bot.app.web.route_contracts import (
     ADMIN_SECURITY,
@@ -30,6 +30,7 @@ from bot.app.web.service_delivery_schemas import (
     ExitAuditOut,
     ExitReclaimBody,
     ExitVerifyBody,
+    ServiceDeleteBody,
     ServiceDeliverBody,
     ServiceRevokeBody,
     ServiceSubscriptionOut,
@@ -37,6 +38,8 @@ from bot.app.web.service_delivery_schemas import (
 from bot.app.web.service_routes import _pagination, _service_out
 from bot.app.web.service_schemas import DedicatedExitOut, ServiceOrderOut, UserServiceOut
 from bot.app.web.webapp.common import _require_user_id
+from bot.services.panel_api_service import PanelApiService
+from bot.services.service_deletion import delete_service
 from bot.services.service_delivery import service_subscription
 from bot.services.service_exit_replacement_evidence import scoped_exit_evidence
 from config.subscription_guides_config import (
@@ -194,6 +197,27 @@ async def admin_exit_audit_route(request: web.Request) -> web.Response:
         )
 
 
+async def admin_service_delete_route(request: web.Request) -> web.Response:
+    actor_id = _require_admin_user_id(request)
+    body = await parse_body_or_400(request, ServiceDeleteBody)
+    panel = get_panel_service(request)
+    try:
+        deleted = await delete_service(
+            get_session_factory(request),
+            panel
+            if get_settings(request).PANEL_WRITE_MODE == "live"
+            and isinstance(panel, PanelApiService)
+            else None,
+            service_id=request.match_info["service_id"],
+            actor_id=actor_id,
+            user_id=body.user_id,
+            expected_revision=body.expected_revision,
+        )
+    except ServiceConflict as exc:
+        return _error(exc.status, exc.code)
+    return _ok({"deleted": deleted})
+
+
 async def admin_service_revoke_route(request: web.Request) -> web.Response:
     actor_id = _require_admin_user_id(request)
     body = await parse_body_or_400(request, ServiceRevokeBody)
@@ -271,6 +295,14 @@ def setup_service_delivery_admin_routes(app: web.Application) -> None:
         ),
     )
     register_contract(
+        "admin_service_delete_route",
+        RouteContract(
+            request_model=ServiceDeleteBody,
+            response_schema=ok_envelope_with({"deleted": BOOLEAN_SCHEMA}),
+            security=ADMIN_SECURITY,
+        ),
+    )
+    register_contract(
         "admin_service_revoke_route",
         RouteContract(
             request_model=ServiceRevokeBody,
@@ -301,6 +333,7 @@ def setup_service_delivery_admin_routes(app: web.Application) -> None:
     )
     app.router.add_post("/api/admin/services/{service_id}/deliver", admin_service_deliver_route)
     app.router.add_post("/api/admin/services/{service_id}/revoke", admin_service_revoke_route)
+    app.router.add_post("/api/admin/services/{service_id}/delete", admin_service_delete_route)
 
 
 def setup_service_delivery_user_routes(app: web.Application) -> None:

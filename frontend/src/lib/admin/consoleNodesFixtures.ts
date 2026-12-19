@@ -196,6 +196,7 @@ export const consoleNodeServiceFixture: components["schemas"]["ConsoleServiceDet
     last_usage_sync_at: "2026-10-24T08:00:00+00:00",
     status: "active",
     connection_state: "ready",
+    delete_pending: false,
     desired_status: "active",
     sync_pending: false,
     sync_error: null,

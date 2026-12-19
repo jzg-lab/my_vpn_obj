@@ -112,6 +112,7 @@ describe("isolated console service operations demo adapter", () => {
         service_id: null,
         hold_order_id: "4".repeat(32),
         hold_service_id: "5".repeat(32),
+        reclaim_pending: false,
         verified_at: null,
         enabled: true,
       },

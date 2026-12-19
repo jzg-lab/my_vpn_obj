@@ -76,14 +76,52 @@ for (const width of [1440, 390]) {
     await page.keyboard.press("Escape");
   });
 
-  test(`service revocation preserves the other service at ${width}px`, async ({
+  test(`legacy revocation can be reconciled and deleted without affecting the other service at ${width}px`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
+    // Model an earlier client submitting the legacy revoke API before this admin
+    // returns to remove the already cancelled service.
+    await page.addInitScript(() => {
+      type Props = { api: (path: string, options?: RequestInit) => Promise<unknown> };
+      type App = { mount: (target: Element, props: Props) => unknown };
+      let app: App | undefined;
+      Object.defineProperty(window, "SubscriptionWebAppAdmin", {
+        configurable: true,
+        get: () => app,
+        set(value: App) {
+          const mount = value.mount;
+          value.mount = (target, props) => {
+            Object.assign(window, {
+              legacyRevoke: async ([id, owner]: string[]) => {
+                const data = (await props.api("/admin/services?user_id=" + owner)) as {
+                  services: { id: string; revision: number; user_id: number }[];
+                };
+                const service = data.services.find((s) => s.id === id);
+                if (!service) throw new Error("Missing legacy fixture");
+                await props.api(`/admin/services/${id}/revoke`, {
+                  method: "POST",
+                  body: JSON.stringify({
+                    user_id: service.user_id,
+                    expected_revision: service.revision,
+                    idempotency_key: "legacy",
+                    reason: "UI cancellation fixture",
+                  }),
+                });
+              },
+            });
+            return mount(target, props);
+          };
+          app = value;
+        },
+      });
+    });
     await page.goto(
       "/demo/runtime/admin/users?delivery=1&theme_preview=dark&mock=cancelled-reconciliation"
     );
-    await page.locator("tr[data-user-id]").first().click();
+    const row = page.locator("tr[data-user-id]").first();
+    const userId = await row.getAttribute("data-user-id");
+    await row.click();
     await page.setViewportSize({ width, height: 1000 });
     const region = page.getByRole("region", { name: "Независимые услуги" });
     for (let index = 0; index < 2; index++) {
@@ -107,9 +145,8 @@ for (const width of [1440, 390]) {
       await submit.click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
-    await region.locator(":scope > details:not([data-customer-relations]) > summary").click();
-    const first = region.locator("tbody tr").first();
-    const other = region.locator("tbody tr").nth(1);
+    const first = region.locator("article[data-service-id]").first();
+    const other = region.locator("article[data-service-id]").nth(1);
     const previous = await other.innerText();
     await first.getByRole("button", { name: "Выдать подключение", exact: true }).click();
     const delivery = page.getByRole("dialog");
@@ -122,16 +159,16 @@ for (const width of [1440, 390]) {
     await expect(delivery).toHaveCount(0);
     await expect(first).toContainText("Активна");
     expect(await other.innerText()).toBe(previous);
-    await first.getByRole("button", { name: "Отозвать услугу", exact: true }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Причина отзыва", { exact: true }).fill("UI cancellation fixture");
-    await dialog.getByRole("checkbox").check();
-    await dialog.screenshot({ path: testInfo.outputPath(`revoke-${width}.png`) });
-    expect(
-      await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)
-    ).toBeLessThanOrEqual(2);
-    await dialog.getByRole("button", { name: "Отозвать услугу", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
+    const selected = await first.getAttribute("data-service-id");
+    await page.evaluate(
+      (args) =>
+        (
+          window as typeof window & { legacyRevoke: (args: string[]) => Promise<void> }
+        ).legacyRevoke(args),
+      [selected!, userId!]
+    );
+    await region.getByRole("button", { name: "Обновить", exact: true }).first().click();
     await expect(first).toContainText("Отменена");
     expect(await other.innerText()).toBe(previous);
     await first.getByRole("button", { name: "Управление", exact: true }).click();
@@ -159,9 +196,20 @@ for (const width of [1440, 390]) {
     await expect(first).toContainText("600 B");
     await expect(first.getByRole("button", { name: "Управление", exact: true })).toHaveCount(0);
     expect(await other.innerText()).toBe(previous);
+    await first.locator("[data-service-more] > summary").first().click();
     await first.getByRole("button", { name: "История", exact: true }).click();
     await expect(dialog).toContainText("UI cancellation fixture");
     await expect(dialog).toContainText("Exact cancelled-service ledger");
     await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await first.getByRole("button", { name: "Удалить услугу", exact: true }).click();
+    await expect(dialog.getByRole("checkbox")).toHaveCount(0);
+    await expect(dialog.getByRole("textbox")).toHaveCount(0);
+    await dialog.screenshot({ path: testInfo.outputPath(`delete-${width}.png`) });
+    await dialog.getByRole("button", { name: "Удалить навсегда", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(region.locator("article[data-service-id]")).toHaveCount(1);
+    await expect(region.locator(`[data-service-id="${selected}"]`)).toHaveCount(0);
+    expect(await first.innerText()).toBe(previous);
   });
 }

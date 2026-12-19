@@ -157,6 +157,7 @@ const ADMIN_ERROR_KEYS: Record<string, string> = {
   dedicated_exit_reclaim_required: "error_dedicated_exit_reclaim_required",
   service_connection_unconfirmed: "error_service_connection_unconfirmed",
   service_connection_revoke_required: "error_service_connection_revoke_required",
+  service_delete_pending: "services_deleting",
   panel_update_failed: "error_panel_request_failed",
   panel_request_failed: "error_panel_request_failed",
   panel_service_unavailable: "error_panel_service_unavailable",

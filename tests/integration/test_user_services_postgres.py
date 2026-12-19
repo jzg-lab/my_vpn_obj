@@ -42,6 +42,7 @@ from db.migrator.chain_0119_account_operations import _upgrade as upgrade_accoun
 from db.migrator.chain_0125_service_weekly_traffic import _upgrade as upgrade_weekly_traffic
 from db.migrator.chain_0126_service_plan_archive import _upgrade as upgrade_plan_archive
 from db.migrator.chain_0127_plan_squads import _upgrade as upgrade_plan_squads
+from db.migrator.chain_0129_service_deletion import _upgrade as upgrade_service_deletion
 from db.models import Base, User
 from db.resource_operation_models import ResourceOperation
 from db.service_models import (
@@ -127,6 +128,8 @@ def scenario(run: Callable[[async_sessionmaker[AsyncSession]], Awaitable[None]])
                 await connection.run_sync(upgrade_plan_archive)
                 await connection.run_sync(upgrade_plan_squads)
                 await connection.run_sync(upgrade_plan_squads)
+                await connection.run_sync(upgrade_service_deletion)
+                await connection.run_sync(upgrade_service_deletion)
                 account_columns, access_columns = await connection.run_sync(
                     lambda conn: (
                         {
@@ -1145,5 +1148,65 @@ def test_parallel_terminal_settlement_writes_one_audit_without_confirming_allowa
             assert len(orders) == 1 and orders[0].snapshot["allowance_confirmed"] is False
         panel.update_user_status_on_panel.assert_not_awaited()
         panel.update_user_details_on_panel.assert_not_awaited()
+
+    scenario(run)
+
+
+def test_concurrent_deletion_only_removes_the_selected_service_once() -> None:
+    from bot.services.service_deletion import delete_service
+
+    async def run(factory: async_sessionmaker[AsyncSession]) -> None:
+        async with factory.begin() as session:
+            plan = await save_plan(session, terms=sample_terms(), enabled=True, actor_id=1)
+            target, _, _ = await activate_service(
+                session,
+                user_id=1,
+                plan_id=plan.id,
+                expected_revision=1,
+                idempotency_key="target",
+                actor_id=1,
+            )
+            other, _, _ = await activate_service(
+                session,
+                user_id=2,
+                plan_id=plan.id,
+                expected_revision=1,
+                idempotency_key="other",
+                actor_id=1,
+            )
+        panel, users = panel_fixture()
+        await provision_service_identity(cast(sessionmaker, factory), target.id, panel)
+        remote = users[f"svc_{target.id}"]
+
+        async def remote_delete(reference: str) -> bool:
+            assert remote["uuid"] == reference and remote["status"] == "DISABLED"
+            del users[remote["username"]]
+            return True
+
+        panel.delete_user_from_panel.side_effect = remote_delete
+
+        async def remove() -> bool:
+            try:
+                deleted = await delete_service(
+                    cast(sessionmaker, factory),
+                    panel,
+                    service_id=target.id,
+                    user_id=1,
+                    actor_id=1,
+                    expected_revision=1,
+                )
+                assert isinstance(deleted, bool)
+                return deleted
+            except ServiceConflict as exc:
+                assert exc.code == "service_not_found"
+                return False
+
+        results = await asyncio.gather(*(remove() for _ in range(6)))
+        assert any(results)
+        panel.delete_user_from_panel.assert_awaited_once()
+        async with factory() as session:
+            assert await session.get(UserService, target.id) is None
+            assert await session.get(UserService, other.id)
+            assert list(await session.scalars(select(ServiceOrder.service_id))) == [other.id]
 
     scenario(run)

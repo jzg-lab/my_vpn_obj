@@ -1,35 +1,28 @@
 <script lang="ts">
   import Relationships from "../Relationships.svelte";
-  import { consoleServiceErrorKey } from "$lib/admin/consoleServiceOperations";
-  import { serviceDisplayStatus } from "$lib/webapp/independentServices";
   import { onDestroy, untrack } from "svelte";
-  import {
-    serviceDate as date,
-    serviceResetState,
-    serviceUsage,
-  } from "$lib/webapp/independentServices";
+  import { serviceDate as date } from "$lib/webapp/independentServices";
+  import ServiceUsageSummary from "./ServiceUsageSummary.svelte";
   import ServiceActions from "./ServiceActions.svelte";
   import CustomerServiceUsage from "./CustomerServiceUsage.svelte";
   import ConsoleServiceResources from "../nodes/ConsoleServiceResources.svelte";
   import ServiceActivationAction from "./ServiceActivationAction.svelte";
-  import { getAdminApi } from "$lib/admin/context.js";
+  import { getAdminApi, getUsersStore } from "$lib/admin/context.js";
   import {
-    AdminBadge,
     AdminButton,
     AdminEmptyState,
     AdminEntityLink,
     AdminListToolbar,
     AdminPagination,
-    AdminTable,
   } from "$components/patterns/admin/index.js";
-  import { readServicesRoute, servicesRouteUrl } from "$lib/admin/consoleServices";
+  import {
+    readServicesRoute,
+    refreshPendingDeletion,
+    servicesRouteUrl,
+  } from "$lib/admin/consoleServices";
   import { builtApiPath, unwrap } from "$lib/webapp/publicApi.js";
   import { isTemporaryServiceReadFailure } from "$lib/webapp/serviceReadFailure";
-  import {
-    serviceBytes,
-    type UserService,
-    type ServiceTranslate,
-  } from "$lib/admin/servicePlans.js";
+  import { type UserService, type ServiceTranslate } from "$lib/admin/servicePlans.js";
   let {
     at,
     userId,
@@ -44,6 +37,14 @@
     customerName?: string;
   } = $props();
   const api = getAdminApi();
+  const users = getUsersStore();
+  function changed() {
+    if (userId !== null) {
+      users.invalidateUsersQueries(userId);
+      void users.loadUsers({ refresh: true, background: true });
+    }
+    return load(page, userId);
+  }
   function openService(serviceId: string) {
     const route = { ...readServicesRoute(""), serviceId, userId: String(userId) };
     window.history.pushState(null, "", servicesRouteUrl(window.location.href, route, routePrefix));
@@ -57,6 +58,7 @@
   let readAt = $state("");
   let scope = "";
   let relationsOpened = $state(false);
+  let usageOpen = $state(false);
   let controller: AbortController | null = null;
   let request = 0;
   const owner = $derived(userId);
@@ -86,6 +88,10 @@
       );
       if (id === request) {
         services = result.services;
+        if (currentPage > 0 && currentPage * 25 >= result.total) {
+          page = Math.max(0, Math.ceil(result.total / 25) - 1);
+          return;
+        }
         total = result.total;
         readAt = new Date().toISOString();
       }
@@ -111,6 +117,12 @@
     void loadScope;
     untrack(() => void load(page, owner));
   });
+  $effect(() =>
+    refreshPendingDeletion(
+      !loading && !failed && services.some((row) => row.delete_pending),
+      changed
+    )
+  );
   onDestroy(() => {
     request++;
     controller?.abort();
@@ -134,9 +146,9 @@
             {userId}
             {banned}
             disabled={loading || failed}
-            onrefresh={() => void load(page, userId)}
+            onrefresh={changed}
             oncreated={() => {
-              if (page === 0) void load(0, userId);
+              if (page === 0) void changed();
               else page = 0;
             }}
           />{/key}{/if}{/snippet}
@@ -152,9 +164,35 @@
   {#if readAt && !services.length}<AdminEmptyState tone="card"
       >{at(userId === null ? "services_no_history" : "services_no_services")}</AdminEmptyState
     >{:else if services.length}
+    <div class="customer-service-summaries">
+      {#each services as service (service.id)}
+        <article data-service-id={service.id}>
+          <ServiceUsageSummary {service} {at}>
+            <ServiceActions
+              {api}
+              {at}
+              {service}
+              {routePrefix}
+              {banned}
+              disabled={loading || failed}
+              readonly={userId === null}
+              onOpenDetail={userId === null ? undefined : () => openService(service.id)}
+              onrefresh={changed}
+              ondeletion={(deleted) => {
+                if (deleted) services = services.filter((row) => row.id !== service.id);
+                void changed();
+              }}
+            />
+          </ServiceUsageSummary>
+        </article>
+      {/each}
+    </div>
     {#if userId !== null}
       <Relationships {api} {at} {routePrefix} target={{ kind: "customer", id: String(userId) }} />
-      <CustomerServiceUsage {services} {api} {at} />
+      <details class="customer-relations" data-customer-usage bind:open={usageOpen}>
+        <summary>{at("console_customer_usage")}</summary>
+        {#if usageOpen}<CustomerServiceUsage {services} {api} {at} />{/if}
+      </details>
       <details
         class="customer-relations"
         aria-label={at("console_customer_relations")}
@@ -191,128 +229,6 @@
         <p>{at("console_customer_relations_scope")}</p>
       </details>
     {/if}
-    <details open={userId === null}>
-      <summary>{at("console_visual_service_list")}</summary>
-      <AdminTable
-        ><thead
-          ><tr
-            >{#each ["services_name", "status", "services_used", "services_remaining", "services_expires", "services_next_reset", "services_exit_ip", "services_order_history"] as key}<th
-                >{at(key)}</th
-              >{/each}</tr
-          ></thead
-        ><tbody>
-          {#each services as service (service.id)}
-            {@const usage = serviceUsage(service)}
-            {@const problem =
-              service.preparation_error || service.usage_error || service.sync_error}
-            {@const reset = serviceResetState(service)}
-            <tr data-service-id={service.id}>
-              <td data-label={at("services_name")}
-                ><div>
-                  <strong>{service.name}</strong><small
-                    >{at(`services_${service.traffic_rule}`)}</small
-                  >
-                </div></td
-              >
-              <td data-label={at("status")}
-                ><div>
-                  <AdminBadge
-                    class="service-status"
-                    variant={serviceDisplayStatus(service) === "active" ? "success" : "muted"}
-                    >{at(`services_status_${serviceDisplayStatus(service)}`)}</AdminBadge
-                  >{#if service.status === "pending"}<small
-                      >{at(
-                        service.automatic_delivery && problem
-                          ? consoleServiceErrorKey(problem)
-                          : service.automatic_delivery
-                            ? "services_auto_hint"
-                            : "services_pending_hint"
-                      )}</small
-                    >{/if}
-                  {#if service.sync_pending}<small role="status"
-                      >{at(
-                        service.sync_error ? "services_sync_retrying" : "services_sync_pending"
-                      )}</small
-                    >
-                  {:else if service.sync_confirmed_at}<small
-                      >{at("services_sync_confirmed")}: {date(service.sync_confirmed_at)}</small
-                    >{/if}
-                </div></td
-              >
-              <td data-label={at("services_used")}
-                ><div>
-                  {usage.remaining === null
-                    ? at("console_unknown")
-                    : serviceBytes(service.used_bytes)} / {serviceBytes(service.quota_bytes)}<small
-                    >{at("services_last_sync")}: {service.last_usage_sync_at
-                      ? date(service.last_usage_sync_at)
-                      : at("services_never_synced")}</small
-                  >
-                  {#if service.usage_error}<small role="status"
-                      >{at(
-                        service.last_usage_sync_at
-                          ? "services_usage_stale"
-                          : "services_usage_unconfirmed"
-                      )}</small
-                    >
-                    {#if ["panel_usage_regressed", "panel_usage_reset"].includes(service.usage_error)}<small
-                        >{at("services_usage_reconcile")}</small
-                      >{/if}
-                  {/if}
-                </div></td
-              >
-              <td data-label={at("services_remaining")}
-                ><div>
-                  {usage.remaining === null ? at("console_unknown") : serviceBytes(usage.remaining)}
-                  {#if usage.overage !== null && usage.overage > 0}<small
-                      >{at("services_usage_overage", {
-                        amount: serviceBytes(usage.overage),
-                      })}</small
-                    >{/if}
-                </div></td
-              >
-              <td data-label={at("services_expires")}><div>{date(service.expires_at)}</div></td>
-              <td data-label={at("services_next_reset")}
-                ><div>
-                  {reset === "ended"
-                    ? at("services_no_further_reset")
-                    : reset === "expires_first"
-                      ? at("services_expires_before_reset")
-                      : reset === "scheduled"
-                        ? date(service.cycle_ends_at)
-                        : reset === "not_monthly"
-                          ? "—"
-                          : at("console_unknown")}{#if service.cycle_pending}<small role="status"
-                      >{at("services_cycle_pending")}</small
-                    >{/if}
-                </div></td
-              >
-              <td data-label={at("services_exit_ip")}
-                ><div>
-                  {service.exit_ip || "—"}{#if service.exit_ip}<small
-                      >{at(
-                        service.exit_verified ? "services_verified" : "services_unverified"
-                      )}</small
-                    >{/if}
-                </div></td
-              >
-              <td data-label={at("services_order_history")}
-                ><ServiceActions
-                  {api}
-                  {at}
-                  {service}
-                  {routePrefix}
-                  {banned}
-                  disabled={loading || failed}
-                  readonly={userId === null}
-                  onOpenDetail={userId === null ? undefined : () => openService(service.id)}
-                  onrefresh={() => load(page, userId)}
-                /></td
-              >
-            </tr>{/each}
-        </tbody></AdminTable
-      >
-    </details>
   {/if}
   {#if total !== undefined}<AdminPagination
       {page}
@@ -431,9 +347,15 @@
   p {
     margin: 0;
   }
-  :global(.service-status) {
-    white-space: normal;
-    max-width: 100%;
+  .customer-service-summaries {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+    align-items: start;
+    gap: 16px;
+    min-width: 0;
+  }
+  article {
+    min-width: 0;
   }
   small {
     display: block;

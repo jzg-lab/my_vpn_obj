@@ -74,6 +74,70 @@ for (const width of [320, 390, 768, 1024, 1440]) {
 }
 for (const width of [390, 1440]) {
   test(
+    "service detail covers sticky cards and deletion refreshes both counts at " + width + "px",
+    async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 950 });
+      await open(page, "users");
+      const customer = page.locator(".customer-card").first();
+      const preview = page.locator("[data-preview-user]");
+      if (width === 390) await customer.locator("h3 button").click();
+      await expect(preview.locator("[data-preview-service]")).toHaveCount(2);
+      const kept = await preview
+        .locator("[data-preview-service]")
+        .last()
+        .getAttribute("data-preview-service");
+      await preview.getByRole("button", { name: "查看服务", exact: true }).first().click();
+      const detail = page.getByRole("dialog", { name: "服务详情", exact: true });
+      await expect(detail.locator(".quota")).toBeVisible();
+      expect(
+        await detail.evaluate((dialog) => {
+          const card = dialog.querySelector(".dialog-card")!;
+          const r = card.getBoundingClientRect();
+          const leaks = [
+            ...document.querySelectorAll(".customer-card footer button, .customer-card summary"),
+          ].filter((button) => {
+            const b = button.getBoundingClientRect();
+            const x = b.x + b.width / 2,
+              y = b.y + b.height / 2;
+            return (
+              x > r.left &&
+              x < r.right &&
+              y > r.top &&
+              y < r.bottom &&
+              button.contains(document.elementFromPoint(x, y))
+            );
+          });
+          return [
+            Boolean(dialog.closest(".preview-dock")),
+            leaks.length,
+            card.scrollWidth - card.clientWidth,
+          ];
+        })
+      ).toEqual([false, 0, 0]);
+      await detail.locator("[data-service-more] summary").click();
+      await expect(detail.getByRole("button", { name: "查看历史" })).toBeVisible();
+      await page.screenshot({
+        path: info.outputPath("service-overlap.png"),
+        animations: "disabled",
+      });
+      await detail.getByRole("button", { name: "删除服务", exact: true }).click();
+      const confirmation = page.getByRole("dialog", { name: "删除服务", exact: true });
+      await expect(confirmation.locator("input, textarea, [role=checkbox]")).toHaveCount(0);
+      await confirmation.getByRole("button", { name: "永久删除", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(customer.locator("header [data-customer-service-total]")).toHaveAttribute(
+        "data-customer-service-total",
+        "1"
+      );
+      await expect(preview.locator("[data-preview-service]")).toHaveCount(1);
+      await expect(preview.locator("[data-preview-service]")).toHaveAttribute(
+        "data-preview-service",
+        kept!
+      );
+      await expect(customer).not.toContainText("香港轻量专线");
+    }
+  );
+  test(
     "preview follows the customer and renewal can be dismissed at " + width + "px",
     async ({ page }, info) => {
       await page.setViewportSize({ width, height: 950 });

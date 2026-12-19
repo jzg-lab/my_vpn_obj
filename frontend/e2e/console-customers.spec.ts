@@ -312,7 +312,9 @@ for (const width of [1440, 390]) {
       const terms = detail.getByRole("region", { name: label("console_terms_snapshot") });
       await expect(terms.getByText("1 GiB", { exact: true })).toBeVisible();
       await expect(terms.getByText("Original description", { exact: true })).toBeVisible();
-      await expect(detail.getByRole("definition").filter({ hasText: "0 B / 2 GiB" })).toBeVisible();
+      await expect(
+        detail.locator(".quota-amounts").getByText("0 B / 2 GiB", { exact: true })
+      ).toBeVisible();
       await expect(
         terms.getByText("22222222-2222-4222-8222-222222222222", { exact: true })
       ).toBeVisible();
@@ -336,7 +338,7 @@ for (const width of [1440, 390]) {
       await expect(detail.getByText("secret-sync-error-must-not-be-rendered")).toHaveCount(0);
       await expect(detail.getByText("secret-usage-error-must-not-be-rendered")).toHaveCount(0);
       await expect(
-        detail.getByText(label("console_filter_sync_error"), { exact: true })
+        detail.getByText(label("services_sync_retrying"), { exact: true })
       ).toBeVisible();
       await expect(
         detail.locator(".service-visual").getByText(label("services_usage_stale"), { exact: true })
@@ -348,6 +350,7 @@ for (const width of [1440, 390]) {
       await expect(detail.locator("[data-service-technical]")).not.toHaveAttribute("open", "");
       await detail.locator("[data-service-technical] summary").click();
       await expect(detail.getByText(serviceId, { exact: true })).toBeVisible();
+      await detail.locator("[data-service-more] summary").click();
       await detail
         .getByRole("button", { name: label("services_view_history"), exact: true })
         .click();
@@ -391,15 +394,13 @@ for (const width of [1440, 390]) {
       await expect(page).toHaveURL(/admin\/users\/ms_/);
       const customerUrl = page.url();
       await page
-        .locator(".user-services > details:not([data-customer-relations]) > summary")
-        .click();
-      await page
-        .locator(".user-services tbody tr")
+        .locator(".user-services article[data-service-id]")
         .first()
         .getByRole("button", { name: label("console_service_detail"), exact: true })
         .click();
       await expect(page).toHaveURL(/admin\/services.*user_id=910001/);
       const detail = page.getByRole("dialog", { name: label("console_service_detail") });
+      await detail.locator("[data-service-resources] > summary").click();
       await expect(
         detail.getByText(label("console_nodes_resource_scope"), { exact: true })
       ).toBeVisible();

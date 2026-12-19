@@ -20,6 +20,7 @@ const resource: DedicatedExit = {
   service_id: "service1",
   hold_order_id: null,
   hold_service_id: null,
+  reclaim_pending: false,
   squad_uuid: "squad1",
   verified_at: null,
   enabled: true,
@@ -105,14 +106,15 @@ describe("dedicated exit service links", () => {
     expect(api).not.toHaveBeenCalled();
   });
 
-  it("opens the existing service detail from an exit deep link without requiring the list", () => {
+  it("resolves an exit deep link without inlining the portalled detail in the inventory", () => {
     const url = new URL(`${currentUrl}&exit_service_id=service1`);
     vi.stubGlobal("window", { location: { href: url.href, search: url.search } });
     try {
       const html = render(DedicatedExitsSection, {
         props: { api: vi.fn<ApiClient["api"]>(), at, routePrefix: "/app", onOpenUserCard: vi.fn() },
       }).body;
-      expect(html).toContain('aria-label="console_service_detail"');
+      expect(readDedicatedExitsRoute(url.search).serviceId).toBe("service1");
+      expect(html).not.toContain('aria-label="console_service_detail"');
       expect(html).not.toContain("services_exit_unavailable");
     } finally {
       vi.unstubAllGlobals();

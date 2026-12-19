@@ -32,11 +32,10 @@ for (const width of [1440, 390]) {
       await expect(submit).toBeEnabled();
       await submit.click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      await expect(region.locator("tbody tr")).toHaveCount(count);
+      await expect(region.locator("article[data-service-id]")).toHaveCount(count);
     }
-    await region.locator(":scope > details:not([data-customer-relations]) > summary").click();
-    const first = region.locator("tbody tr").first();
-    const other = region.locator("tbody tr").nth(1);
+    const first = region.locator("article[data-service-id]").first();
+    const other = region.locator("article[data-service-id]").nth(1);
     const originalOther = await other.innerText();
     await first.getByRole("button", { name: "Управление", exact: true }).click();
     const dialog = page.getByRole("dialog");
@@ -77,6 +76,7 @@ for (const width of [1440, 390]) {
       );
       expect(await other.innerText()).toBe(originalOther);
     }
+    await first.locator("[data-service-more] > summary").first().click();
     await first.getByRole("button", { name: "История", exact: true }).click();
     await expect(dialog.locator("tbody tr")).toHaveCount(4);
     await expect(dialog).toContainText("7.90 CNY");

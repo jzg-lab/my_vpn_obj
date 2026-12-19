@@ -100,6 +100,7 @@ for (const width of [1440, 390]) {
     await page.keyboard.press("Escape");
     await page.goto(url("admin/service-history"));
     const history = page.getByRole("region", { name: "服务历史", exact: true });
+    await history.locator("[data-service-more] summary").first().click();
     await history.getByRole("button", { name: "查看历史", exact: true }).first().click();
     dialog = page.getByRole("dialog");
     await expect(dialog).toContainText("记录价格不代表已付款");

@@ -2,14 +2,14 @@
   import { getContext, tick } from "svelte";
   import { Info } from "$components/ui/icons.js";
   import { getUsersStore, getAdminApi } from "$lib/admin/context";
+  import { refreshPendingDeletion } from "$lib/admin/consoleServices";
   import { builtApiPath, unwrap } from "$lib/webapp/publicApi";
   import { serviceDisplayStatus } from "$lib/webapp/independentServices";
-  import { serviceChangeActions } from "$lib/admin/serviceChanges";
   import type { ServiceTranslate, UserService } from "$lib/admin/servicePlans";
   import { AdminButton, AdminBadge } from "$components/patterns/admin";
   import { ADMIN_COMPOSITION, type AdminCompositionContext } from "../compositionContext";
   import PlanMeter from "../services/PlanMeter.svelte";
-  import ServiceChangeDialog from "../services/ServiceChangeDialog.svelte";
+  import ServiceActions from "../services/ServiceActions.svelte";
   import ConsoleServiceDetail from "../services/ConsoleServiceDetail.svelte";
 
   let {
@@ -39,7 +39,7 @@
   let page = $state(0);
   let revision = $state(0);
   let opened = $state("");
-  let change = $state<UserService | null>(null);
+  let actionOpen = $state(false);
   $effect(() => {
     if (usersStore.openedUser) return;
     const id = userId;
@@ -89,9 +89,19 @@
     void load();
     return () => controller.abort();
   });
+  $effect(() =>
+    refreshPendingDeletion(
+      !loading &&
+        !failed &&
+        !opened &&
+        !actionOpen &&
+        !usersStore.openedUser &&
+        services.some((row) => row.delete_pending),
+      () => void closeChange(true)
+    )
+  );
   let trigger: HTMLElement | null = null;
   async function closeChange(saved = false) {
-    change = null;
     opened = "";
     if (saved) {
       revision++;
@@ -138,28 +148,22 @@
             )}
           </p>
         {/if}
-        {#if service.sync_error || service.sync_pending}<p>
+        {#if !service.delete_pending && (service.sync_error || service.sync_pending)}<p>
             {at(service.sync_error ? "console_filter_sync_error" : "services_sync_pending")}
           </p>{/if}
-        <footer>
-          <AdminButton
-            size="sm"
-            onclick={(event: MouseEvent) => {
-              if (event.currentTarget instanceof HTMLElement) trigger = event.currentTarget;
-              opened = service.id;
-            }}>{at("console_view_service")}</AdminButton
-          >
-          {#if !banned && renewable && serviceChangeActions(service).includes("renew")}
-            <AdminButton
-              size="sm"
-              variant="primary"
-              onclick={(event: MouseEvent) => {
-                if (event.currentTarget instanceof HTMLElement) trigger = event.currentTarget;
-                change = service;
-              }}>{at("console_short_renew")}</AdminButton
-            >
-          {/if}
-        </footer>
+        <ServiceActions
+          {api}
+          {at}
+          {service}
+          preview
+          bind:dialogOpen={actionOpen}
+          banned={banned || !renewable}
+          onOpenDetail={() => {
+            trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            opened = service.id;
+          }}
+          onrefresh={() => closeChange(true)}
+        />
       </article>
     {/each}
     {#if total && total > size}
@@ -188,14 +192,6 @@
     {onOpenUserCard}
     onclose={() => closeChange(true)}
   />
-{:else if change && !banned && renewable}
-  <ServiceChangeDialog
-    {api}
-    {at}
-    service={change}
-    onclose={() => closeChange()}
-    onsaved={() => closeChange(true)}
-  />
 {/if}
 
 <style>
@@ -211,7 +207,6 @@
     align-content: start;
   }
   header,
-  footer,
   nav,
   .notice {
     display: flex;
@@ -266,7 +261,6 @@
     border-radius: 9px;
     min-width: 0;
   }
-  footer,
   .legend {
     border-top: 1px solid var(--admin-border-strong);
     padding-top: 12px;

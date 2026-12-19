@@ -88,7 +88,6 @@ for (const width of [1440, 390]) {
   test(`repeat activation renews the existing service at ${width}px`, async ({
     page,
   }, testInfo) => {
-    await page.setViewportSize({ width, height: 1000 });
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto(adminUrl("users"));
     await page.locator("tr[data-user-id]").first().click();
@@ -114,13 +113,15 @@ for (const width of [1440, 390]) {
         await dialog.getByRole("button", { name: "Продлить", exact: true }).click();
       }
       await expect(dialog).toHaveCount(0);
-      await expect(services.locator("tbody tr")).toHaveCount(1);
+      await expect(services.locator("article[data-service-id]")).toHaveCount(1);
     }
-    await services.locator(":scope > details:not([data-customer-relations]) > summary").click();
-    const serviceRows = services.locator("tbody");
+    const serviceRows = services.locator(".customer-service-summaries");
     await expect(serviceRows.getByText("Подключение услуги", { exact: true })).toHaveCount(1);
-    await expect(serviceRows.getByText("Неизвестно", { exact: true })).toHaveCount(1);
-    await expect(serviceRows.getByText("100 GiB", { exact: true })).toHaveCount(0);
+    await expect(serviceRows.locator(".quota-amounts strong")).toHaveText([
+      "Неизвестно / 100 GiB",
+      "Неизвестно",
+    ]);
+    await services.locator("[data-service-more] > summary").first().click();
     await services.getByRole("button", { name: "История", exact: true }).first().click();
     const historyDialog = page.getByRole("dialog");
     await expect(historyDialog.locator("tbody tr")).toHaveCount(2);
@@ -128,7 +129,8 @@ for (const width of [1440, 390]) {
     await expect(historyDialog).toContainText("Demo total");
     await page.keyboard.press("Escape");
     await expect(historyDialog).toHaveCount(0);
-    const badges = services.locator(".service-status");
+    const badges = services.locator(".quota header .admin-badge");
+    await expect(badges).toHaveCount(1);
     for (const badge of await badges.all()) {
       const bounds = await badge.evaluate((node) => {
         const box = node.getBoundingClientRect();

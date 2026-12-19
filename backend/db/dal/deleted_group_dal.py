@@ -51,5 +51,10 @@ async def detach_deleted_group(session: AsyncSession, operation: ResourceOperati
     await session.execute(
         update(DedicatedExit)
         .where(func.lower(DedicatedExit.squad_uuid) == str(target))
-        .values(enabled=False, verified_at=None, revision=DedicatedExit.revision + 1)
+        .values(
+            enabled=False,
+            verified_at=None,
+            reclaim_pending_since=None,
+            revision=DedicatedExit.revision + 1,
+        )
     )
