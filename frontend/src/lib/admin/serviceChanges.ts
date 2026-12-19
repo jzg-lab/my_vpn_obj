@@ -6,7 +6,7 @@ export type ServiceChangeBody = components["schemas"]["ServiceChangeBody"];
 export type ServiceAction = ServiceChangeBody["change"]["action"];
 
 export function serviceChangeActions(
-  service: Pick<UserService, "desired_status" | "connection_state" | "usage_error">
+  service: Pick<UserService, "desired_status" | "connection_state" | "usage_error" | "traffic_rule">
 ): ServiceAction[] {
   if (service.connection_state === "revoked") return [];
   const reconciliation: ServiceAction[] =
@@ -14,9 +14,32 @@ export function serviceChangeActions(
     ["panel_usage_reset", "panel_usage_regressed"].includes(service.usage_error ?? "")
       ? ["reconcile_usage"]
       : [];
+  const reset: ServiceAction[] =
+    (service.traffic_rule === "monthly" || service.traffic_rule === "total") && !service.usage_error
+      ? ["reset_usage"]
+      : [];
   return service.desired_status === "cancelled"
     ? reconciliation
-    : ["renew", ...reconciliation, service.desired_status === "paused" ? "resume" : "pause"];
+    : [
+        "renew",
+        ...reset,
+        ...reconciliation,
+        service.desired_status === "paused" ? "resume" : "pause",
+      ];
+}
+
+export function canResetUsage(service: UserService): boolean {
+  return (
+    service.connection_state === "ready" &&
+    service.desired_status !== "cancelled" &&
+    service.status !== "expired" &&
+    (service.traffic_rule === "total" ||
+      (service.traffic_rule === "monthly" &&
+        Boolean(service.cycle_ends_at && service.cycle_started_at))) &&
+    !service.cycle_pending &&
+    !service.usage_error &&
+    !service.replacement_order_id
+  );
 }
 
 const storageKey = (userId: number, serviceId: string) =>
@@ -50,9 +73,21 @@ export function pendingServiceChange(
   const change = body.change;
   if (!("action" in change)) throw new Error("services_storage_failed");
   let terms: ServiceChangeBody["change"];
-  if (change.action === "pause" || change.action === "resume") {
+  if (change.action === "pause" || change.action === "resume" || change.action === "reset_usage") {
+    let end: string | null = null;
+    if (change.action === "reset_usage") {
+      if (
+        !("expected_cycle_ends_at" in change) ||
+        (change.expected_cycle_ends_at !== null &&
+          (typeof change.expected_cycle_ends_at !== "string" ||
+            !Number.isFinite(Date.parse(change.expected_cycle_ends_at))))
+      )
+        throw new Error("services_storage_failed");
+      end = change.expected_cycle_ends_at;
+    }
     terms = {
       action: change.action,
+      expected_cycle_ends_at: end,
       days: null,
       price: null,
       currency: null,
@@ -76,6 +111,7 @@ export function pendingServiceChange(
   ) {
     terms = {
       action: "renew",
+      expected_cycle_ends_at: null,
       days: change.days,
       price: change.price,
       currency: change.currency,
@@ -100,6 +136,7 @@ export function pendingServiceChange(
   ) {
     terms = {
       action: "reconcile_usage",
+      expected_cycle_ends_at: null,
       days: null,
       price: null,
       currency: null,
@@ -150,6 +187,7 @@ export async function submitServiceChange(
       "idempotency_owner_changed",
       "invalid_payload",
       "invalid_renewal_date",
+      "usage_reset_unavailable",
       "usage_reconciliation_changed",
       "usage_reconciliation_pause_required",
     ].includes(String(response.error))

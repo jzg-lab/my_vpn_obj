@@ -4,6 +4,7 @@ import type { DemoAdminUser } from "./dataset";
 import type { components } from "$lib/api/openapi.generated.js";
 import { jsonBody } from "../demoMockRuntime.js";
 import type { ServicePlan, DedicatedExit, UserService } from "$lib/admin/servicePlans.js";
+import { canResetUsage } from "$lib/admin/serviceChanges";
 import type { ServiceOrder } from "$lib/admin/serviceHistory";
 import { adminConsoleDemoResponse, withCustomerServiceSummaries } from "./adminConsole";
 import { createConsoleServiceOperationsDemo } from "./consoleServiceOperations";
@@ -630,7 +631,13 @@ export function independentServicesDemoResponse(path: string, options: RequestIn
       revision: service.revision,
       used_bytes: service.used_bytes,
     };
-    if (body.change.action === "reconcile_usage") {
+    if (body.change.action === "reset_usage") {
+      if (!canResetUsage(service) || body.change.expected_cycle_ends_at !== service.cycle_ends_at)
+        return { ok: false, error: "usage_reset_unavailable" };
+      service.used_bytes = 0;
+      service.last_usage_sync_at = changedAt;
+      if (service.status === "exhausted") service.status = "active";
+    } else if (body.change.action === "reconcile_usage") {
       if (!["paused", "cancelled"].includes(service.desired_status))
         return { ok: false, error: "usage_reconciliation_pause_required" };
       if (

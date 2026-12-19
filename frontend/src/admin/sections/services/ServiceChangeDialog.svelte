@@ -1,16 +1,18 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Input, Textarea } from "$components/ui";
+  import { Checkbox, Input, Textarea } from "$components/ui";
   import Dialog from "$components/ui/dialog.svelte";
   import { AdminButton, AdminField, AdminSelect } from "$components/patterns/admin";
   import type { ApiClient } from "$lib/webapp/publicApi";
-  import { serviceDate } from "$lib/webapp/independentServices";
+  import { serviceDate, serviceResetState } from "$lib/webapp/independentServices";
   import {
+    serviceBytes,
     serviceErrorKey,
     type UserService,
     type ServiceTranslate,
   } from "$lib/admin/servicePlans";
   import {
+    canResetUsage,
     pendingServiceChange,
     serviceChangeActions,
     submitServiceChange,
@@ -38,12 +40,16 @@
   let verifiedTotal = $state("");
   let expectedRaw = $state("");
   let evidence = $state("");
+  let resetConfirmed = $state(false);
   let loaded = $state(false);
   let pending = $state<ServiceChangeBody | null>(null);
   let busy = $state(false);
   let storageFailed = $state(false);
   let rejected = $state(false);
   let error = $state("");
+  const resetBlocked = $derived(
+    action === "reset_usage" && !pending && (!resetConfirmed || !canResetUsage(service))
+  );
   onMount(() => {
     try {
       if (service.user_id === null) return;
@@ -68,7 +74,8 @@
   });
   async function save(event: SubmitEvent) {
     event.preventDefault();
-    if (busy || storageFailed || rejected || service.user_id === null) return;
+    if (busy || !loaded || storageFailed || rejected || resetBlocked || service.user_id === null)
+      return;
     if (
       !pending &&
       action === "renew" &&
@@ -98,36 +105,16 @@
       user_id: service.user_id,
       expected_revision: service.revision,
       idempotency_key: crypto.randomUUID(),
-      change:
-        action === "renew"
-          ? {
-              action,
-              days: days ?? null,
-              price,
-              currency,
-              verified_total_bytes: null,
-              expected_raw_bytes: null,
-              evidence: null,
-            }
-          : action === "reconcile_usage"
-            ? {
-                action,
-                days: null,
-                price: null,
-                currency: null,
-                verified_total_bytes: Number(verifiedTotal),
-                expected_raw_bytes: Number(expectedRaw),
-                evidence: evidence.trim(),
-              }
-            : {
-                action,
-                days: null,
-                price: null,
-                currency: null,
-                verified_total_bytes: null,
-                expected_raw_bytes: null,
-                evidence: null,
-              },
+      change: {
+        action,
+        expected_cycle_ends_at: action === "reset_usage" ? service.cycle_ends_at : null,
+        days: action === "renew" ? (days ?? null) : null,
+        price: action === "renew" ? price : null,
+        currency: action === "renew" ? currency : null,
+        verified_total_bytes: action === "reconcile_usage" ? Number(verifiedTotal) : null,
+        expected_raw_bytes: action === "reconcile_usage" ? Number(expectedRaw) : null,
+        evidence: action === "reconcile_usage" ? evidence.trim() : null,
+      },
     };
     busy = true;
     error = "";
@@ -180,12 +167,44 @@
               value === "renew" ||
               value === "pause" ||
               value === "resume" ||
+              value === "reset_usage" ||
               value === "reconcile_usage"
-            )
+            ) {
+              resetConfirmed = false;
               action = value;
+            }
           }}
         />
       </AdminField>
+      {#if action === "reset_usage" && !pending}
+        {#if canResetUsage(service)}
+          <p>
+            {at("services_used")}: {service.last_usage_sync_at
+              ? serviceBytes(service.used_bytes)
+              : at("console_unknown")} / {serviceBytes(service.quota_bytes)}
+          </p>
+          {#if service.traffic_rule === "monthly"}
+            <p>
+              {at("services_next_reset")}: {serviceResetState(service) === "scheduled"
+                ? serviceDate(service.cycle_ends_at)
+                : at("services_expires_before_reset")}
+            </p>
+            <p>{at("services_reset_hint", { quota: serviceBytes(service.quota_bytes) })}</p>
+          {:else}
+            <p>{at("services_reset_total_hint", { quota: serviceBytes(service.quota_bytes) })}</p>
+          {/if}
+          <label>
+            <Checkbox
+              bind:checked={resetConfirmed}
+              ariaLabel={at("services_reset_confirm")}
+              disabled={busy || rejected}
+            />
+            <span>{at("services_reset_confirm")}</span>
+          </label>
+        {:else}
+          <p role="alert">{at("services_usage_reset_unavailable")}</p>
+        {/if}
+      {/if}
       {#if action === "reconcile_usage"}
         <p>{at("services_reconcile_hint")}</p>
         <p>{at("services_last_total_bytes")}: {service.usage_total_bytes ?? service.used_bytes}</p>
@@ -234,7 +253,8 @@
       <AdminButton
         type="submit"
         variant="primary"
-        disabled={busy || !loaded || storageFailed || rejected}>{at("save")}</AdminButton
+        disabled={busy || !loaded || storageFailed || rejected || resetBlocked}
+        >{action === "reset_usage" ? at("services_reset_usage") : at("save")}</AdminButton
       >
     </div>
   </form>
@@ -251,6 +271,12 @@
     border: 0;
     padding: 0;
     margin: 0;
+  }
+  label {
+    display: flex;
+    align-items: start;
+    gap: 10px;
+    overflow-wrap: anywhere;
   }
   p {
     margin: 0;

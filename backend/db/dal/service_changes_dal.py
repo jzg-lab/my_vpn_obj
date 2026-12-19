@@ -1,5 +1,6 @@
 """Save service intent and immutable operation records in one account-locked transaction."""
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -15,6 +16,28 @@ from db.dal.user_services_dal import ServiceConflict
 from db.models import User
 from db.service_models import ServiceConnection, ServiceOrder, ServicePlan, UserService
 
+ResetObserver = Callable[[UserService, ServiceConnection], Awaitable[None]]
+
+
+def _reset_deadline(service: UserService, change: ServiceChange, now: datetime) -> datetime:
+    deadline = as_utc(service.expires_at)
+    rule = service.terms.get("traffic_rule")
+    if rule == "monthly":
+        start, end = service.cycle_started_at, service.cycle_ends_at
+        if (
+            start is None
+            or end is None
+            or as_utc(start) > now
+            or change.expected_cycle_ends_at != as_utc(end)
+        ):
+            raise ServiceConflict("usage_reset_unavailable")
+        deadline = min(deadline, as_utc(end))
+    elif rule != "total" or change.expected_cycle_ends_at is not None:
+        raise ServiceConflict("usage_reset_unavailable")
+    if now >= deadline:
+        raise ServiceConflict("usage_reset_unavailable")
+    return deadline
+
 
 async def change_service(
     session: AsyncSession,
@@ -27,6 +50,7 @@ async def change_service(
     change: ServiceChange,
     now: datetime | None = None,
     usage_observation: tuple[int, int] | None = None,
+    observe_reset: ResetObserver | None = None,
 ) -> tuple[UserService, ServiceOrder, bool]:
     await coordinate_resources(session)
     now = as_utc(now or datetime.now(UTC))
@@ -64,6 +88,7 @@ async def change_service(
         change=change,
         now=now,
         usage_observation=usage_observation,
+        observe_reset=observe_reset,
     )
 
 
@@ -79,6 +104,7 @@ async def apply_locked_change(
     change: ServiceChange,
     now: datetime,
     usage_observation: tuple[int, int] | None = None,
+    observe_reset: ResetObserver | None = None,
 ) -> tuple[UserService, ServiceOrder, bool]:
     """Persist a new intent after the caller locks the owner and resolves idempotency."""
     connection = await session.get(ServiceConnection, service.id, populate_existing=True)
@@ -97,7 +123,30 @@ async def apply_locked_change(
         "expires_at": as_utc(service.expires_at).isoformat(),
         "revision": service.revision,
     }
-    if change.action == "reconcile_usage":
+    if change.action == "reset_usage":
+        deadline = _reset_deadline(service, change, now)
+        if (
+            connection.cycle_cutover_bytes is not None
+            or connection.replacement_order_id is not None
+            or connection.state != "ready"
+            or connection.usage_error is not None
+            or observe_reset is None
+        ):
+            raise ServiceConflict("usage_reset_unavailable")
+        # The locked, fresh observation becomes the fixed baseline for all subsequent retries.
+        await observe_reset(service, connection)
+        if (
+            connection.usage_error is not None
+            or connection.usage_total_bytes is None
+            or connection.usage_raw_bytes is None
+            or connection.usage_raw_bytes + service.quota_bytes > 2**53 - 1
+            or service.last_usage_sync_at is None
+            or as_utc(service.last_usage_sync_at) >= deadline
+        ):
+            raise ServiceConflict("usage_reset_unavailable")
+        before["used_bytes"] = service.used_bytes
+        service.used_bytes = 0
+    elif change.action == "reconcile_usage":
         if service.desired_status not in {"paused", "cancelled"}:
             raise ServiceConflict("usage_reconciliation_pause_required")
         if usage_observation is None or connection.usage_error not in {

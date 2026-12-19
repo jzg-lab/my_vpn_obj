@@ -98,6 +98,7 @@ export const consoleServiceLabels: Record<string, Record<string, string>> = {
         "quota",
         "activate",
         "renew",
+        "reset_usage",
         "pause",
         "resume",
         "deliver",

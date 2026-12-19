@@ -2,6 +2,7 @@
 
 import re
 from datetime import UTC, datetime
+from functools import partial
 
 from aiohttp import web
 from sqlalchemy import select
@@ -40,7 +41,11 @@ from bot.app.web.service_schemas import (
     UserServiceOut,
 )
 from bot.app.web.webapp.common import _require_user_id
-from bot.services.service_reconciliation import reconcile_service_usage
+from bot.services.service_reconciliation import (
+    ResetMeteringError,
+    observe_reset_usage,
+    reconcile_service_usage,
+)
 from db.dal import user_dal, user_services_dal
 from db.dal.service_changes_dal import change_service
 from db.dal.service_plan_impact import impact_signature, quota_impact
@@ -364,8 +369,14 @@ async def _list_services(request: web.Request, user_id: int | None, *, admin: bo
 async def admin_service_change_route(request: web.Request) -> web.Response:
     actor = _require_admin_user_id(request)
     body = await parse_body_or_400(request, ServiceChangeBody)
-    try:
-        async with get_session_factory(request)() as session:
+    async with get_session_factory(request)() as session:
+        try:
+            panel = (
+                get_panel_service(request)
+                if body.change.action in {"reset_usage", "reconcile_usage"}
+                and get_settings(request).PANEL_WRITE_MODE == "live"
+                else None
+            )
             if body.change.action == "reconcile_usage":
                 service, order, duplicate = await reconcile_service_usage(
                     session,
@@ -373,9 +384,7 @@ async def admin_service_change_route(request: web.Request) -> web.Response:
                     actor_id=actor,
                     **body.model_dump(exclude={"change"}),
                     change=body.change,
-                    panel=get_panel_service(request)
-                    if get_settings(request).PANEL_WRITE_MODE == "live"
-                    else None,
+                    panel=panel,
                 )
             else:
                 service, order, duplicate = await change_service(
@@ -384,12 +393,17 @@ async def admin_service_change_route(request: web.Request) -> web.Response:
                     actor_id=actor,
                     **body.model_dump(exclude={"change"}),
                     change=body.change,
+                    observe_reset=partial(observe_reset_usage, panel),
                 )
             result = await _service_out(session, service)
             order_result = ServiceOrderOut.from_orm_order(order)
             await session.commit()
-    except ServiceConflict as exc:
-        return _error(exc.status, exc.code)
+        except ResetMeteringError as exc:
+            # Only the failed observation has been recorded. Keep it for reconciliation.
+            await session.commit()
+            return _error(exc.status, exc.code)
+        except ServiceConflict as exc:
+            return _error(exc.status, exc.code)
     return _ok(
         {
             "service": result.model_dump(mode="json"),

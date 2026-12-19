@@ -29,6 +29,7 @@ const body: ServiceChangeBody = {
   idempotency_key: "same-renewal",
   change: {
     action: "renew",
+    expected_cycle_ends_at: null,
     days: 31,
     price: "12.30",
     currency: "CNY",
@@ -39,11 +40,28 @@ const body: ServiceChangeBody = {
 };
 
 describe("available service changes", () => {
+  it("offers a separate reset for monthly and total services", () => {
+    const active = { desired_status: "active", connection_state: "ready", usage_error: null };
+    expect(serviceChangeActions({ ...active, traffic_rule: "monthly" })).toEqual([
+      "renew",
+      "reset_usage",
+      "pause",
+    ]);
+    expect(serviceChangeActions({ ...active, traffic_rule: "total" })).toEqual([
+      "renew",
+      "reset_usage",
+      "pause",
+    ]);
+    expect(
+      serviceChangeActions({ ...active, traffic_rule: "monthly", desired_status: "cancelled" })
+    ).toEqual([]);
+  });
   it.each(["panel_usage_reset", "panel_usage_regressed"])(
     "allows only exact reconciliation after cancellation with %s",
     (usage_error) => {
       expect(
         serviceChangeActions({
+          traffic_rule: "total",
           desired_status: "cancelled",
           connection_state: "ready",
           usage_error,
@@ -56,6 +74,7 @@ describe("available service changes", () => {
     (usage_error) => {
       expect(
         serviceChangeActions({
+          traffic_rule: "total",
           desired_status: "cancelled",
           connection_state: "ready",
           usage_error,
@@ -66,6 +85,7 @@ describe("available service changes", () => {
   it("does not expose reconciliation for a revoked identity or active service", () => {
     expect(
       serviceChangeActions({
+        traffic_rule: "total",
         desired_status: "cancelled",
         connection_state: "revoked",
         usage_error: "panel_usage_reset",
@@ -73,6 +93,7 @@ describe("available service changes", () => {
     ).toEqual([]);
     expect(
       serviceChangeActions({
+        traffic_rule: "total",
         desired_status: "active",
         connection_state: "ready",
         usage_error: "panel_usage_reset",
@@ -80,6 +101,7 @@ describe("available service changes", () => {
     ).toEqual(["renew", "pause"]);
     expect(
       serviceChangeActions({
+        traffic_rule: "total",
         desired_status: "paused",
         connection_state: "ready",
         usage_error: "panel_usage_reset",
@@ -104,6 +126,36 @@ describe("service change retries", () => {
     expect(api.mock.calls[0]).toEqual(api.mock.calls[1]);
     expect(pendingServiceChange(cache, 17, "one")).toBeNull();
   });
+  it.each([null, "2027-01-01T00:00:00Z"])(
+    "retains reset boundary %s and key across a lost response",
+    async (end) => {
+      const cache = storage();
+      const reset: ServiceChangeBody = {
+        ...body,
+        idempotency_key: "one-reset",
+        change: {
+          ...body.change,
+          action: "reset_usage",
+          days: null,
+          price: null,
+          currency: null,
+          expected_cycle_ends_at: end,
+        },
+      };
+      const api = vi
+        .fn()
+        .mockRejectedValueOnce(new Error("lost reply"))
+        .mockResolvedValueOnce({ ok: false, error: "usage_reset_unavailable" });
+      await expect(submitServiceChange(api, cache, "one", reset)).rejects.toThrow("lost reply");
+      const pending = pendingServiceChange(cache, 17, "one");
+      expect(pending).toEqual(reset);
+      await expect(submitServiceChange(api, cache, "one", pending!)).rejects.toMatchObject({
+        error: "usage_reset_unavailable",
+      });
+      expect(api.mock.calls[1]).toEqual(api.mock.calls[0]);
+      expect(pendingServiceChange(cache, 17, "one")).toBeNull();
+    }
+  );
   it.each(["service_revision_changed", "idempotency_owner_changed", "service_not_editable"])(
     "clears a rejected operation: %s",
     async (error) => {
@@ -143,6 +195,7 @@ it("retains exact reconciliation evidence across lost replies", async () => {
     ...body,
     change: {
       action: "reconcile_usage",
+      expected_cycle_ends_at: null,
       days: null,
       price: null,
       currency: null,

@@ -129,6 +129,7 @@ export function serviceErrorKey(failure: unknown): string {
     "exit_evidence_mismatch",
 
     "quota_change_reason_required",
+    "usage_reset_unavailable",
     "usage_reconciliation_changed",
     "usage_reconciliation_pause_required",
     "usage_reconciliation_unavailable",

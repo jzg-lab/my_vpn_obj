@@ -88,7 +88,11 @@ export function serviceOrderSnapshot(order: ServiceOrder) {
         }
       : null;
   }
-  if (!["renew", "pause", "resume", "reconcile_usage", "settle_usage"].includes(order.kind))
+  if (
+    !["renew", "pause", "resume", "reset_usage", "reconcile_usage", "settle_usage"].includes(
+      order.kind
+    )
+  )
     return null;
   const snapshot = termsSnapshot(order);
   const { change, before, quota_bytes: quotaBytes, desired_status: desiredStatus } = order.snapshot;
@@ -114,7 +118,7 @@ export function serviceOrderSnapshot(order: ServiceOrder) {
   )
     return null;
   if (
-    ["reconcile_usage", "settle_usage"].includes(order.kind) &&
+    ["reset_usage", "reconcile_usage", "settle_usage"].includes(order.kind) &&
     before.desired_status !== desiredStatus
   )
     return null;

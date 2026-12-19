@@ -4,7 +4,7 @@ import type { components } from "../src/lib/api/openapi.generated";
 import { resolveLocaleKey } from "../src/lib/webapp/constants";
 
 type Consumer = "detail" | "customer";
-type Mode = "normal" | "banned" | "lost-reply" | "archived";
+type Mode = "monthly" | "total" | "normal" | "banned" | "lost-reply" | "archived";
 type Call = { path: string; method: string; body: unknown };
 type Harness = { calls: Call[]; applied: number; releaseWrite: (() => void) | null };
 declare global {
@@ -105,6 +105,20 @@ async function installFixture(page: Page, language: Language, mode: Mode = "norm
         exit_verified: false,
         replacement_order_id: null,
       };
+      if (mode === "monthly" || mode === "total") {
+        terms.traffic_rule = mode;
+        current = {
+          ...current,
+          traffic_rule: mode,
+          connection_state: "ready",
+          status: "exhausted",
+          used_bytes: current.quota_bytes,
+          usage_total_bytes: 3 * current.quota_bytes,
+          expires_at: "2027-03-24T01:00:00Z",
+          cycle_started_at: mode === "monthly" ? "2026-11-24T01:00:00Z" : null,
+          cycle_ends_at: mode === "monthly" ? "2026-12-24T01:00:00Z" : null,
+        };
+      }
       const other = {
         ...current,
         id: otherId,
@@ -281,6 +295,10 @@ async function installFixture(page: Page, language: Language, mode: Mode = "norm
                       connection_state: "ready",
                       sync_pending: true,
                     };
+                    if (action === "reset_usage") {
+                      current.used_bytes = 0;
+                      current.usage_total_bytes = previous.usage_total_bytes;
+                    }
                     if (action === "renew") current.expires_at = "2026-12-24T01:00:00Z";
                   }
                   if (kind === "changes" && mode === "lost-reply" && !lost) {
@@ -643,6 +661,61 @@ for (const width of [1440, 390]) {
       });
     }
 
+    for (const rule of ["monthly", "total"] as const) {
+      test(`${consumer} resets only the selected ${rule} allowance at ${width}px`, async ({
+        page,
+      }, info) => {
+        const label = labels("zh-hans");
+        await page.setViewportSize({ width, height: 950 });
+        await page.addInitScript(() => localStorage.setItem("rw_webapp_theme_mode_v1", "dark"));
+        const evidence = await installFixture(page, "zh-hans", rule);
+        const { actions } = await openConsumer(page, consumer, label);
+        const other = page.locator(`.user-services tr[data-service-id="${otherId}"]`);
+        const untouched = consumer === "customer" ? await other.innerText() : "";
+        await expect(actions).toContainText("1 GiB / 1 GiB");
+        await actions.getByRole("button", { name: label("services_manage"), exact: true }).click();
+        const dialog = page.getByRole("dialog", { name: label("services_manage"), exact: true });
+        await expect(dialog).toContainText(label("services_renew_hint"));
+        await choose(page, dialog, label("services_action"), label("services_reset_usage"));
+        const submit = dialog.getByRole("button", {
+          name: label("services_reset_usage"),
+          exact: true,
+        });
+        await expect(submit).toBeDisabled();
+        await expect(dialog).toContainText("1 GiB / 1 GiB");
+        if (rule === "monthly") await expect(dialog).toContainText("2026-12-24 09:00");
+        else {
+          await expect(dialog).not.toContainText(label("services_next_reset"));
+          await expect(dialog).toContainText(
+            label("services_reset_total_hint").replace("{quota}", "1 GiB")
+          );
+        }
+        const confirm = dialog.getByRole("checkbox", { name: label("services_reset_confirm") });
+        await confirm.check();
+        await assertPortal(page, dialog, info, "reset-usage");
+        await submit.click();
+        await expect(dialog).toHaveCount(0);
+        await expect(actions).toContainText("0 B / 1 GiB");
+        await expect(actions).toContainText("2027-03-24 09:00");
+        if (rule === "monthly") await expect(actions).toContainText("2026-12-24 09:00");
+        await expect(actions).toContainText(label("services_sync_pending"));
+        if (consumer === "customer") expect(await other.innerText()).toBe(untouched);
+        const writes = (await calls(page)).filter((call) => call.method === "POST");
+        expect(writes).toHaveLength(1);
+        expect(writes[0]).toMatchObject({
+          path: `/admin/services/${serviceId}/changes`,
+          body: {
+            user_id: userId,
+            expected_revision: 1,
+            change: {
+              action: "reset_usage",
+              expected_cycle_ends_at: rule === "monthly" ? "2026-12-24T01:00:00Z" : null,
+            },
+          },
+        });
+        expect(evidence).toEqual({ errors: [], unexpectedHttp: [] });
+      });
+    }
     test(`${consumer} preserves a lost-response intent at ${width}px`, async ({ page }) => {
       const label = labels("zh-hans");
       await page.setViewportSize({ width, height: 1000 });

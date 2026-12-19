@@ -84,6 +84,28 @@ describe("operation history", () => {
       serviceOrderSnapshot({ ...order, kind: "renew", snapshot: { ...snapshot, change: {} } })
     ).toBeNull();
   });
+  it("shows a usage reset without a purchase or status change", () => {
+    const reset = {
+      ...snapshot,
+      change: { action: "reset_usage" },
+      used_bytes: 0,
+      before: { ...snapshot.before, used_bytes: 99 },
+    };
+    expect(serviceOrderSnapshot({ ...order, kind: "reset_usage", snapshot: reset })).toMatchObject({
+      kind: "reset_usage",
+      price: null,
+      quotaBytes: 100,
+      beforeStatus: "paused",
+      desiredStatus: "paused",
+    });
+    expect(
+      serviceOrderSnapshot({
+        ...order,
+        kind: "reset_usage",
+        snapshot: { ...reset, desired_status: "active" },
+      })
+    ).toBeNull();
+  });
   it("retains cancelled reconciliation history without implying restored access", () => {
     const cancelled = {
       ...snapshot,

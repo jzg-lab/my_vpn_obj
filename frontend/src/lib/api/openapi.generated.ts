@@ -15634,7 +15634,7 @@ export interface components {
        * Action
        * @enum {string}
        */
-      action: "pause" | "resume" | "renew" | "reconcile_usage";
+      action: "pause" | "resume" | "renew" | "reset_usage" | "reconcile_usage";
       /**
        * Currency
        * @default null
@@ -15650,6 +15650,11 @@ export interface components {
        * @default null
        */
       evidence: string | null;
+      /**
+       * Expected Cycle Ends At
+       * @default null
+       */
+      expected_cycle_ends_at: string | null;
       /**
        * Expected Raw Bytes
        * @default null

@@ -23110,6 +23110,7 @@
               "pause",
               "resume",
               "renew",
+              "reset_usage",
               "reconcile_usage"
             ],
             "title": "Action",
@@ -23155,6 +23156,19 @@
             ],
             "default": null,
             "title": "Evidence"
+          },
+          "expected_cycle_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Expected Cycle Ends At"
           },
           "expected_raw_bytes": {
             "anyOf": [

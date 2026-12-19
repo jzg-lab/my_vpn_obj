@@ -193,6 +193,7 @@ describe("shared consumers and localization", () => {
         "services_activating",
         "services_saving",
         "services_renew",
+        "services_reset_usage",
         "services_pause",
         "services_resume",
         "services_reconcile_usage"
